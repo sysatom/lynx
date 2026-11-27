@@ -1,0 +1,45 @@
+# Lynx runtime config template. Copy to lynx.yaml and adjust.
+listen: "0.0.0.0:8080"
+# Do not port-forward this service to the public Internet without a TLS reverse proxy.
+trusted_proxies: []
+allowed_hosts: []
+
+postgres:
+  dsn: "postgres://lynx:lynx@localhost:5432/lynx?sslmode=disable"
+
+redis:
+  addr: "localhost:6379"
+  password: ""
+  db: 0
+
+security:
+  master_key_env: "LYNX_MASTER_KEY"
+
+retention:
+  event_days: 60
+  # raw_events: no TTL (partition later)
+
+ingest:
+  max_body_bytes: 1048576
+  max_batch: 500
+  rate_per_minute: 600
+  max_payload_json: 262144
+
+panel:
+  default_days: 7
+
+action:
+  # http_request denies private/metadata IPs unless listed here.
+  http_allow_cidrs: []
+  http_allow_hosts: []
+  http_timeout: "10s"
+
+github:
+  enabled: false
+  client_id: ""
+  client_secret: ""
+  webhook_secret: ""
+  redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"
+
+mcp:
+  enabled: false

@@ -1,0 +1,8 @@
+{
+  "exclude-rules": [
+    {
+      "path": "internal/store/ent/gen/.*",
+      "rules": ["G104"]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+package views
+
+// LoginPage is the sign-in form.
+templ LoginPage(csrfToken string) {
+	@Layout("Login", csrfToken) {
+		<section class="card bg-base-100 shadow-sm max-w-md mx-auto">
+			<div class="card-body">
+				<h1 class="card-title">Sign in</h1>
+				<p class="text-sm opacity-70">Single-user instance. TOTP required.</p>
+				<label class="form-control">
+					<span class="label-text">Password</span>
+					<input id="password" type="password" class="input input-bordered"/>
+				</label>
+				<label class="form-control">
+					<span class="label-text">TOTP / recovery code</span>
+					<input id="totp" type="text" class="input input-bordered"/>
+				</label>
+				<button class="btn btn-primary" onclick="lynxLogin()">Continue</button>
+				<p class="text-xs"><a href="/app/setup">First-time setup</a></p>
+			</div>
+		</section>
+		<script src="/static/js/app.js"></script>
+	}
+}
+
+// SetupPage is first-time bootstrap.
+templ SetupPage(csrfToken string) {
+	@Layout("Setup", csrfToken) {
+		<section class="card bg-base-100 shadow-sm max-w-md mx-auto">
+			<div class="card-body">
+				<h1 class="card-title">Setup</h1>
+				<p class="text-sm opacity-70">Creates the owner account, enables TOTP, and issues a bootstrap ingest token. Set LYNX_MASTER_KEY first.</p>
+				<input id="password" type="password" class="input input-bordered" placeholder="Password (min 8)"/>
+				<button class="btn btn-primary" onclick="lynxSetup()">Create</button>
+				<pre id="out" class="text-xs bg-base-200 p-2 rounded overflow-auto"></pre>
+			</div>
+		</section>
+		<script src="/static/js/app.js"></script>
+	}
+}
+
+// SimplePage renders a titled body (already escaped by the caller when needed).
+templ SimplePage(title string, csrfToken string, body string) {
+	@Layout(title, csrfToken) {
+		@templ.Raw(body)
+	}
+}

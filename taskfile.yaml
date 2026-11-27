@@ -1,0 +1,93 @@
+version: "3"
+
+vars:
+  EXE: '{{if eq OS "windows"}}.exe{{end}}'
+
+tasks:
+  default:
+    desc: Format and lint
+    cmds:
+      - task: tidy
+      - task: format
+      - task: lint
+
+  build:
+    desc: Build lynx server
+    cmds:
+      - go build -v -o bin/lynx{{.EXE}} ./cmd/lynx
+
+  build:exporter:docker:
+    desc: Build docker exporter
+    cmds:
+      - go build -v -o bin/lynx-exporter-docker{{.EXE}} ./cmd/exporter/docker
+
+  build:all:
+    desc: Build server and exporters
+    deps: [build, build:exporter:docker]
+
+  run:
+    desc: Run lynx server
+    cmds:
+      - go run ./cmd/lynx
+
+  lint:go:
+    desc: Run revive
+    cmds:
+      - go tool revive -config revive.toml -formatter friendly -exclude ./internal/store/ent/gen/... ./...
+
+  lint:testify:
+    desc: Run testifylint
+    cmds:
+      - go tool testifylint ./...
+
+  lint:action:
+    desc: Lint GitHub Actions workflows
+    cmds:
+      - go tool actionlint
+
+  lint:js:
+    desc: Lint public JS when oxlint is installed
+    cmds:
+      - cmd: oxlint ./public
+        ignore_error: true
+
+  lint:
+    desc: Run static analysis
+    deps: [lint:go, lint:testify, lint:action]
+
+  format:
+    desc: Format code
+    cmds:
+      - go fmt ./...
+      - cmd: oxfmt ./public
+        ignore_error: true
+
+  tidy:
+    desc: Tidy modules
+    cmds:
+      - go mod tidy
+
+  secure:
+    desc: Vulnerability check
+    cmds:
+      - go tool govulncheck ./...
+
+  gosec:
+    desc: Security checker
+    cmds:
+      - go tool gosec -conf=.gosec.json -exclude-generated -exclude-dir=internal/store/ent/gen -exclude=G101,G103,G115,G118,G122,G124,G204,G302,G304,G306,G505,G703,G706 ./...
+
+  test:
+    desc: Run unit tests
+    cmds:
+      - go tool gotestsum --format testname -- -count=1 ./...
+
+  test:short:
+    desc: Short tests
+    cmds:
+      - go tool gotestsum --format testname -- -short -count=1 ./...
+
+  ent:
+    desc: Generate Ent code (use Go 1.26 if entc fails on Go 1.27)
+    cmds:
+      - go generate ./internal/store/ent

@@ -1,0 +1,179 @@
+// Package notify delivers notifications to in-app and external channels.
+package notify
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/smtp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/bytedance/sonic"
+	"github.com/google/uuid"
+)
+
+// ChannelKind identifies a delivery mechanism.
+type ChannelKind string
+
+const (
+	KindInApp   ChannelKind = "inapp"
+	KindWebhook ChannelKind = "webhook"
+	KindNtfy    ChannelKind = "ntfy"
+	KindEmail   ChannelKind = "email"
+)
+
+// InAppStore persists in-app notifications.
+type InAppStore interface {
+	InsertNotification(ctx context.Context, id, title, body string) error
+}
+
+// Channel is a configured destination.
+type Channel struct {
+	ID      string
+	Name    string
+	Kind    ChannelKind
+	Config  json.RawMessage
+	Enabled bool
+}
+
+// ListChannelsFunc loads enabled notify channels from storage.
+type ListChannelsFunc func(ctx context.Context) ([]Channel, error)
+
+// Service sends notifications with simple per-channel throttling.
+type Service struct {
+	inapp    InAppStore
+	list     ListChannelsFunc
+	client   *http.Client
+	mu       sync.Mutex
+	lastSent map[string]time.Time
+	minGap   time.Duration
+}
+
+// NewService constructs a notify service.
+func NewService(inapp InAppStore, list ListChannelsFunc) *Service {
+	return &Service{
+		inapp:    inapp,
+		list:     list,
+		client:   &http.Client{Timeout: 10 * time.Second},
+		lastSent: map[string]time.Time{},
+		minGap:   2 * time.Second,
+	}
+}
+
+// Notify implements pipeline.Notifier.
+func (s *Service) Notify(ctx context.Context, title, body, channelID string) error {
+	if channelID == "" {
+		return s.inapp.InsertNotification(ctx, uuid.NewString(), title, body)
+	}
+	channels, err := s.list(ctx)
+	if err != nil {
+		return err
+	}
+	for _, ch := range channels {
+		if ch.ID != channelID && ch.Name != channelID {
+			continue
+		}
+		if !ch.Enabled {
+			return errors.New("channel disabled")
+		}
+		if !s.allow(ch.ID) {
+			return nil
+		}
+		return s.deliver(ctx, ch, title, body)
+	}
+	return errors.New("channel not found")
+}
+
+func (s *Service) allow(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if t, ok := s.lastSent[id]; ok && time.Since(t) < s.minGap {
+		return false
+	}
+	s.lastSent[id] = time.Now()
+	return true
+}
+
+func (s *Service) deliver(ctx context.Context, ch Channel, title, body string) error {
+	switch ch.Kind {
+	case KindInApp:
+		return s.inapp.InsertNotification(ctx, uuid.NewString(), title, body)
+	case KindWebhook:
+		var cfg struct {
+			URL string `json:"url"`
+		}
+		if err := sonic.Unmarshal(ch.Config, &cfg); err != nil {
+			return fmt.Errorf("webhook config: %w", err)
+		}
+		payload, err := sonic.Marshal(map[string]string{"title": title, "body": body})
+		if err != nil {
+			return err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.URL, bytes.NewReader(payload))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		return s.doHTTP(req, "webhook")
+	case KindNtfy:
+		var cfg struct {
+			URL   string `json:"url"`
+			Topic string `json:"topic"`
+		}
+		if err := sonic.Unmarshal(ch.Config, &cfg); err != nil {
+			return fmt.Errorf("ntfy config: %w", err)
+		}
+		endpoint := strings.TrimRight(cfg.URL, "/") + "/" + cfg.Topic
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Title", title)
+		return s.doHTTP(req, "ntfy")
+	case KindEmail:
+		var cfg struct {
+			SMTP     string `json:"smtp"`
+			From     string `json:"from"`
+			To       string `json:"to"`
+			Username string `json:"username"`
+			Password string `json:"password"`
+		}
+		if err := sonic.Unmarshal(ch.Config, &cfg); err != nil {
+			return fmt.Errorf("email config: %w", err)
+		}
+		host := cfg.SMTP
+		if i := strings.IndexByte(cfg.SMTP, ':'); i >= 0 {
+			host = cfg.SMTP[:i]
+		}
+		msg := []byte("To: " + cfg.To + "\r\nSubject: " + title + "\r\n\r\n" + body)
+		auth := smtp.PlainAuth("", cfg.Username, cfg.Password, host)
+		return smtp.SendMail(cfg.SMTP, auth, cfg.From, []string{cfg.To}, msg)
+	default:
+		return fmt.Errorf("unknown channel kind %q", ch.Kind)
+	}
+}
+
+func (s *Service) doHTTP(req *http.Request, kind string) error {
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	closeErr := resp.Body.Close()
+	if copyErr != nil {
+		return fmt.Errorf("%s: read body: %w", kind, copyErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("%s: close body: %w", kind, closeErr)
+	}
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("%s status %d", kind, resp.StatusCode)
+	}
+	return nil
+}

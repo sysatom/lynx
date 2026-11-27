@@ -1,0 +1,299 @@
+package server
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"sync"
+	"time"
+
+	"github.com/bytedance/sonic"
+	"github.com/gofiber/fiber/v3"
+	"github.com/google/uuid"
+	"github.com/sysatom/lynx/internal/store"
+	"github.com/sysatom/lynx/pkg/auth"
+)
+
+type setupBody struct {
+	Password string `json:"password"`
+}
+
+type loginBody struct {
+	Password string `json:"password"`
+}
+
+type totpBody struct {
+	PendingID string `json:"pending_id"`
+	Code      string `json:"code"`
+}
+
+type pendingEntry struct {
+	UserID    string
+	ExpiresAt time.Time
+}
+
+var pendingMu sync.Mutex
+var pendingLogins = map[string]pendingEntry{}
+
+func (a *App) handleSetup(c fiber.Ctx) error {
+	u, err := a.store.GetUser(c.Context())
+	if err != nil {
+		return err
+	}
+	if u != nil {
+		return fiber.NewError(fiber.StatusConflict, "already set up")
+	}
+	var body setupBody
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil || len(body.Password) < 8 {
+		return fiber.NewError(fiber.StatusBadRequest, "password min 8 chars")
+	}
+	if len(a.master) == 0 {
+		return fiber.NewError(fiber.StatusInternalServerError, "LYNX_MASTER_KEY env required")
+	}
+	hash, err := auth.HashPassword(body.Password)
+	if err != nil {
+		return err
+	}
+	secret, _, err := auth.GenerateTOTPSecret("Lynx", "owner")
+	if err != nil {
+		return err
+	}
+	enc, err := auth.Seal(a.master, secret)
+	if err != nil {
+		return err
+	}
+	codes, err := auth.GenerateRecoveryCodes(8)
+	if err != nil {
+		return err
+	}
+	var hashes []string
+	for _, code := range codes {
+		sum := sha256.Sum256([]byte(code))
+		hashes = append(hashes, hex.EncodeToString(sum[:]))
+	}
+	user := store.User{
+		ID:             uuid.NewString(),
+		PasswordHash:   hash,
+		TOTPSecretEnc:  enc,
+		TOTPEnabled:    true,
+		RecoveryHashes: hashes,
+		CreatedAt:      time.Now().UTC(),
+	}
+	if err := a.store.CreateUser(c.Context(), user); err != nil {
+		return err
+	}
+	plain, thash, err := auth.NewAPIToken()
+	if err != nil {
+		return err
+	}
+	tid := uuid.NewString()
+	if err := a.store.CreateAPIToken(c.Context(), tid, "bootstrap", thash); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{
+		"totp_secret":    secret,
+		"recovery_codes": codes,
+		"ingest_token":   plain,
+		"note":           "Store recovery codes offline. Use lynx reset-auth for break-glass.",
+	})
+}
+
+func (a *App) handleLogin(c fiber.Ctx) error {
+	if err := checkLoginLock(c); err != nil {
+		return err
+	}
+	u, err := a.store.GetUser(c.Context())
+	if err != nil {
+		return err
+	}
+	if u == nil {
+		return fiber.NewError(fiber.StatusBadRequest, "run setup first")
+	}
+	var body loginBody
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	ok, err := auth.VerifyPassword(body.Password, u.PasswordHash)
+	if err != nil || !ok {
+		recordLoginFailure(c)
+		time.Sleep(200 * time.Millisecond)
+		return fiber.NewError(fiber.StatusUnauthorized, "invalid credentials")
+	}
+	pendingID := uuid.NewString()
+	pendingMu.Lock()
+	pendingLogins[pendingID] = pendingEntry{UserID: u.ID, ExpiresAt: time.Now().Add(5 * time.Minute)}
+	pendingMu.Unlock()
+	return c.JSON(fiber.Map{"pending_id": pendingID, "totp_required": true})
+}
+
+func (a *App) handleLoginTOTP(c fiber.Ctx) error {
+	var body totpBody
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	pendingMu.Lock()
+	ent, ok := pendingLogins[body.PendingID]
+	if ok {
+		delete(pendingLogins, body.PendingID)
+	}
+	pendingMu.Unlock()
+	if !ok || time.Now().After(ent.ExpiresAt) {
+		return fiber.NewError(fiber.StatusUnauthorized, "pending expired")
+	}
+	u, err := a.store.GetUser(c.Context())
+	if err != nil || u == nil || u.ID != ent.UserID {
+		return fiber.NewError(fiber.StatusUnauthorized, "invalid user")
+	}
+	secret, err := auth.Open(a.master, u.TOTPSecretEnc)
+	if err != nil {
+		return err
+	}
+	if !auth.ValidateTOTP(secret, body.Code) {
+		if !a.consumeRecovery(c, u, body.Code) {
+			recordLoginFailure(c)
+			return fiber.NewError(fiber.StatusUnauthorized, "invalid totp")
+		}
+	}
+	clearLoginFailures(c)
+	sid := uuid.NewString()
+	if err := a.store.CreateSession(c.Context(), sid, u.ID, time.Now().Add(12*time.Hour)); err != nil {
+		return err
+	}
+	csrf := a.ensureCSRF(sid)
+	secure := c.Protocol() == "https"
+	c.Cookie(&fiber.Cookie{
+		Name:     "lynx_session",
+		Value:    sid,
+		HTTPOnly: true,
+		SameSite: "Lax",
+		Secure:   secure,
+		Path:     "/",
+		MaxAge:   int((12 * time.Hour).Seconds()),
+	})
+	return c.JSON(fiber.Map{"ok": true, "csrf_token": csrf})
+}
+
+func (a *App) consumeRecovery(c fiber.Ctx, u *store.User, code string) bool {
+	sum := sha256.Sum256([]byte(code))
+	want := hex.EncodeToString(sum[:])
+	found := -1
+	for i, h := range u.RecoveryHashes {
+		if h == want {
+			found = i
+			break
+		}
+	}
+	if found < 0 {
+		return false
+	}
+	rest := append([]string{}, u.RecoveryHashes[:found]...)
+	rest = append(rest, u.RecoveryHashes[found+1:]...)
+	if err := a.store.UpdateUserTOTP(c.Context(), u.ID, u.TOTPSecretEnc, u.TOTPEnabled, rest); err != nil {
+		return false
+	}
+	return true
+}
+
+func (a *App) handleLogout(c fiber.Ctx) error {
+	sid, _ := c.Locals("session_id").(string)
+	if sid != "" {
+		if err := a.store.DeleteSession(c.Context(), sid); err != nil {
+			return err
+		}
+		csrfMu.Lock()
+		delete(csrfBySession, sid)
+		csrfMu.Unlock()
+	}
+	c.ClearCookie("lynx_session")
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (a *App) requireSession(c fiber.Ctx) error {
+	sid := c.Cookies("lynx_session")
+	if sid == "" {
+		return fiber.NewError(fiber.StatusUnauthorized, "login required")
+	}
+	uid, ok, err := a.store.GetSession(c.Context(), sid)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fiber.NewError(fiber.StatusUnauthorized, "session expired")
+	}
+	c.Locals("user_id", uid)
+	c.Locals("session_id", sid)
+	c.Locals("csrf_token", a.ensureCSRF(sid))
+	return c.Next()
+}
+
+// requireIngestTokenOrSession accepts a panel session cookie or a Bearer ingest API token
+// (for external agents calling MCP).
+func (a *App) requireIngestTokenOrSession(c fiber.Ctx) error {
+	sid := c.Cookies("lynx_session")
+	if sid != "" {
+		uid, ok, err := a.store.GetSession(c.Context(), sid)
+		if err != nil {
+			return err
+		}
+		if ok {
+			c.Locals("user_id", uid)
+			c.Locals("session_id", sid)
+			c.Locals("csrf_token", a.ensureCSRF(sid))
+			return c.Next()
+		}
+	}
+	return a.requireIngestToken(c)
+}
+
+func (a *App) requireSessionHTML(c fiber.Ctx) error {
+	sid := c.Cookies("lynx_session")
+	if sid == "" {
+		return c.Redirect().To("/app/login")
+	}
+	uid, ok, err := a.store.GetSession(c.Context(), sid)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return c.Redirect().To("/app/login")
+	}
+	c.Locals("user_id", uid)
+	c.Locals("session_id", sid)
+	c.Locals("csrf_token", a.ensureCSRF(sid))
+	return c.Next()
+}
+
+func (a *App) handleListTokens(c fiber.Ctx) error {
+	tokens, err := a.store.ListAPITokens(c.Context())
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"tokens": tokens})
+}
+
+func (a *App) handleCreateToken(c fiber.Ctx) error {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	if body.Name == "" {
+		body.Name = "token"
+	}
+	plain, hash, err := auth.NewAPIToken()
+	if err != nil {
+		return err
+	}
+	id := uuid.NewString()
+	if err := a.store.CreateAPIToken(c.Context(), id, body.Name, hash); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"id": id, "token": plain})
+}
+
+func (a *App) handleDeleteToken(c fiber.Ctx) error {
+	return a.store.DeleteAPIToken(c.Context(), c.Params("id"))
+}
+
+var _ = rand.Reader // reserved for CSRF entropy helpers

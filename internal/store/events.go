@@ -1,0 +1,297 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/bytedance/sonic"
+	"github.com/google/uuid"
+	"github.com/sysatom/lynx/internal/store/ent/gen"
+	"github.com/sysatom/lynx/internal/store/ent/gen/event"
+	"github.com/sysatom/lynx/internal/store/ent/gen/eventrollup"
+	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
+	"github.com/sysatom/lynx/internal/store/ent/gen/predicate"
+	"github.com/sysatom/lynx/internal/store/ent/gen/rawevent"
+	domevent "github.com/sysatom/lynx/pkg/event"
+)
+
+// InsertRawEvent implements domevent.RawEventStore.
+func (s *Store) InsertRawEvent(ctx context.Context, re domevent.RawEvent) (domevent.RawEvent, bool, error) {
+	results, err := s.InsertRawEventBatch(ctx, []domevent.RawEvent{re})
+	if err != nil {
+		return domevent.RawEvent{}, false, err
+	}
+	if len(results) == 0 {
+		return domevent.RawEvent{}, false, errors.New("empty batch result")
+	}
+	return results[0].RawEvent, results[0].Created, nil
+}
+
+// InsertRawEventBatch inserts RawEvents and outbox rows in one transaction.
+func (s *Store) InsertRawEventBatch(ctx context.Context, events []domevent.RawEvent) ([]domevent.BatchInsertResult, error) {
+	var out []domevent.BatchInsertResult
+	err := s.withTx(ctx, func(tx *gen.Tx) error {
+		local := make([]domevent.BatchInsertResult, 0, len(events))
+		for _, re := range events {
+			row, err := tx.RawEvent.Create().
+				SetID(re.ID).
+				SetSource(re.Source).
+				SetExternalID(re.ExternalID).
+				SetType(re.Type).
+				SetPayload(payloadMap(re.Payload)).
+				SetTitle(re.Title).
+				SetIcon(re.Icon).
+				SetOccurredAt(re.OccurredAt).
+				SetReceivedAt(re.ReceivedAt).
+				Save(ctx)
+			if err == nil {
+				payload := defMap(toDomainRaw(row))
+				if _, oerr := tx.OutboxMessage.Create().
+					SetID(uuid.NewString()).
+					SetRawEventID(row.ID).
+					SetPayload(payload).
+					Save(ctx); oerr != nil {
+					return oerr
+				}
+				local = append(local, domevent.BatchInsertResult{RawEvent: toDomainRaw(row), Created: true})
+				continue
+			}
+			if !gen.IsConstraintError(err) {
+				return err
+			}
+			existing, err := tx.RawEvent.Query().
+				Where(rawevent.SourceEQ(re.Source), rawevent.ExternalIDEQ(re.ExternalID)).
+				Only(ctx)
+			if err != nil {
+				return err
+			}
+			local = append(local, domevent.BatchInsertResult{RawEvent: toDomainRaw(existing), Created: false})
+		}
+		out = local
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func toDomainRaw(row *gen.RawEvent) domevent.RawEvent {
+	return domevent.RawEvent{
+		ID: row.ID, Source: row.Source, ExternalID: row.ExternalID, Type: row.Type,
+		Payload: payloadRaw(row.Payload), Title: row.Title, Icon: row.Icon,
+		OccurredAt: row.OccurredAt, ReceivedAt: row.ReceivedAt,
+	}
+}
+
+// GetRawEvent loads by id.
+func (s *Store) GetRawEvent(ctx context.Context, id string) (*domevent.RawEvent, error) {
+	row, err := s.client.RawEvent.Get(ctx, id)
+	if err != nil {
+		if gen.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	re := toDomainRaw(row)
+	return &re, nil
+}
+
+// CountRawEvents returns row count.
+func (s *Store) CountRawEvents(ctx context.Context) (int64, error) {
+	n, err := s.client.RawEvent.Query().Count(ctx)
+	return int64(n), err
+}
+
+// InsertEvent implements domevent.EventStore.
+func (s *Store) InsertEvent(ctx context.Context, ev domevent.Event) error {
+	err := s.client.Event.Create().
+		SetID(ev.ID).
+		SetRawEventID(ev.RawEventID).
+		SetType(ev.Type).
+		SetIcon(ev.Icon).
+		SetTitle(ev.Title).
+		SetSeverity(string(ev.Severity)).
+		SetStatus(string(ev.Status)).
+		SetOccurredAt(ev.OccurredAt).
+		SetCreatedAt(ev.CreatedAt).
+		SetUpdatedAt(ev.UpdatedAt).
+		Exec(ctx)
+	if err != nil && gen.IsConstraintError(err) {
+		return nil
+	}
+	return err
+}
+
+func toDomainEvent(row *gen.Event) domevent.Event {
+	return domevent.Event{
+		ID: row.ID, RawEventID: row.RawEventID, Type: row.Type, Icon: row.Icon, Title: row.Title,
+		Severity: domevent.Severity(row.Severity), Status: domevent.EventStatus(row.Status),
+		OccurredAt: row.OccurredAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
+}
+
+// GetEvent loads by id.
+func (s *Store) GetEvent(ctx context.Context, id string) (*domevent.Event, error) {
+	row, err := s.client.Event.Get(ctx, id)
+	if err != nil {
+		if gen.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	ev := toDomainEvent(row)
+	return &ev, nil
+}
+
+// GetEventByRawID loads by raw_event_id.
+func (s *Store) GetEventByRawID(ctx context.Context, rawID string) (*domevent.Event, error) {
+	row, err := s.client.Event.Query().Where(event.RawEventIDEQ(rawID)).Only(ctx)
+	if err != nil {
+		if gen.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	ev := toDomainEvent(row)
+	return &ev, nil
+}
+
+// ListEvents returns a cursor page (newest first).
+func (s *Store) ListEvents(ctx context.Context, q domevent.ListEventsQuery) ([]domevent.Event, error) {
+	if q.Limit <= 0 || q.Limit > 100 {
+		q.Limit = 50
+	}
+	ps := []predicate.Event{
+		event.OccurredAtGTE(q.Since),
+		event.OccurredAtLTE(q.Until),
+	}
+	if q.Type != "" {
+		ps = append(ps, event.TypeEQ(q.Type))
+	}
+	if q.Status != "" {
+		ps = append(ps, event.StatusEQ(string(q.Status)))
+	}
+	if q.CursorTime != nil && q.CursorID != "" {
+		ps = append(ps, event.Or(
+			event.OccurredAtLT(*q.CursorTime),
+			event.And(event.OccurredAtEQ(*q.CursorTime), event.IDLT(q.CursorID)),
+		))
+	}
+	rows, err := s.client.Event.Query().
+		Where(ps...).
+		Order(gen.Desc(event.FieldOccurredAt), gen.Desc(event.FieldID)).
+		Limit(q.Limit).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domevent.Event, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toDomainEvent(row))
+	}
+	return out, nil
+}
+
+// UpdateEventStatus sets status.
+func (s *Store) UpdateEventStatus(ctx context.Context, id string, status domevent.EventStatus) error {
+	return s.client.Event.UpdateOneID(id).SetStatus(string(status)).SetUpdatedAt(time.Now().UTC()).Exec(ctx)
+}
+
+// DeleteEventsOlderThan implements retention.
+func (s *Store) DeleteEventsOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	n, err := s.client.Event.Delete().Where(event.OccurredAtLT(cutoff)).Exec(ctx)
+	return int64(n), err
+}
+
+// CountEvents returns count.
+func (s *Store) CountEvents(ctx context.Context) (int64, error) {
+	n, err := s.client.Event.Query().Count(ctx)
+	return int64(n), err
+}
+
+// UpsertRollup implements domevent.StatsStore.
+func (s *Store) UpsertRollup(ctx context.Context, bucket time.Time, eventType, source string, severity domevent.Severity, n int64) error {
+	err := s.client.EventRollup.Create().
+		SetBucket(bucket).
+		SetType(eventType).
+		SetSource(source).
+		SetSeverity(string(severity)).
+		SetCount(n).
+		OnConflictColumns(eventrollup.FieldBucket, eventrollup.FieldType, eventrollup.FieldSource, eventrollup.FieldSeverity).
+		AddCount(n).
+		Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("upsert rollup: %w", err)
+	}
+	return nil
+}
+
+// ListRollups returns aggregates.
+func (s *Store) ListRollups(ctx context.Context, since, until time.Time) ([]domevent.RollupRow, error) {
+	rows, err := s.client.EventRollup.Query().
+		Where(eventrollup.BucketGTE(since), eventrollup.BucketLTE(until)).
+		Order(eventrollup.ByBucket()).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domevent.RollupRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, domevent.RollupRow{
+			Bucket: r.Bucket, Type: r.Type, Source: r.Source,
+			Severity: domevent.Severity(r.Severity), Count: r.Count,
+		})
+	}
+	return out, nil
+}
+
+// TouchHeartbeat records last ingest from a source.
+func (s *Store) TouchHeartbeat(ctx context.Context, source, externalID string) error {
+	return s.client.IngestHeartbeat.Create().
+		SetID(source).
+		SetLastSeenAt(time.Now().UTC()).
+		SetLastExternalID(externalID).
+		OnConflictColumns("id").
+		UpdateNewValues().
+		Exec(ctx)
+}
+
+// OutboxRow is an unpublished transactional outbox message.
+type OutboxRow struct {
+	ID         string
+	RawEventID string
+	Payload    []byte
+}
+
+// ClaimOutboxBatch loads unpublished outbox rows (oldest first).
+func (s *Store) ClaimOutboxBatch(ctx context.Context, limit int) ([]OutboxRow, error) {
+	if limit <= 0 {
+		limit = 32
+	}
+	rows, err := s.client.OutboxMessage.Query().
+		Where(outboxmessage.PublishedAtIsNil()).
+		Order(outboxmessage.ByCreatedAt()).
+		Limit(limit).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]OutboxRow, 0, len(rows))
+	for _, r := range rows {
+		raw, err := sonic.Marshal(r.Payload)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, OutboxRow{ID: r.ID, RawEventID: r.RawEventID, Payload: raw})
+	}
+	return out, nil
+}
+
+// MarkOutboxPublished stamps published_at.
+func (s *Store) MarkOutboxPublished(ctx context.Context, id string) error {
+	now := time.Now().UTC()
+	return s.client.OutboxMessage.UpdateOneID(id).SetPublishedAt(now).Exec(ctx)
+}

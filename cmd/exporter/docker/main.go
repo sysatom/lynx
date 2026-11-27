@@ -1,0 +1,130 @@
+// Command lynx-exporter-docker ingests Docker container events into Lynx.
+//
+// Prefers the Docker Engine events API (DOCKER_HOST or the platform default
+// socket/npipe). Falls back to stdin JSON lines when LYNX_DOCKER_STDIN=1 or
+// the API is unavailable (useful for tests and `docker events | …` pipes).
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"time"
+
+	"github.com/bytedance/sonic"
+	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/exporter"
+)
+
+type dockerEvent struct {
+	Status string `json:"status"`
+	ID     string `json:"id"`
+	From   string `json:"from"`
+	Type   string `json:"Type"`
+	Action string `json:"Action"`
+	Actor  struct {
+		ID         string            `json:"ID"`
+		Attributes map[string]string `json:"Attributes"`
+	} `json:"Actor"`
+	Time     int64 `json:"time"`
+	TimeNano int64 `json:"timeNano"`
+}
+
+func main() {
+	base := env("LYNX_URL", "http://127.0.0.1:8080")
+	token := os.Getenv("LYNX_TOKEN")
+	if token == "" {
+		log.Println("LYNX_TOKEN is required")
+		os.Exit(1)
+	}
+	cli := exporter.NewClient(base, token)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	if os.Getenv("LYNX_DOCKER_STDIN") == "1" {
+		if err := runStdin(ctx, cli); err != nil {
+			log.Printf("stdin: %v", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	if err := streamDockerAPI(ctx, cli); err != nil {
+		log.Printf("docker api unavailable (%v); falling back to stdin JSON lines", err)
+		if err := runStdin(ctx, cli); err != nil {
+			log.Printf("stdin: %v", err)
+			os.Exit(1)
+		}
+	}
+}
+
+func runStdin(ctx context.Context, cli *exporter.Client) error {
+	log.Println("lynx-exporter-docker reading docker events JSON from stdin")
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for sc.Scan() {
+		select {
+		case <-ctx.Done():
+			return nil
+		default:
+		}
+		line := sc.Bytes()
+		if len(line) == 0 {
+			continue
+		}
+		var msg dockerEvent
+		if err := sonic.Unmarshal(line, &msg); err != nil {
+			log.Printf("skip: %v", err)
+			continue
+		}
+		if err := ingestDocker(ctx, cli, msg); err != nil {
+			log.Printf("ingest: %v", err)
+		}
+	}
+	return sc.Err()
+}
+
+func ingestDocker(ctx context.Context, cli *exporter.Client, msg dockerEvent) error {
+	name := msg.Actor.Attributes["name"]
+	action := msg.Action
+	if action == "" {
+		action = msg.Status
+	}
+	id := msg.Actor.ID
+	if id == "" {
+		id = msg.ID
+	}
+	payload, err := sonic.Marshal(map[string]any{
+		"Action": action,
+		"Name":   name,
+		"ID":     id,
+		"Type":   msg.Type,
+	})
+	if err != nil {
+		return fmt.Errorf("payload marshal: %w", err)
+	}
+	ts := msg.TimeNano
+	if ts == 0 {
+		ts = msg.Time * int64(time.Second)
+	}
+	occurred := time.Unix(0, ts).UTC()
+	ext := fmt.Sprintf("%s:%s:%d", id, action, ts)
+	_, err = cli.Ingest(ctx, event.IngestItem{
+		Source:     "docker",
+		ExternalID: ext,
+		Type:       "docker.container",
+		Payload:    payload,
+		OccurredAt: &occurred,
+	})
+	return err
+}
+
+func env(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}

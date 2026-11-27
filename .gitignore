@@ -1,0 +1,14 @@
+/bin/
+/cloc/
+*.exe
+*.test
+*.out
+coverage.out
+.idea/
+.vscode/
+*.key
+.env
+lynx.yaml
+!docs/reference/config.yaml
+node_modules/
+specs-report.xml

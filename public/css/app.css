@@ -1,0 +1,12 @@
+:root {
+  --lynx-accent: #0f766e;
+}
+
+body {
+  font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+}
+
+.navbar .btn-ghost.text-xl {
+  letter-spacing: -0.02em;
+  color: var(--lynx-accent);
+}

@@ -1,0 +1,78 @@
+package views
+
+// EventRowsFragment renders table rows (and optional OOB load-more control).
+templ EventRowsFragment(d EventsRowsData) {
+	for _, r := range d.Rows {
+		<tr class={ RowClass(r.Status) }>
+			<td>{ r.Icon }</td>
+			<td><a class="link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a></td>
+			<td><code>{ r.Type }</code></td>
+			<td>{ r.Severity }</td>
+			<td>{ FormatOccurred(r.OccurredAt) }</td>
+		</tr>
+	}
+	@LoadMoreControl(d.NextCursor, d.HasMore, true)
+}
+
+// LoadMoreControl is the cursor "Load more" button; oob emits hx-swap-oob when true.
+templ LoadMoreControl(nextURL string, hasMore bool, oob bool) {
+	if hasMore && nextURL != "" {
+		if oob {
+			<div class="mt-4 text-center" id="events-load-more" hx-swap-oob="true">
+				<button
+					class="btn btn-sm btn-ghost"
+					hx-get={ templ.URL(nextURL) }
+					hx-target="#events-tbody"
+					hx-swap="beforeend"
+				>
+					Load more
+				</button>
+			</div>
+		} else {
+			<div class="mt-4 text-center" id="events-load-more">
+				<button
+					class="btn btn-sm btn-ghost"
+					hx-get={ templ.URL(nextURL) }
+					hx-target="#events-tbody"
+					hx-swap="beforeend"
+				>
+					Load more
+				</button>
+			</div>
+		}
+	} else if oob {
+		<div id="events-load-more" hx-swap-oob="delete"></div>
+	}
+}
+
+// EventsPage is the full events list with HTMX cursor pagination.
+templ EventsPage(d EventsPageData) {
+	@Layout("Events", d.CSRFToken) {
+		<h1 class="text-2xl font-semibold mb-4">Events</h1>
+		<div class="overflow-x-auto">
+			<table class="table bg-base-100">
+				<thead>
+					<tr>
+						<th></th>
+						<th>Title</th>
+						<th>Type</th>
+						<th>Severity</th>
+						<th>When</th>
+					</tr>
+				</thead>
+				<tbody id="events-tbody">
+					for _, r := range d.Rows {
+						<tr class={ RowClass(r.Status) }>
+							<td>{ r.Icon }</td>
+							<td><a class="link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a></td>
+							<td><code>{ r.Type }</code></td>
+							<td>{ r.Severity }</td>
+							<td>{ FormatOccurred(r.OccurredAt) }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		@LoadMoreControl(d.NextCursor, d.HasMore, false)
+	}
+}

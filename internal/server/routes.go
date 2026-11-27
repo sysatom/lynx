@@ -1,0 +1,88 @@
+package server
+
+import (
+	"net/http"
+
+	"github.com/gofiber/fiber/v3"
+)
+
+func (a *App) routes() {
+	a.fiber.Get("/healthz", a.handleHealthz)
+	a.fiber.Get("/readyz", a.handleReadyz)
+	a.fiber.Get("/static/*", a.handleStatic)
+
+	api := a.fiber.Group("/api/v1")
+	api.Post("/ingest/events", a.requireIngestToken, a.handleIngest)
+
+	api.Post("/setup", a.handleSetup)
+	api.Post("/login", a.handleLogin)
+	api.Post("/login/totp", a.handleLoginTOTP)
+	api.Post("/logout", a.requireSession, a.requireCSRF, a.handleLogout)
+	api.Get("/tokens", a.requireSession, a.handleListTokens)
+	api.Post("/tokens", a.requireSession, a.requireCSRF, a.handleCreateToken)
+	api.Delete("/tokens/:id", a.requireSession, a.requireCSRF, a.handleDeleteToken)
+
+	api.Get("/events", a.requireSession, a.handleListEventsAPI)
+	api.Post("/events/:id/read", a.requireSession, a.requireCSRF, a.handleMarkRead)
+	api.Get("/stats", a.requireSession, a.handleStatsAPI)
+	api.Get("/pipelines", a.requireSession, a.handleListPipelinesAPI)
+	api.Post("/pipelines", a.requireSession, a.requireCSRF, a.handleSavePipelineAPI)
+	api.Get("/notifications", a.requireSession, a.handleNotificationsAPI)
+	api.Post("/notify/channels", a.requireSession, a.requireCSRF, a.handleSaveNotifyChannel)
+
+	api.Get("/oauth/github/start", a.requireSession, a.requireCSRF, a.handleGitHubStart)
+	api.Get("/oauth/github/callback", a.handleGitHubCallback)
+	api.Post("/oauth/github/webhook", a.handleGitHubWebhook)
+
+	if a.cfg.MCP.Enabled {
+		a.fiber.All("/mcp", a.requireIngestTokenOrSession, a.handleMCP)
+		a.fiber.All("/mcp/*", a.requireIngestTokenOrSession, a.handleMCP)
+	}
+
+	app := a.fiber.Group("/app")
+	app.Get("/login", a.handleLoginPage)
+	app.Get("/setup", a.handleSetupPage)
+	app.Get("/", a.requireSessionHTML, a.handleHome)
+	app.Get("/events", a.requireSessionHTML, a.handleEventsPage)
+	app.Get("/events/rows", a.requireSessionHTML, a.handleEventsRows)
+	app.Get("/events/:id", a.requireSessionHTML, a.handleEventDetailPage)
+	app.Get("/stats", a.requireSessionHTML, a.handleStatsPage)
+	app.Get("/pipelines", a.requireSessionHTML, a.handlePipelinesPage)
+	app.Get("/notifications", a.requireSessionHTML, a.handleNotificationsPage)
+	app.Get("/health", a.requireSessionHTML, a.handleHealthPage)
+	app.Get("/auth", a.requireSessionHTML, a.handleAuthPage)
+	app.Get("/oauth", a.requireSessionHTML, a.handleOAuthPage)
+}
+
+func (a *App) handleHealthz(c fiber.Ctx) error {
+	depth, err := a.outbox.QueueDepth(c.Context())
+	if err != nil {
+		return err
+	}
+	rawN, err := a.store.CountRawEvents(c.Context())
+	if err != nil {
+		return err
+	}
+	evN, err := a.store.CountEvents(c.Context())
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{
+		"status":            "ok",
+		"warning":           "Do not expose Lynx to the public Internet without a TLS reverse proxy",
+		"outbox_depth":      depth,
+		"raw_events":        rawN,
+		"events":            evN,
+		"event_retention_d": a.cfg.Retention.EventDays,
+	})
+}
+
+func (a *App) handleReadyz(c fiber.Ctx) error {
+	if err := a.store.Ping(c.Context()); err != nil {
+		return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{"ready": false, "error": err.Error()})
+	}
+	if err := a.rdb.Ping(c.Context()).Err(); err != nil {
+		return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{"ready": false, "error": err.Error()})
+	}
+	return c.JSON(fiber.Map{"ready": true})
+}

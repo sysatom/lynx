@@ -1,0 +1,202 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/ThreeDotsLabs/watermill"
+	"github.com/ThreeDotsLabs/watermill-redisstream/pkg/redisstream"
+	"github.com/ThreeDotsLabs/watermill/message"
+	"github.com/bytedance/sonic"
+	"github.com/redis/go-redis/v9"
+	"github.com/sysatom/lynx/internal/store"
+	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/pipeline"
+)
+
+const (
+	outboxTopic = "lynx.raw_events"
+	dlqTopic    = "lynx.pipeline_dlq"
+)
+
+// RedisOutbox publishes RawEvents via Watermill Redis streams.
+// Direct PublishRawEvent is kept for tests without the PG outbox drain loop.
+type RedisOutbox struct {
+	publisher message.Publisher
+	rdb       *redis.Client
+}
+
+// NewRedisOutbox constructs a Watermill Redis stream publisher.
+func NewRedisOutbox(rdb *redis.Client) (*RedisOutbox, error) {
+	pub, err := redisstream.NewPublisher(redisstream.PublisherConfig{
+		Client:     rdb,
+		Marshaller: redisstream.DefaultMarshallerUnmarshaller{},
+	}, watermill.NopLogger{})
+	if err != nil {
+		return nil, err
+	}
+	return &RedisOutbox{publisher: pub, rdb: rdb}, nil
+}
+
+// PublishRawEvent implements event.OutboxPublisher.
+func (o *RedisOutbox) PublishRawEvent(_ context.Context, re event.RawEvent) error {
+	raw, err := sonic.Marshal(re)
+	if err != nil {
+		return err
+	}
+	msg := message.NewMessage(watermill.NewUUID(), raw)
+	return o.publisher.Publish(outboxTopic, msg)
+}
+
+// PublishDLQ stores a failed pipeline run for later inspection.
+func (o *RedisOutbox) PublishDLQ(_ context.Context, pipelineName, rawEventID, errMsg string) error {
+	raw, err := sonic.Marshal(map[string]string{
+		"pipeline":     pipelineName,
+		"raw_event_id": rawEventID,
+		"error":        errMsg,
+	})
+	if err != nil {
+		return err
+	}
+	msg := message.NewMessage(watermill.NewUUID(), raw)
+	return o.publisher.Publish(dlqTopic, msg)
+}
+
+// QueueDepth returns approximate stream length for Health.
+func (o *RedisOutbox) QueueDepth(ctx context.Context) (int64, error) {
+	return o.rdb.XLen(ctx, outboxTopic).Result()
+}
+
+// Close closes the publisher.
+func (o *RedisOutbox) Close() error {
+	return o.publisher.Close()
+}
+
+// OutboxDrainer moves PG transactional outbox rows onto the Watermill stream.
+type OutboxDrainer struct {
+	store  *store.Store
+	outbox *RedisOutbox
+}
+
+// NewOutboxDrainer constructs a PG→Redis outbox drainer.
+func NewOutboxDrainer(st *store.Store, outbox *RedisOutbox) *OutboxDrainer {
+	return &OutboxDrainer{store: st, outbox: outbox}
+}
+
+// Run polls unpublished outbox rows until ctx is done.
+func (d *OutboxDrainer) Run(ctx context.Context) error {
+	t := time.NewTicker(500 * time.Millisecond)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-t.C:
+			if err := d.drainOnce(ctx); err != nil && ctx.Err() == nil {
+				log.Printf("outbox drain: %v", err)
+			}
+		}
+	}
+}
+
+func (d *OutboxDrainer) drainOnce(ctx context.Context) error {
+	rows, err := d.store.ClaimOutboxBatch(ctx, 32)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		var re event.RawEvent
+		if err := sonic.Unmarshal(row.Payload, &re); err != nil {
+			return fmt.Errorf("outbox %s: %w", row.ID, err)
+		}
+		if err := d.outbox.PublishRawEvent(ctx, re); err != nil {
+			return err
+		}
+		if err := d.store.MarkOutboxPublished(ctx, row.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// OutboxWorker consumes the Watermill stream and projects + runs pipelines.
+type OutboxWorker struct {
+	subscriber message.Subscriber
+	events     *event.Service
+	runner     *pipeline.Runner
+	outbox     *RedisOutbox
+}
+
+// NewOutboxWorker constructs a Watermill consumer.
+func NewOutboxWorker(rdb *redis.Client, events *event.Service, runner *pipeline.Runner, outbox *RedisOutbox) (*OutboxWorker, error) {
+	sub, err := redisstream.NewSubscriber(redisstream.SubscriberConfig{
+		Client:        rdb,
+		Unmarshaller:  redisstream.DefaultMarshallerUnmarshaller{},
+		ConsumerGroup: "lynx",
+		Consumer:      "worker-1",
+	}, watermill.NopLogger{})
+	if err != nil {
+		return nil, err
+	}
+	return &OutboxWorker{subscriber: sub, events: events, runner: runner, outbox: outbox}, nil
+}
+
+// Run starts the consumer loop until ctx is done.
+func (w *OutboxWorker) Run(ctx context.Context) error {
+	msgs, err := w.subscriber.Subscribe(ctx, outboxTopic)
+	if err != nil {
+		return err
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case msg, ok := <-msgs:
+			if !ok {
+				return nil
+			}
+			if err := w.handle(ctx, msg); err != nil {
+				log.Printf("outbox handle: %v", err)
+				msg.Nack()
+				continue
+			}
+			msg.Ack()
+		}
+	}
+}
+
+func (w *OutboxWorker) handle(ctx context.Context, msg *message.Message) error {
+	var re event.RawEvent
+	if err := sonic.Unmarshal(msg.Payload, &re); err != nil {
+		return err
+	}
+	if err := w.events.ProjectEvent(ctx, re); err != nil {
+		return err
+	}
+	if w.runner == nil {
+		return nil
+	}
+	result, err := w.runner.HandleRawEvent(ctx, re)
+	if err != nil {
+		return err
+	}
+	for _, f := range result.Failed {
+		errMsg := ""
+		if f.Err != nil {
+			errMsg = f.Err.Error()
+		}
+		if w.outbox != nil {
+			if derr := w.outbox.PublishDLQ(ctx, f.PipelineName, f.RawEventID, errMsg); derr != nil {
+				return derr
+			}
+		}
+	}
+	return nil
+}
+
+// Close closes the subscriber.
+func (w *OutboxWorker) Close() error {
+	return w.subscriber.Close()
+}
