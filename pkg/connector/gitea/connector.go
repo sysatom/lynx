@@ -116,6 +116,10 @@ func (c *Connector) Poll(ctx context.Context, raw json.RawMessage) (connector.Re
 func (c *Connector) applyRecords(cur *cursor, records []record, now time.Time) []event.IngestItem {
 	baseline := !cur.Initialized
 	cutoff := now.Add(-c.backfill)
+	// Freeze the creation watermark so a full fetch (any order, as
+	// Gitea's issue list is not required to be id-ascending) cannot
+	// raise last_id mid-loop and hide a lower new id.
+	watermark := cur.LastID
 	seen := map[string]bool{}
 	var items []event.IngestItem
 	for _, r := range records {
@@ -126,7 +130,7 @@ func (c *Connector) applyRecords(cur *cursor, records []record, now time.Time) [
 		seen[key] = true
 		st := recordState(r)
 		_, known := cur.States[key]
-		if typ, occurred, ok := c.emitRecord(r, cur, known, baseline, cutoff, now); ok {
+		if typ, occurred, ok := c.emitRecord(r, cur, known, baseline, cutoff, now, watermark); ok {
 			items = append(items, recordToItem(r, typ, occurred))
 		}
 		cur.States[key] = st
@@ -143,7 +147,7 @@ func (c *Connector) applyRecords(cur *cursor, records []record, now time.Time) [
 	return items
 }
 
-func (c *Connector) emitRecord(r record, cur *cursor, known, baseline bool, cutoff, now time.Time) (string, time.Time, bool) {
+func (c *Connector) emitRecord(r record, cur *cursor, known, baseline bool, cutoff, now time.Time, watermark int64) (string, time.Time, bool) {
 	st := recordState(r)
 	prev := cur.States[recordKey(r)]
 	switch {
@@ -151,7 +155,7 @@ func (c *Connector) emitRecord(r record, cur *cursor, known, baseline bool, cuto
 		if c.backfill > 0 && !occurredCreated(r, now).Before(cutoff) {
 			return createdType(r), occurredCreated(r, now), true
 		}
-	case r.ID > cur.LastID:
+	case r.ID > watermark:
 		return createdType(r), occurredCreated(r, now), true
 	case known:
 		if typ, ok := giteaTransition(r.Kind, prev, st); ok {

@@ -352,3 +352,25 @@ func TestConnector_Poll_OldLastIDCursorDoesNotReplayCreated(t *testing.T) {
 	require.Equal(t, TypeIssueClosed, next.Items[0].Type)
 	require.Equal(t, "issue:o/r:11:closed", next.Items[0].ExternalID)
 }
+
+func TestApplyRecords_CreatesAllNewIDsRegardlessOfFetchOrder(t *testing.T) {
+	c := &Connector{}
+	now := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	cur := cursor{Initialized: true, LastID: 10, States: map[string]string{
+		"issues:o/r:10": "open",
+	}}
+	// Newest-first, with the previous watermark still in the full list.
+	items := c.applyRecords(&cur, []record{
+		{ID: 12, Repo: "o/r", Kind: "issues", Title: "Newest", State: "open", CreatedAt: now},
+		{ID: 10, Repo: "o/r", Kind: "issues", Title: "Old", State: "open", CreatedAt: now.Add(-time.Hour)},
+		{ID: 11, Repo: "o/r", Kind: "issues", Title: "Also new", State: "open", CreatedAt: now},
+	}, now)
+	require.Len(t, items, 2)
+	got := map[string]string{}
+	for _, it := range items {
+		got[it.ExternalID] = it.Type
+	}
+	require.Equal(t, TypeIssueCreated, got["issue:o/r:11"])
+	require.Equal(t, TypeIssueCreated, got["issue:o/r:12"])
+	require.Equal(t, int64(12), cur.LastID)
+}

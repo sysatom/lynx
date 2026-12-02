@@ -99,6 +99,10 @@ func (c *Connector) Poll(ctx context.Context, raw json.RawMessage) (connector.Re
 func (c *Connector) applyTasks(cur *cursor, tasks []task, now time.Time) []event.IngestItem {
 	baseline := !cur.Initialized
 	cutoff := now.Add(-c.backfill)
+	// Freeze the creation watermark. getAllTasks is not required to
+	// return id-ascending order, and a mid-loop last_id bump would
+	// hide a lower new id.
+	watermark := cur.LastID
 	seen := map[string]bool{}
 	var items []event.IngestItem
 	for _, t := range tasks {
@@ -109,7 +113,7 @@ func (c *Connector) applyTasks(cur *cursor, tasks []task, now time.Time) []event
 		seen[key] = true
 		st := taskState(t)
 		_, known := cur.States[key]
-		if typ, occurred, ok := c.emitTask(t, cur, known, baseline, cutoff, now); ok {
+		if typ, occurred, ok := c.emitTask(t, cur, known, baseline, cutoff, now, watermark); ok {
 			items = append(items, taskToItem(t, typ, occurred))
 		}
 		cur.States[key] = st
@@ -126,7 +130,7 @@ func (c *Connector) applyTasks(cur *cursor, tasks []task, now time.Time) []event
 	return items
 }
 
-func (c *Connector) emitTask(t task, cur *cursor, known, baseline bool, cutoff, now time.Time) (string, time.Time, bool) {
+func (c *Connector) emitTask(t task, cur *cursor, known, baseline bool, cutoff, now time.Time, watermark int64) (string, time.Time, bool) {
 	st := taskState(t)
 	prev := cur.States[strconv.FormatInt(t.ID, 10)]
 	switch {
@@ -134,7 +138,7 @@ func (c *Connector) emitTask(t task, cur *cursor, known, baseline bool, cutoff, 
 		if c.backfill > 0 && !occurredCreated(t, now).Before(cutoff) {
 			return TypeTaskCreated, occurredCreated(t, now), true
 		}
-	case t.ID > cur.LastID:
+	case t.ID > watermark:
 		return TypeTaskCreated, occurredCreated(t, now), true
 	case known:
 		if typ, ok := taskTransition(prev, st); ok {

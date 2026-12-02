@@ -275,3 +275,22 @@ func TestConnector_Poll_OldLastIDCursorDoesNotReplayCreated(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, first.Items, "upgrade poll records current states silently")
 }
+
+func TestApplyTasks_CreatesAllNewIDsRegardlessOfFetchOrder(t *testing.T) {
+	c := &Connector{}
+	now := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	cur := cursor{Initialized: true, LastID: 10, States: map[string]string{"10": "open"}}
+	items := c.applyTasks(&cur, []task{
+		{ID: 12, Title: "Newest", Active: true, DateCreation: now},
+		{ID: 10, Title: "Old", Active: true, DateCreation: now.Add(-time.Hour)},
+		{ID: 11, Title: "Also new", Active: true, DateCreation: now},
+	}, now)
+	require.Len(t, items, 2)
+	got := map[string]string{}
+	for _, it := range items {
+		got[it.ExternalID] = it.Type
+	}
+	require.Equal(t, TypeTaskCreated, got["task:11"])
+	require.Equal(t, TypeTaskCreated, got["task:12"])
+	require.Equal(t, int64(12), cur.LastID)
+}
