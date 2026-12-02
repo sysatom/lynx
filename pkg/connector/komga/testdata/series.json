@@ -1,0 +1,30 @@
+{
+  "content": [
+    {
+      "id": "s0000001-0000-4000-8000-000000000001",
+      "libraryId": "l0000001-0000-4000-8000-000000000001",
+      "name": "Example Series",
+      "url": "file:///library/example",
+      "created": "2026-10-01T09:00:00Z",
+      "lastModified": "2026-11-01T10:00:00Z",
+      "fileLastModified": "2026-11-01T10:00:00Z",
+      "booksCount": 2,
+      "oneshot": false,
+      "deleted": false,
+      "metadata": {
+        "title": "Example Series",
+        "titleLock": false,
+        "status": "ONGOING",
+        "tags": []
+      }
+    }
+  ],
+  "empty": false,
+  "first": true,
+  "last": true,
+  "number": 0,
+  "numberOfElements": 1,
+  "size": 100,
+  "totalElements": 1,
+  "totalPages": 1
+}

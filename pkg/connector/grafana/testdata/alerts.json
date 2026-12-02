@@ -1,0 +1,22 @@
+[
+  {
+    "fingerprint": "a1b2c3d4e5f6a7b8",
+    "status": {
+      "state": "active",
+      "silencedBy": [],
+      "inhibitedBy": []
+    },
+    "labels": {
+      "alertname": "HighCPU",
+      "instance": "host-a:9100",
+      "severity": "warning"
+    },
+    "annotations": {
+      "summary": "CPU is high on host-a"
+    },
+    "startsAt": "2026-11-01T10:00:00.000Z",
+    "endsAt": "0001-01-01T00:00:00.000Z",
+    "updatedAt": "2026-11-01T10:00:00.000Z",
+    "generatorURL": "http://grafana.example/alerting/a1"
+  }
+]

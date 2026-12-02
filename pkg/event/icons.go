@@ -10,15 +10,23 @@ const (
 	IconDemo         = "demo"
 	IconDocker       = "docker"
 	IconDrone        = "drone"
+	IconDuplicati    = "duplicati"
 	IconFireflyIII   = "fireflyiii"
+	IconFlowbot      = "flowbot"
 	IconGitea        = "gitea"
 	IconGitHub       = "github"
+	IconGrafana      = "grafana"
 	IconKanboard     = "kanboard"
 	IconKarakeep     = "karakeep"
+	IconKomga        = "komga"
 	IconMemos        = "memos"
+	IconMeTube       = "metube"
 	IconMiniflux     = "miniflux"
+	IconN8n          = "n8n"
+	IconNavidrome    = "navidrome"
 	IconNetAlertX    = "netalertx"
 	IconNocoDB       = "nocodb"
+	IconPrometheus   = "prometheus"
 	IconShiori       = "shiori"
 	IconTransmission = "transmission"
 	IconTrilium      = "trilium"
@@ -31,15 +39,23 @@ var sourceIcons = map[string]string{
 	"demo":         IconDemo,
 	"docker":       IconDocker,
 	"drone":        IconDrone,
+	"duplicati":    IconDuplicati,
 	"fireflyiii":   IconFireflyIII,
+	"flowbot":      IconFlowbot,
 	"gitea":        IconGitea,
 	"github":       IconGitHub,
+	"grafana":      IconGrafana,
 	"kanboard":     IconKanboard,
 	"karakeep":     IconKarakeep,
+	"komga":        IconKomga,
 	"memos":        IconMemos,
+	"metube":       IconMeTube,
 	"miniflux":     IconMiniflux,
+	"n8n":          IconN8n,
+	"navidrome":    IconNavidrome,
 	"netalertx":    IconNetAlertX,
 	"nocodb":       IconNocoDB,
+	"prometheus":   IconPrometheus,
 	"shiori":       IconShiori,
 	"transmission": IconTransmission,
 	"trilium":      IconTrilium,

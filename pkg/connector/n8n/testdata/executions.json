@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "id": "1001",
+      "finished": true,
+      "mode": "webhook",
+      "retryOf": null,
+      "retrySuccessId": null,
+      "status": "success",
+      "startedAt": "2026-11-01T10:00:00.000Z",
+      "stoppedAt": "2026-11-01T10:00:02.000Z",
+      "workflowId": "wf-1",
+      "waitTill": null
+    },
+    {
+      "id": "1000",
+      "finished": true,
+      "mode": "manual",
+      "retryOf": null,
+      "retrySuccessId": null,
+      "status": "error",
+      "startedAt": "2026-10-01T10:00:00.000Z",
+      "stoppedAt": "2026-10-01T10:00:01.000Z",
+      "workflowId": "wf-1",
+      "waitTill": null
+    }
+  ],
+  "nextCursor": null
+}

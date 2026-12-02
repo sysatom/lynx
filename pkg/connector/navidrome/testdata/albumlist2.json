@@ -1,0 +1,37 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.55.0",
+    "openSubsonic": true,
+    "albumList2": {
+      "album": [
+        {
+          "id": "al-100",
+          "name": "Newest Album",
+          "artist": "Example Artist",
+          "artistId": "ar-1",
+          "coverArt": "al-100",
+          "songCount": 10,
+          "duration": 2400,
+          "created": "2026-11-01T12:00:00Z",
+          "year": 2026,
+          "genre": "Rock"
+        },
+        {
+          "id": "al-99",
+          "name": "Older Album",
+          "artist": "Example Artist",
+          "artistId": "ar-1",
+          "coverArt": "al-99",
+          "songCount": 8,
+          "duration": 1800,
+          "created": "2026-10-01T12:00:00Z",
+          "year": 2024,
+          "genre": "Rock"
+        }
+      ]
+    }
+  }
+}

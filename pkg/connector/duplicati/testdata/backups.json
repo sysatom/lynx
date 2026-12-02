@@ -1,0 +1,29 @@
+[
+  {
+    "Backup": {
+      "ID": "1",
+      "Name": "Documents",
+      "TargetURL": "file://backup/documents",
+      "Metadata": {
+        "LastBackupStarted": "2026-11-01T01:00:00Z",
+        "LastBackupFinished": "2026-11-01T01:05:00Z",
+        "LastBackupDuration": "00:05:00.000",
+        "LastBackupFileCount": "12"
+      }
+    }
+  },
+  {
+    "Backup": {
+      "ID": "2",
+      "Name": "Photos",
+      "TargetURL": "file://backup/photos",
+      "Metadata": {
+        "LastBackupStarted": "2026-10-01T01:00:00Z",
+        "LastBackupFinished": "2026-10-01T01:20:00Z",
+        "LastBackupDuration": "00:20:00.000",
+        "LastErrorDate": "2026-10-01T01:20:00Z",
+        "LastErrorMessage": "Destination folder is missing"
+      }
+    }
+  }
+]

@@ -142,6 +142,58 @@ connectors:
     api_key: "${LYNX_WAKAPI_API_KEY}"
     interval: "1h"
     backfill: ""
+  komga:
+    enabled: false
+    endpoint: "http://komga:25600"
+    api_key: "${LYNX_KOMGA_API_KEY}"
+    interval: "5m"
+    backfill: ""
+  metube:
+    enabled: false
+    endpoint: "http://metube:8081"
+    username: ""
+    password: ""
+    interval: "1m"
+    backfill: ""
+  navidrome:
+    enabled: false
+    endpoint: "http://navidrome:4533"
+    username: ""
+    api_key: "${LYNX_NAVIDROME_API_KEY}"
+    password: ""
+    interval: "5m"
+    backfill: ""
+  duplicati:
+    enabled: false
+    endpoint: "http://duplicati:8200"
+    password: "${LYNX_DUPLICATI_PASSWORD}"
+    interval: "1m"
+    backfill: ""
+  n8n:
+    enabled: false
+    endpoint: "http://n8n:5678"
+    api_key: "${LYNX_N8N_API_KEY}"
+    interval: "1m"
+    backfill: ""
+  grafana:
+    enabled: false
+    endpoint: "http://grafana:3000"
+    token: "${LYNX_GRAFANA_TOKEN}"
+    interval: "1m"
+    backfill: ""
+  prometheus:
+    enabled: false
+    endpoint: "http://prometheus:9090"
+    username: ""
+    password: ""
+    interval: "1m"
+    backfill: ""
+  flowbot:
+    enabled: false
+    endpoint: "http://flowbot:6060"
+    token: "${LYNX_FLOWBOT_TOKEN}"
+    interval: "1m"
+    backfill: ""
 
 mcp:
   enabled: false

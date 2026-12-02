@@ -1,0 +1,27 @@
+{
+  "status": "ok",
+  "data": {
+    "runs": [
+      {
+        "id": 10,
+        "pipeline_name": "notify-disk",
+        "status": 2,
+        "trigger_source": "event",
+        "event_id": "evt-1",
+        "event_type": "demo.ping",
+        "created_at": "2026-11-01T10:00:00Z",
+        "started_at": "2026-11-01T10:00:00Z",
+        "completed_at": "2026-11-01T10:00:01Z"
+      },
+      {
+        "id": 11,
+        "pipeline_name": "notify-disk",
+        "status": 1,
+        "trigger_source": "event",
+        "event_id": "evt-2",
+        "created_at": "2026-11-01T11:00:00Z",
+        "started_at": "2026-11-01T11:00:00Z"
+      }
+    ]
+  }
+}

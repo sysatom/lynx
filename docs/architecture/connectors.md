@@ -21,6 +21,8 @@ pkg/connector/                  framework only; must not import vendor packages
   memos/                        prototype: token REST
   gitea/ shiori/ karakeep/ kanboard/ fireflyiii/
   drone/ trilium/ nocodb/ uptimekuma/ netalertx/ wakapi/
+  komga/ metube/ navidrome/ duplicati/ n8n/
+  grafana/ prometheus/ flowbot/
     client.go                   HTTP + auth/session only
     connector.go                Poll, CatalogEntries, Type constants
     normalize.go                vendor record -> event.IngestItem
@@ -133,8 +135,9 @@ the current state once when it falls inside the window:
 recent creations for Transmission/Drone, currently down monitors
 for Uptime Kuma, currently present devices for NetAlertX.
 
-Second wave (all fifteen connectors are now implemented; GitHub is
-the fifteenth, on its webhook path above):
+Second wave (the original fifteen connectors, including GitHub on
+its webhook path). Later homepage-wave pollers are in the table after
+this one:
 
 | Type | Source fact | ExternalID | OccurredAt |
 |------|-------------|------------|------------|
@@ -168,6 +171,30 @@ the fifteenth, on its webhook path above):
 | `netalertx.device.connected` | known device becomes present | `device:<mac>:connected:<edge unix>` | `devLastConnection` |
 | `netalertx.device.disconnected` | present device stops being present | `device:<mac>:disconnected:<edge unix>` | poll time |
 | `wakapi.day.summarized` | a finished day with coding time passes the cursor | `summary:<YYYY-MM-DD>` | day end (next midnight UTC) |
+
+Homepage wave:
+
+| Type | Source fact | ExternalID | OccurredAt |
+|------|-------------|------------|------------|
+| `komga.book.created` | book `created` newer than the cursor | `book:<id>` | `created` |
+| `komga.series.created` | series `created` newer than the cursor | `series:<id>` | `created` |
+| `metube.download.finished` | `GET /history` `done` row with `status=finished` newer than the cursor | `download:<id>:<timestamp>` | history `timestamp` (Unix nanoseconds in public samples) |
+| `metube.download.failed` | `done` row with `status=error` or a non-empty `error` | `download:<id>:<timestamp>` | same |
+| `navidrome.album.added` | album in `getAlbumList2?type=newest` newer than the cursor | `album:<id>` | `created` |
+| `duplicati.backup.completed` | a job's `LastBackupFinished` advances and `LastErrorDate` is not at or after that finish | `backup:<id>:<occurred>` | `LastBackupFinished` |
+| `duplicati.backup.failed` | a job's latest finish is associated with `LastErrorDate` at or after `LastBackupFinished` | `backup:<id>:<occurred>` | `LastErrorDate` if set, else `LastBackupFinished` |
+| `n8n.execution.succeeded` | execution `status=success` newer than the cursor | `execution:<id>` | `stoppedAt` (else `startedAt`) |
+| `n8n.execution.failed` | execution `status` is `error` or `crashed` | `execution:<id>` | same |
+| `n8n.execution.canceled` | execution `status=canceled` | `execution:<id>` | same |
+| `grafana.alert.firing` | a previously non-firing (or unseen after baseline) fingerprint becomes `active` or `suppressed` | `alert:<fingerprint>:firing:<unix>` | `startsAt` |
+| `grafana.alert.resolved` | a previously firing fingerprint leaves that set or disappears | `alert:<fingerprint>:resolved:<unix>` | poll time |
+| `prometheus.alert.firing` | a previously non-firing alert becomes `state=firing` | `alert:<sorted labels>:firing:<unix>` | `activeAt` |
+| `prometheus.alert.resolved` | a previously firing alert leaves the firing set or disappears | `alert:<sorted labels>:resolved:<unix>` | poll time |
+| `flowbot.pipeline.succeeded` | pipeline run `status=2` (PipelineDone) and id above the pipeline watermark | `pipeline-run:<id>` | `completed_at` (else `started_at`) |
+| `flowbot.pipeline.failed` | pipeline run `status=4` (PipelineFailed) | `pipeline-run:<id>` | same |
+| `flowbot.pipeline.canceled` | pipeline run `status=3` (PipelineCancel) | `pipeline-run:<id>` | same |
+| `flowbot.workflow.succeeded` | workflow run `status=2` (WorkflowRunDone) and id above the workflow watermark | `workflow-run:<id>` | same |
+| `flowbot.workflow.failed` | workflow run `status=3` (WorkflowRunFailed) | `workflow-run:<id>` | same |
 
 Record-stream connectors of the second wave run on the shared
 watermark polls in `pkg/connector/stream.go` (`PollIDRecords` for
@@ -303,6 +330,19 @@ planning are settled here, in favor of explicit operator config.
 | uptimekuma | `GET /api/status-page/{slug}` (names) + `GET /api/status-page/heartbeat/{slug}` (latest heartbeats) | none; the status page must be published | monitor `id` / heartbeat `time` | latest heartbeat per monitor diffed against cursor state map |
 | netalertx | `GET /devices` on the NetAlertX API server (the `GRAPHQL_PORT` service, not the web UI) | Bearer API token | device `devMAC` / `devLastConnection`; presence is `devStatus` (`online`/`offline`) | `{success, devices}` envelope diffed against cursor state map |
 | wakapi | `GET /api/compat/wakatime/v1/users/current/summaries?start=&end=` (one day per request) | Basic auth with base64 API key | day `range.date` / `grand_total.total_seconds` | cursor is the last summarized day; polls catch up day by day |
+
+Homepage-wave vendor mappings (checked against each vendor's public API or, for Flowbot, the automate JSON handlers in the Flowbot repo — Lynx does not import that module):
+
+| Vendor | Endpoint | Auth | Native ID / timestamp | Incremental mechanism |
+|--------|----------|------|-----------------------|-----------------------|
+| komga | `POST /api/v1/books/list` and `POST /api/v1/series/list` with `sort=createdDate,desc` | `X-API-Key` | book/series `id` / `created` | paged at 100, newest first, time watermark with same-timestamp keys `book:<id>` / `series:<id>` |
+| metube | `GET /history` | optional HTTP basic auth | `done[].id` plus `timestamp` | full `done` list filtered by time watermark; queue/pending ignored |
+| navidrome | `GET /rest/getAlbumList2.view?type=newest&size=500&f=json` | OpenSubsonic `u`+`apiKey`, or classic `u`+`t`+`s` from username+password | album `id` / `created` | newest window filtered by time watermark |
+| duplicati | `POST /api/v1/auth/login` then `GET /api/v1/backups` | server password → short-lived `AccessToken` Bearer | job `Backup.ID` / `Metadata.LastBackupFinished` and `LastErrorDate` | per-job stamp of those two fields; at most the latest run per job per poll |
+| n8n | `GET /api/v1/executions?limit=100` | `X-N8N-API-KEY` | execution `id` / `stoppedAt` | `nextCursor` pages, stop after the time watermark; only terminal statuses |
+| grafana | `GET /api/alertmanager/grafana/api/v2/alerts` | Grafana service-account Bearer token | alert `fingerprint` / `startsAt` | cursor state map of firing fingerprints; first sighting silent; disappear or leave `active`/`suppressed` emits resolved |
+| prometheus | `GET /api/v1/alerts` | optional HTTP basic auth | sorted `labels` / `activeAt` | same firing/resolved state map; `pending` is not firing |
+| flowbot | `GET /service/automate/pipeline/list` and `.../pipeline/runs/:name`, plus `.../workflow/list` and `.../workflow/runs/:name` | `Authorization: Bearer` or `X-AccessToken` | pipeline and workflow run `id` (separate sequences) / `completed_at` | two last_id watermarks; in-progress statuses are ignored |
 
 Two mappings carry deployment caveats the operator must confirm:
 Uptime Kuma has no complete official API, so this connector reads

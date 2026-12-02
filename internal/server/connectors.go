@@ -4,14 +4,22 @@ import (
 	"github.com/sysatom/lynx/pkg/config"
 	"github.com/sysatom/lynx/pkg/connector"
 	"github.com/sysatom/lynx/pkg/connector/drone"
+	"github.com/sysatom/lynx/pkg/connector/duplicati"
 	"github.com/sysatom/lynx/pkg/connector/fireflyiii"
+	"github.com/sysatom/lynx/pkg/connector/flowbot"
 	"github.com/sysatom/lynx/pkg/connector/gitea"
+	"github.com/sysatom/lynx/pkg/connector/grafana"
 	"github.com/sysatom/lynx/pkg/connector/kanboard"
 	"github.com/sysatom/lynx/pkg/connector/karakeep"
+	"github.com/sysatom/lynx/pkg/connector/komga"
 	"github.com/sysatom/lynx/pkg/connector/memos"
+	"github.com/sysatom/lynx/pkg/connector/metube"
 	"github.com/sysatom/lynx/pkg/connector/miniflux"
+	"github.com/sysatom/lynx/pkg/connector/n8n"
+	"github.com/sysatom/lynx/pkg/connector/navidrome"
 	"github.com/sysatom/lynx/pkg/connector/netalertx"
 	"github.com/sysatom/lynx/pkg/connector/nocodb"
+	"github.com/sysatom/lynx/pkg/connector/prometheus"
 	"github.com/sysatom/lynx/pkg/connector/shiori"
 	"github.com/sysatom/lynx/pkg/connector/transmission"
 	"github.com/sysatom/lynx/pkg/connector/trilium"
@@ -45,6 +53,14 @@ func buildConnectors(cfg config.Config) ([]connector.Connector, []event.TypeCata
 		{cfg.Connectors.UptimeKuma.Enabled, func() (connector.Connector, error) { return uptimekuma.New(cfg.Connectors.UptimeKuma) }},
 		{cfg.Connectors.NetAlertX.Enabled, func() (connector.Connector, error) { return netalertx.New(cfg.Connectors.NetAlertX) }},
 		{cfg.Connectors.Wakapi.Enabled, func() (connector.Connector, error) { return wakapi.New(cfg.Connectors.Wakapi) }},
+		{cfg.Connectors.Komga.Enabled, func() (connector.Connector, error) { return komga.New(cfg.Connectors.Komga) }},
+		{cfg.Connectors.MeTube.Enabled, func() (connector.Connector, error) { return metube.New(cfg.Connectors.MeTube) }},
+		{cfg.Connectors.Navidrome.Enabled, func() (connector.Connector, error) { return navidrome.New(cfg.Connectors.Navidrome) }},
+		{cfg.Connectors.Duplicati.Enabled, func() (connector.Connector, error) { return duplicati.New(cfg.Connectors.Duplicati) }},
+		{cfg.Connectors.N8n.Enabled, func() (connector.Connector, error) { return n8n.New(cfg.Connectors.N8n) }},
+		{cfg.Connectors.Grafana.Enabled, func() (connector.Connector, error) { return grafana.New(cfg.Connectors.Grafana) }},
+		{cfg.Connectors.Prometheus.Enabled, func() (connector.Connector, error) { return prometheus.New(cfg.Connectors.Prometheus) }},
+		{cfg.Connectors.Flowbot.Enabled, func() (connector.Connector, error) { return flowbot.New(cfg.Connectors.Flowbot) }},
 	}
 	var connectors []connector.Connector
 	for _, b := range builders {

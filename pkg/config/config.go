@@ -105,6 +105,14 @@ type ConnectorsConfig struct {
 	UptimeKuma   UptimeKumaConfig   `json:"uptimekuma" yaml:"uptimekuma" mapstructure:"uptimekuma"`
 	NetAlertX    NetAlertXConfig    `json:"netalertx" yaml:"netalertx" mapstructure:"netalertx"`
 	Wakapi       WakapiConfig       `json:"wakapi" yaml:"wakapi" mapstructure:"wakapi"`
+	Komga        KomgaConfig        `json:"komga" yaml:"komga" mapstructure:"komga"`
+	MeTube       MeTubeConfig       `json:"metube" yaml:"metube" mapstructure:"metube"`
+	Navidrome    NavidromeConfig    `json:"navidrome" yaml:"navidrome" mapstructure:"navidrome"`
+	Duplicati    DuplicatiConfig    `json:"duplicati" yaml:"duplicati" mapstructure:"duplicati"`
+	N8n          N8nConfig          `json:"n8n" yaml:"n8n" mapstructure:"n8n"`
+	Grafana      GrafanaConfig      `json:"grafana" yaml:"grafana" mapstructure:"grafana"`
+	Prometheus   PrometheusConfig   `json:"prometheus" yaml:"prometheus" mapstructure:"prometheus"`
+	Flowbot      FlowbotConfig      `json:"flowbot" yaml:"flowbot" mapstructure:"flowbot"`
 }
 
 // ConnectorConfig holds the fields every polling connector shares.
@@ -244,6 +252,66 @@ type NetAlertXConfig struct {
 type WakapiConfig struct {
 	ConnectorConfig `mapstructure:",squash"`
 	APIKey          string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
+}
+
+// KomgaConfig holds Komga connector settings.
+type KomgaConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	APIKey          string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
+}
+
+// MeTubeConfig holds MeTube connector settings. Username and
+// Password are optional HTTP basic auth, used when MeTube sits
+// behind a reverse proxy that requires it.
+type MeTubeConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Username        string `json:"username" yaml:"username" mapstructure:"username"`
+	Password        string `json:"password" yaml:"password" mapstructure:"password"`
+}
+
+// NavidromeConfig holds Navidrome connector settings. Prefer APIKey
+// (OpenSubsonic API key auth). Password enables classic Subsonic
+// token auth when no API key is set.
+type NavidromeConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Username        string `json:"username" yaml:"username" mapstructure:"username"`
+	APIKey          string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
+	Password        string `json:"password" yaml:"password" mapstructure:"password"`
+}
+
+// DuplicatiConfig holds Duplicati connector settings. Password is
+// the server access password used to obtain a short-lived AccessToken.
+type DuplicatiConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Password        string `json:"password" yaml:"password" mapstructure:"password"`
+}
+
+// N8nConfig holds n8n connector settings.
+type N8nConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	APIKey          string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
+}
+
+// GrafanaConfig holds Grafana connector settings. Token is a
+// service-account token used as a Bearer credential.
+type GrafanaConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
+}
+
+// PrometheusConfig holds Prometheus connector settings. Username
+// and Password are optional HTTP basic auth.
+type PrometheusConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Username        string `json:"username" yaml:"username" mapstructure:"username"`
+	Password        string `json:"password" yaml:"password" mapstructure:"password"`
+}
+
+// FlowbotConfig holds Flowbot connector settings. Token is sent as
+// Authorization Bearer and X-AccessToken.
+type FlowbotConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
 }
 
 // MCPConfig toggles the MCP surface.

@@ -1,0 +1,15 @@
+{
+  "status": "ok",
+  "data": {
+    "workflows": [
+      {
+        "id": 1,
+        "name": "nightly",
+        "describe": "",
+        "enabled": true,
+        "resumable": false,
+        "max_concurrency": 1
+      }
+    ]
+  }
+}

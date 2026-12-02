@@ -13,7 +13,8 @@ does not replay history unless you set a backfill window.
 
 Polling connectors in the current tree: Miniflux, Transmission, Memos,
 Gitea, Shiori, Karakeep, Kanboard, Firefly III, Drone, Trilium, NocoDB,
-Uptime Kuma, NetAlertX, and Wakapi. Field-level mappings, auth, and
+Uptime Kuma, NetAlertX, Wakapi, Komga, MeTube, Navidrome, Duplicati,
+n8n, Grafana, Prometheus, and Flowbot. Field-level mappings, auth, and
 caveats (Uptime Kuma reads a published status page; NetAlertX must
 target its API port, not the web UI) are in
 [`docs/architecture/connectors.md`](../architecture/connectors.md).
@@ -42,6 +43,14 @@ edits. The full mapping (source fact, ExternalID, timestamp) is in
 | Uptime Kuma | `uptimekuma.monitor.went_down`, `uptimekuma.monitor.recovered`, `uptimekuma.monitor.entered_maintenance`, `uptimekuma.monitor.left_maintenance` |
 | NetAlertX | `netalertx.device.connected`, `netalertx.device.disconnected` |
 | Wakapi | `wakapi.day.summarized` |
+| Komga | `komga.book.created`, `komga.series.created` |
+| MeTube | `metube.download.finished`, `metube.download.failed` |
+| Navidrome | `navidrome.album.added` |
+| Duplicati | `duplicati.backup.completed`, `duplicati.backup.failed` |
+| n8n | `n8n.execution.succeeded`, `n8n.execution.failed`, `n8n.execution.canceled` |
+| Grafana | `grafana.alert.firing`, `grafana.alert.resolved` |
+| Prometheus | `prometheus.alert.firing`, `prometheus.alert.resolved` |
+| Flowbot | `flowbot.pipeline.succeeded`, `flowbot.pipeline.failed`, `flowbot.pipeline.canceled`, `flowbot.workflow.succeeded`, `flowbot.workflow.failed` |
 | GitHub (webhook, not a poller) | `github.issue.opened`, `github.issue.closed`, `github.issue.reopened`, `github.issue.deleted`, `github.repo.pushed`, `github.pull_request.opened`, `github.pull_request.closed`, `github.pull_request.merged`, `github.pull_request.reopened`, `github.pull_request.approved`, `github.pull_request.changes_requested`, `github.release.published`, `github.release.unpublished`, `github.release.deleted`, `github.branch.created`, `github.branch.deleted`, `github.tag.created`, `github.tag.deleted`, `github.repo.forked`, `github.repo.created`, `github.repo.deleted`, `github.repo.archived`, `github.repo.unarchived`, `github.repo.publicized`, `github.repo.privatized`, `github.repo.renamed`, `github.repo.transferred`, `github.discussion.created`, `github.discussion.closed`, `github.discussion.reopened`, `github.discussion.deleted`, `github.discussion.answered` |
 
 ## GitHub

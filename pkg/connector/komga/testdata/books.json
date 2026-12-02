@@ -1,0 +1,72 @@
+{
+  "content": [
+    {
+      "id": "b0000001-0000-4000-8000-000000000011",
+      "libraryId": "l0000001-0000-4000-8000-000000000001",
+      "seriesId": "s0000001-0000-4000-8000-000000000001",
+      "seriesTitle": "Example Series",
+      "name": "Example Series 001.cbz",
+      "url": "file:///library/example/001.cbz",
+      "number": 1,
+      "created": "2026-11-01T10:00:00Z",
+      "lastModified": "2026-11-01T10:00:00Z",
+      "fileLastModified": "2026-10-31T18:00:00Z",
+      "sizeBytes": 1048576,
+      "deleted": false,
+      "oneshot": false,
+      "fileHash": "",
+      "media": {
+        "status": "READY",
+        "mediaType": "application/x-cbz",
+        "pagesCount": 24,
+        "comment": ""
+      },
+      "metadata": {
+        "title": "Issue 1",
+        "titleLock": false,
+        "number": "1",
+        "numberSort": 1,
+        "authors": [],
+        "tags": []
+      }
+    },
+    {
+      "id": "b0000001-0000-4000-8000-000000000010",
+      "libraryId": "l0000001-0000-4000-8000-000000000001",
+      "seriesId": "s0000001-0000-4000-8000-000000000001",
+      "seriesTitle": "Example Series",
+      "name": "Example Series 000.cbz",
+      "url": "file:///library/example/000.cbz",
+      "number": 0,
+      "created": "2026-10-01T10:00:00Z",
+      "lastModified": "2026-10-01T10:00:00Z",
+      "fileLastModified": "2026-09-30T18:00:00Z",
+      "sizeBytes": 2048576,
+      "deleted": false,
+      "oneshot": false,
+      "fileHash": "",
+      "media": {
+        "status": "READY",
+        "mediaType": "application/x-cbz",
+        "pagesCount": 20,
+        "comment": ""
+      },
+      "metadata": {
+        "title": "Issue 0",
+        "titleLock": false,
+        "number": "0",
+        "numberSort": 0,
+        "authors": [],
+        "tags": []
+      }
+    }
+  ],
+  "empty": false,
+  "first": true,
+  "last": true,
+  "number": 0,
+  "numberOfElements": 2,
+  "size": 100,
+  "totalElements": 2,
+  "totalPages": 1
+}

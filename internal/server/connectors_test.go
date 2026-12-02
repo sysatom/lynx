@@ -26,6 +26,14 @@ func allConnectorsConfig() config.Config {
 	cfg.Connectors.UptimeKuma = config.UptimeKumaConfig{ConnectorConfig: polling}
 	cfg.Connectors.NetAlertX = config.NetAlertXConfig{ConnectorConfig: polling, Token: "t"}
 	cfg.Connectors.Wakapi = config.WakapiConfig{ConnectorConfig: polling, APIKey: "k"}
+	cfg.Connectors.Komga = config.KomgaConfig{ConnectorConfig: polling, APIKey: "k"}
+	cfg.Connectors.MeTube = config.MeTubeConfig{ConnectorConfig: polling}
+	cfg.Connectors.Navidrome = config.NavidromeConfig{ConnectorConfig: polling, Username: "u", APIKey: "k"}
+	cfg.Connectors.Duplicati = config.DuplicatiConfig{ConnectorConfig: polling, Password: "p"}
+	cfg.Connectors.N8n = config.N8nConfig{ConnectorConfig: polling, APIKey: "k"}
+	cfg.Connectors.Grafana = config.GrafanaConfig{ConnectorConfig: polling, Token: "t"}
+	cfg.Connectors.Prometheus = config.PrometheusConfig{ConnectorConfig: polling}
+	cfg.Connectors.Flowbot = config.FlowbotConfig{ConnectorConfig: polling, Token: "t"}
 	return cfg
 }
 
@@ -37,12 +45,14 @@ func TestBuildConnectors_AllPollingConnectorsAndEventTypes(t *testing.T) {
 	for _, c := range connectors {
 		names = append(names, c.Name())
 	}
-	// Fourteen polling connectors; GitHub is the fifteenth connector
-	// and stays on its webhook path, so it is not built here.
+	// Twenty-two polling connectors; GitHub stays on its webhook path,
+	// so it is not built here.
 	require.ElementsMatch(t, []string{
 		"miniflux", "transmission", "memos", "gitea", "shiori", "karakeep",
 		"kanboard", "fireflyiii", "drone", "trilium", "nocodb",
 		"uptimekuma", "netalertx", "wakapi",
+		"komga", "metube", "navidrome", "duplicati", "n8n",
+		"grafana", "prometheus", "flowbot",
 	}, names)
 
 	types := map[string]bool{}
@@ -88,6 +98,15 @@ func TestBuildConnectors_AllPollingConnectorsAndEventTypes(t *testing.T) {
 		"uptimekuma.monitor.entered_maintenance", "uptimekuma.monitor.left_maintenance",
 		"netalertx.device.connected", "netalertx.device.disconnected",
 		"wakapi.day.summarized",
+		"komga.book.created", "komga.series.created",
+		"metube.download.finished", "metube.download.failed",
+		"navidrome.album.added",
+		"duplicati.backup.completed", "duplicati.backup.failed",
+		"n8n.execution.succeeded", "n8n.execution.failed", "n8n.execution.canceled",
+		"grafana.alert.firing", "grafana.alert.resolved",
+		"prometheus.alert.firing", "prometheus.alert.resolved",
+		"flowbot.pipeline.succeeded", "flowbot.pipeline.failed", "flowbot.pipeline.canceled",
+		"flowbot.workflow.succeeded", "flowbot.workflow.failed",
 	} {
 		require.True(t, types[want], "catalog is missing event type %s", want)
 	}

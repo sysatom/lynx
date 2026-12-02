@@ -1,0 +1,16 @@
+{
+  "status": "ok",
+  "data": {
+    "pipelines": [
+      {
+        "name": "notify-disk",
+        "description": "Disk alerts",
+        "enabled": true,
+        "resumable": false,
+        "triggers": [
+          "event"
+        ]
+      }
+    ]
+  }
+}

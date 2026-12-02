@@ -1,0 +1,42 @@
+{
+  "done": [
+    {
+      "id": "dQw4w9WgXcQ",
+      "title": "Example finished video",
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "quality": "best",
+      "format": "mp4",
+      "folder": null,
+      "custom_name_prefix": "",
+      "msg": null,
+      "percent": 100.0,
+      "speed": null,
+      "eta": null,
+      "status": "finished",
+      "size": 5375677,
+      "timestamp": 1733126400000000000,
+      "error": null,
+      "filename": "Example finished video.mp4"
+    },
+    {
+      "id": "failedVideoId",
+      "title": "Example failed video",
+      "url": "https://www.youtube.com/watch?v=failedVideoId",
+      "quality": "best",
+      "format": "mp4",
+      "folder": null,
+      "custom_name_prefix": "",
+      "msg": null,
+      "percent": 0.0,
+      "speed": null,
+      "eta": null,
+      "status": "error",
+      "size": null,
+      "timestamp": 1733040000000000000,
+      "error": "Video unavailable",
+      "filename": null
+    }
+  ],
+  "queue": [],
+  "pending": []
+}
