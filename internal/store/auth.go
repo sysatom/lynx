@@ -135,7 +135,11 @@ func (s *Store) ListAPITokens(ctx context.Context) ([]APITokenMeta, error) {
 	return out, nil
 }
 
-// DeleteAPIToken deletes by id.
-func (s *Store) DeleteAPIToken(ctx context.Context, id string) error {
-	return s.client.APIToken.DeleteOneID(id).Exec(ctx)
+// DeleteAPIToken deletes by id and reports whether a row existed.
+func (s *Store) DeleteAPIToken(ctx context.Context, id string) (bool, error) {
+	n, err := s.client.APIToken.Delete().Where(apitoken.IDEQ(id)).Exec(ctx)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }

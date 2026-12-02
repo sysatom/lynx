@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -206,29 +207,50 @@ type NotifyChannel struct {
 	Enabled bool
 }
 
+// ErrNotifyChannelNameTaken is returned when a create or rename would
+// violate the unique channel name constraint.
+var ErrNotifyChannelNameTaken = errors.New("a channel with this name already exists")
+
 // SaveNotifyChannel creates a channel, or updates one when id is set.
-// A create that collides on name updates the existing row and keeps its id.
+// A create does not overwrite an existing name; a unique-name collision
+// is returned as ErrNotifyChannelNameTaken.
 func (s *Store) SaveNotifyChannel(ctx context.Context, id, name, kind string, config json.RawMessage, enabled bool) error {
 	cfg := payloadMap(config)
+	var err error
 	if id != "" {
-		return s.client.NotifyChannel.UpdateOneID(id).
+		err = s.client.NotifyChannel.UpdateOneID(id).
+			SetName(name).
+			SetKind(kind).
+			SetConfig(cfg).
+			SetEnabled(enabled).
+			Exec(ctx)
+	} else {
+		err = s.client.NotifyChannel.Create().
+			SetID(uuid.NewString()).
 			SetName(name).
 			SetKind(kind).
 			SetConfig(cfg).
 			SetEnabled(enabled).
 			Exec(ctx)
 	}
-	return s.client.NotifyChannel.Create().
-		SetID(uuid.NewString()).
-		SetName(name).
-		SetKind(kind).
-		SetConfig(cfg).
-		SetEnabled(enabled).
-		OnConflictColumns(notifychannel.FieldName).
-		Update(func(u *gen.NotifyChannelUpsert) {
-			u.SetKind(kind).SetConfig(cfg).SetEnabled(enabled)
-		}).
-		Exec(ctx)
+	if err != nil && gen.IsConstraintError(err) {
+		return ErrNotifyChannelNameTaken
+	}
+	return err
+}
+
+// GetNotifyChannelByName loads one channel by unique name.
+func (s *Store) GetNotifyChannelByName(ctx context.Context, name string) (*NotifyChannel, error) {
+	row, err := s.client.NotifyChannel.Query().Where(notifychannel.NameEQ(name)).Only(ctx)
+	if err != nil {
+		if gen.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &NotifyChannel{
+		ID: row.ID, Name: row.Name, Kind: row.Kind, Config: payloadRaw(row.Config), Enabled: row.Enabled,
+	}, nil
 }
 
 // GetNotifyChannel loads one channel by id.

@@ -50,7 +50,7 @@ services:
     volumes:
       - ../docs/reference/config.compose.yaml:/opt/app/lynx.yaml:ro
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:6123/healthz"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:6123/readyz"]
       interval: 10s
       timeout: 5s
       retries: 6

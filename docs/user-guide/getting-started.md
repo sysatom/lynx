@@ -74,5 +74,5 @@ If TOTP and recovery codes are lost, follow
 
 After sign-in the top navigation is Events, Stats, Pipelines,
 Notifications, Health, Auth, and OAuth. Health shows outbox and store
-counters; `/healthz` and `/readyz` are unauthenticated JSON probes used
-by the container health check.
+counters. `/healthz` and `/readyz` are unauthenticated JSON probes; the
+container health check uses `/readyz`.

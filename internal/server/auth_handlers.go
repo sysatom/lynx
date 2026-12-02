@@ -395,11 +395,15 @@ func (a *App) handleCreateToken(c fiber.Ctx) error {
 }
 
 func (a *App) handleDeleteToken(c fiber.Ctx) error {
-	if err := a.store.DeleteAPIToken(c.Context(), c.Params("id")); err != nil {
+	deleted, err := a.store.DeleteAPIToken(c.Context(), c.Params("id"))
+	if err != nil {
 		return err
 	}
+	if !deleted {
+		return fiber.NewError(fiber.StatusNotFound, "token not found")
+	}
 	flog.Module("auth").Info().Str("token_id", c.Params("id")).Msg("api token deleted")
-	return nil
+	return c.JSON(fiber.Map{"ok": true})
 }
 
 var _ = rand.Reader // reserved for CSRF entropy helpers

@@ -5,8 +5,11 @@ import (
 	"strings"
 	"time"
 
+	"errors"
+
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
+	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/notify"
@@ -102,7 +105,40 @@ type notifyChannelBody struct {
 	Name    string `json:"name"`
 	Kind    string `json:"kind"`
 	Config  any    `json:"config"`
-	Enabled bool   `json:"enabled"`
+	Enabled *bool  `json:"enabled"`
+}
+
+func notifyChannelEnabled(enabled *bool, fallback bool) bool {
+	if enabled != nil {
+		return *enabled
+	}
+	return fallback
+}
+
+func notifyChannelNameConflict(saveID string, byName *store.NotifyChannel) error {
+	if byName == nil {
+		return nil
+	}
+	if saveID == "" || byName.ID != saveID {
+		return fiber.NewError(fiber.StatusConflict, "a channel with this name already exists")
+	}
+	return nil
+}
+
+func notifyChannelConfigView(kind string, cfg json.RawMessage) (map[string]any, bool, error) {
+	hasPassword := emailConfigPassword(cfg) != ""
+	raw := redactNotifyConfig(kind, cfg)
+	if len(raw) == 0 {
+		return map[string]any{}, hasPassword, nil
+	}
+	var m map[string]any
+	if err := sonic.Unmarshal(raw, &m); err != nil {
+		return nil, false, err
+	}
+	if m == nil {
+		m = map[string]any{}
+	}
+	return m, hasPassword, nil
 }
 
 func parseNotifyChannelBody(body notifyChannelBody) (id, name, kind string, cfg json.RawMessage, err error) {
@@ -229,13 +265,17 @@ func (a *App) handleListNotifyChannels(c fiber.Ctx) error {
 	}
 	out := make([]fiber.Map, 0, len(items))
 	for _, ch := range items {
+		cfg, hasPassword, err := notifyChannelConfigView(ch.Kind, ch.Config)
+		if err != nil {
+			return err
+		}
 		out = append(out, fiber.Map{
 			"id":           ch.ID,
 			"name":         ch.Name,
 			"kind":         ch.Kind,
-			"config":       json.RawMessage(redactNotifyConfig(ch.Kind, ch.Config)),
+			"config":       cfg,
 			"enabled":      ch.Enabled,
-			"has_password": emailConfigPassword(ch.Config) != "",
+			"has_password": hasPassword,
 		})
 	}
 	return c.JSON(fiber.Map{"channels": out})
@@ -250,8 +290,9 @@ func (a *App) handleSaveNotifyChannel(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	var existing *store.NotifyChannel
 	if id != "" {
-		existing, err := a.store.GetNotifyChannel(c.Context(), id)
+		existing, err = a.store.GetNotifyChannel(c.Context(), id)
 		if err != nil {
 			return err
 		}
@@ -270,10 +311,25 @@ func (a *App) handleSaveNotifyChannel(c fiber.Ctx) error {
 			}
 		}
 	}
-	if err := a.store.SaveNotifyChannel(c.Context(), id, name, kind, cfg, body.Enabled); err != nil {
+	byName, err := a.store.GetNotifyChannelByName(c.Context(), name)
+	if err != nil {
 		return err
 	}
-	flog.Module("server").Info().Str("channel", name).Str("kind", kind).Bool("enabled", body.Enabled).Msg("notify channel saved")
+	if err := notifyChannelNameConflict(id, byName); err != nil {
+		return err
+	}
+	fallback := true
+	if existing != nil {
+		fallback = existing.Enabled
+	}
+	enabled := notifyChannelEnabled(body.Enabled, fallback)
+	if err := a.store.SaveNotifyChannel(c.Context(), id, name, kind, cfg, enabled); err != nil {
+		if errors.Is(err, store.ErrNotifyChannelNameTaken) {
+			return fiber.NewError(fiber.StatusConflict, "a channel with this name already exists")
+		}
+		return err
+	}
+	flog.Module("server").Info().Str("channel", name).Str("kind", kind).Bool("enabled", enabled).Msg("notify channel saved")
 	return c.JSON(fiber.Map{"ok": true})
 }
 

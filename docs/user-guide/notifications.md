@@ -22,7 +22,8 @@ Pipelines that still point at a deleted channel will fail until you
 retarget them.
 
 A disabled channel is rejected at delivery time. Pipeline notify steps
-address a channel by name or id.
+address a channel by name or id. Channel names are unique; creating or
+renaming to a name already in use is rejected.
 
 ## Notices
 

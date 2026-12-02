@@ -32,7 +32,7 @@ LABEL org.opencontainers.image.title="lynx" \
       org.opencontainers.image.revision=${VCS_REF}
 
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=6 \
-  CMD wget -qO- http://127.0.0.1:6123/healthz || exit 1
+  CMD wget -qO- http://127.0.0.1:6123/readyz || exit 1
 
 ENTRYPOINT ["/opt/app/lynx"]
 CMD ["--config", "lynx.yaml"]
