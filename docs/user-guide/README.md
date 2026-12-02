@@ -7,7 +7,7 @@ config templates, and local development live in the other documentation tiers.
 
 - [Getting started](./getting-started.md) — Run Lynx, complete setup, and sign in
 - [Events](./events.md) — The Events list, filters, and unread badges
-- [Pipelines](./pipelines.md) — Event-triggered `notify` and `http_request` steps
+- [Pipelines](./pipelines.md) — Event-triggered `notify`, `http_request`, and logic steps
 - [Notifications](./notifications.md) — Delivery channels and in-app notices
 - [Ingest and tokens](./ingest.md) — Ingest API, exporters, Auth tokens, and MCP
 - [Connectors](./connectors.md) — Built-in pollers and the GitHub webhook exception

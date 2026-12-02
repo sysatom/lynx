@@ -502,6 +502,7 @@ type RunSummary struct {
 	Total      int
 	Successful int
 	Failed     int
+	Stopped    int
 }
 
 // PipelineRow is one pipeline summary row.
@@ -512,6 +513,7 @@ type PipelineRow struct {
 	Steps         int
 	Runs          int
 	FailedRuns    int
+	StoppedRuns   int
 	LastRunAt     *time.Time
 	LastRunStatus pipeline.RunStatus
 }
@@ -527,18 +529,25 @@ type PipelinesPageData struct {
 
 // PipelineStepView is one editable step in the pipeline editor. ConfigJSON
 // is the step's original config, pretty-printed; known fields are also
-// decoded into the notify / http_request fields for visual editing.
+// decoded into the typed fields for visual editing.
 type PipelineStepView struct {
-	Name          string
-	Action        pipeline.ActionKind
-	NotifyTitle   string
-	NotifyBody    string
-	NotifyChannel string
-	HTTPURL       string
-	HTTPMethod    string
-	HTTPHeaders   string
-	HTTPBody      string
-	ConfigJSON    string
+	Name             string
+	Action           pipeline.ActionKind
+	NotifyTitle      string
+	NotifyBody       string
+	NotifyChannel    string
+	HTTPURL          string
+	HTTPMethod       string
+	HTTPHeaders      string
+	HTTPBody         string
+	SetName          string
+	SetValue         string
+	ConditionWhen    string
+	ConditionOnFalse string
+	ConditionGoto    string
+	ConditionReason  string
+	StopReason       string
+	ConfigJSON       string
 }
 
 // PipelineEditorData is the pipeline editor page model.
@@ -760,15 +769,57 @@ func FormatDateTimeAttr(t time.Time) string {
 // EmptyPipelineStepView returns the blank step used by the editor's
 // add-step template.
 func EmptyPipelineStepView() PipelineStepView {
-	return PipelineStepView{Action: pipeline.ActionNotify, HTTPMethod: "POST", ConfigJSON: "{}"}
+	return PipelineStepView{Action: pipeline.ActionNotify, HTTPMethod: "POST", ConditionOnFalse: string(pipeline.OnFalseStop), ConfigJSON: "{}"}
+}
+
+// PipelineActionKinds returns the closed set for the editor action select.
+func PipelineActionKinds() []pipeline.ActionKind {
+	return pipeline.ActionKinds()
+}
+
+// PipelineConditionOnFalseOptions returns legal condition on_false values.
+func PipelineConditionOnFalseOptions() []string {
+	return []string{
+		string(pipeline.OnFalseStop),
+		string(pipeline.OnFalseFail),
+		string(pipeline.OnFalseSkipNext),
+		string(pipeline.OnFalseGoto),
+	}
+}
+
+// PipelineConditionOnFalseValue returns the selected on_false value,
+// defaulting to stop when the step has not set one.
+func PipelineConditionOnFalseValue(current string) string {
+	if current == "" {
+		return string(pipeline.OnFalseStop)
+	}
+	return current
+}
+
+// PipelineConditionWhenPlaceholder is the editor hint for a boolean template.
+func PipelineConditionWhenPlaceholder() string {
+	return "{{ eq .payload.status \"down\" }}"
+}
+
+// PipelineSetVarExample is a short example of a set variable expression.
+func PipelineSetVarExample() string {
+	return "{{ .vars.free }}"
 }
 
 // PipelineActionLetter returns the one-letter badge for a step action.
 func PipelineActionLetter(action pipeline.ActionKind) string {
-	if action == pipeline.ActionHTTPRequest {
+	switch action {
+	case pipeline.ActionHTTPRequest:
 		return "H"
+	case pipeline.ActionSet:
+		return "V"
+	case pipeline.ActionCondition:
+		return "C"
+	case pipeline.ActionStop:
+		return "X"
+	default:
+		return "N"
 	}
-	return "N"
 }
 
 // PipelineVariable is one preset template expression offered by the
@@ -809,6 +860,12 @@ func PipelineTemplateVariables() []PipelineVariableGroup {
 				{Expression: "{{ .payload.field }}", Label: "Payload field", Description: "Rename field to a key in the event payload"},
 			},
 		},
+		{
+			Title: "Variables",
+			Variables: []PipelineVariable{
+				{Expression: "{{ .vars.name }}", Label: "Set variable", Description: "Value stored by a previous set step; rename name to the variable"},
+			},
+		},
 	}
 }
 
@@ -836,18 +893,26 @@ func PipelineDLQRowsURL(cursorID string) string {
 
 // PipelineRunStatusClass returns the badge CSS class for a run status.
 func PipelineRunStatusClass(status pipeline.RunStatus) string {
-	if status == pipeline.RunStatusOK {
+	switch status {
+	case pipeline.RunStatusOK:
 		return "badge badge-success"
+	case pipeline.RunStatusStopped:
+		return "badge badge-muted"
+	default:
+		return "badge badge-error"
 	}
-	return "badge badge-error"
 }
 
 // PipelineRunStatusLabel returns the display label for a run status.
 func PipelineRunStatusLabel(status pipeline.RunStatus) string {
-	if status == pipeline.RunStatusOK {
+	switch status {
+	case pipeline.RunStatusOK:
 		return "Success"
+	case pipeline.RunStatusStopped:
+		return "Stopped"
+	default:
+		return "Failed"
 	}
-	return "Failed"
 }
 
 // PipelineRunRowsURL builds the HTMX load-more URL for older runs.

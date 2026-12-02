@@ -74,6 +74,7 @@ func templateData(re event.RawEvent) map[string]any {
 		"type":      re.Type,
 		"source":    re.Source,
 		"title":     re.Title,
+		"vars":      map[string]any{},
 	}
 }
 
@@ -86,10 +87,14 @@ func (r *Runner) runPipeline(ctx context.Context, def Definition, re event.RawEv
 	runID := re.ID + ":" + def.Name
 	status := RunStatusOK
 	errMsg := ""
-	runErr := r.runSteps(ctx, def.Steps, data)
-	if runErr != nil {
+	stopReason, runErr := r.runSteps(ctx, def.Steps, data)
+	switch {
+	case runErr != nil:
 		status = RunStatusFailed
 		errMsg = runErr.Error()
+	case stopReason != "":
+		status = RunStatusStopped
+		errMsg = stopReason
 	}
 	if r.runs != nil {
 		if ierr := r.runs.InsertRun(ctx, runID, def.Name, re.ID, string(status), errMsg); ierr != nil {
@@ -101,18 +106,19 @@ func (r *Runner) runPipeline(ctx context.Context, def Definition, re event.RawEv
 
 // HandleRawEvent runs all matching pipelines.
 // Pipeline step failures are collected for DLQ; sibling pipelines still run.
+// A stopped run is not a failure.
 func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleResult, error) {
 	defs, err := r.defs.ListEnabled(ctx)
 	if err != nil {
 		return HandleResult{}, err
 	}
-	data := templateData(re)
 	var result HandleResult
 	for _, def := range defs {
 		if def.Trigger.Type != "" && def.Trigger.Type != re.Type {
 			continue
 		}
-		out := r.runPipeline(ctx, def, re, data)
+		// Each pipeline gets its own template data so set does not leak.
+		out := r.runPipeline(ctx, def, re, templateData(re))
 		if out.runErr != nil {
 			result.Failed = append(result.Failed, PipelineFailure{
 				PipelineName: def.Name,
@@ -141,22 +147,43 @@ func (r *Runner) RunDefinition(ctx context.Context, def Definition, re event.Raw
 	return out.runErr
 }
 
-func (r *Runner) runSteps(ctx context.Context, steps []Step, data map[string]any) error {
-	for _, step := range steps {
+func (r *Runner) runSteps(ctx context.Context, steps []Step, data map[string]any) (string, error) {
+	varsFrom(data)
+	for i := 0; i < len(steps); {
+		step := steps[i]
 		var err error
 		switch step.Action {
 		case ActionNotify:
 			err = r.runNotify(ctx, step, data)
 		case ActionHTTPRequest:
 			err = r.runHTTPRequest(ctx, step, data)
+		case ActionSet:
+			err = runSet(step, data)
+		case ActionStop:
+			reason, stopErr := runStop(step, data)
+			if stopErr != nil {
+				return "", stopErr
+			}
+			return reason, nil
+		case ActionCondition:
+			next, reason, condErr := runCondition(step, data, steps, i)
+			if condErr != nil {
+				return "", condErr
+			}
+			if reason != "" {
+				return reason, nil
+			}
+			i = next
+			continue
 		default:
 			err = fmt.Errorf("step %s: unknown action %q", step.Name, step.Action)
 		}
 		if err != nil {
-			return err
+			return "", err
 		}
+		i++
 	}
-	return nil
+	return "", nil
 }
 
 func (r *Runner) runNotify(ctx context.Context, step Step, data map[string]any) error {

@@ -119,6 +119,7 @@ type PipelineRunSummary struct {
 	Total      int
 	Successful int
 	Failed     int
+	Stopped    int
 	LastRunAt  *time.Time
 	LastStatus pipeline.RunStatus
 }
@@ -187,6 +188,8 @@ func addRunToSummary(sum *PipelineRunSummary, status pipeline.RunStatus, at time
 	switch status {
 	case pipeline.RunStatusOK:
 		sum.Successful++
+	case pipeline.RunStatusStopped:
+		sum.Stopped++
 	default:
 		sum.Failed++
 	}

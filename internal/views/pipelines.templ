@@ -2,7 +2,7 @@ package views
 
 // PipelinesPage renders the flowbot-style pipeline list: run counters, a
 // create dialog, and a table with edit / runs / pause-resume / delete
-// actions. Definitions are lean (trigger type + notify/http_request steps),
+// actions. Definitions are lean (trigger type + notify, http_request, and logic steps),
 // so flowbot's draft/published and blueprint columns are not shown.
 templ PipelinesPage(d PipelinesPageData) {
 	@Layout("Pipelines", d.CSRFToken, true, "pipelines") {
@@ -31,11 +31,15 @@ templ PipelinesPage(d PipelinesPageData) {
 				<p class="stat-label">Failed runs</p>
 				<p class="stat-value">{ d.Summary.Failed }</p>
 			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Stopped runs</p>
+				<p class="stat-value">{ d.Summary.Stopped }</p>
+			</div>
 		</div>
 		if len(d.Rows) == 0 {
 			<div class="empty-state">
 				<h2>No pipelines yet</h2>
-				<p>Create one to notify or call an HTTP endpoint when a matching RawEvent arrives.</p>
+				<p>Create one to filter, notify, or call an HTTP endpoint when a matching RawEvent arrives.</p>
 				<p class="empty-state-action"><button class="btn btn-primary" type="button" onclick="lynxOpenCreatePipeline()">Create pipeline</button></p>
 			</div>
 		} else {
@@ -152,31 +156,31 @@ templ PipelineStepCard(s PipelineStepView) {
 				<label class="field pipeline-step-action">
 					<span class="field-label">Action</span>
 					<select class="input step-action" onchange="lynxPipelineActionChange(this)">
-						if s.Action == "http_request" {
-							<option value="notify">notify</option>
-							<option value="http_request" selected>http_request</option>
-						} else {
-							<option value="notify" selected>notify</option>
-							<option value="http_request">http_request</option>
+						for _, kind := range PipelineActionKinds() {
+							if s.Action == kind {
+								<option value={ string(kind) } selected>{ string(kind) }</option>
+							} else {
+								<option value={ string(kind) }>{ string(kind) }</option>
+							}
 						}
 					</select>
 				</label>
 			</div>
-			if s.Action == "http_request" {
-				<div class="step-fields step-notify-fields" hidden>
-					@PipelineNotifyFields(s)
-				</div>
-				<div class="step-fields step-http-fields">
-					@PipelineHTTPFields(s)
-				</div>
-			} else {
-				<div class="step-fields step-notify-fields">
-					@PipelineNotifyFields(s)
-				</div>
-				<div class="step-fields step-http-fields" hidden>
-					@PipelineHTTPFields(s)
-				</div>
-			}
+			<div class="step-fields step-notify-fields" hidden?={ s.Action != "notify" }>
+				@PipelineNotifyFields(s)
+			</div>
+			<div class="step-fields step-http-fields" hidden?={ s.Action != "http_request" }>
+				@PipelineHTTPFields(s)
+			</div>
+			<div class="step-fields step-set-fields" hidden?={ s.Action != "set" }>
+				@PipelineSetFields(s)
+			</div>
+			<div class="step-fields step-condition-fields" hidden?={ s.Action != "condition" }>
+				@PipelineConditionFields(s)
+			</div>
+			<div class="step-fields step-stop-fields" hidden?={ s.Action != "stop" }>
+				@PipelineStopFields(s)
+			</div>
 			<details class="step-advanced">
 				<summary>Advanced: config JSON</summary>
 				<div class="template-field">
@@ -303,6 +307,69 @@ templ PipelineHTTPFields(s PipelineStepView) {
 	<p class="field-hint">Private and metadata IPs are denied unless allowlisted in <code class="code-chip">lynx.yaml</code>.</p>
 }
 
+// PipelineSetFields renders the set action config fields.
+templ PipelineSetFields(s PipelineStepView) {
+	<label class="field">
+		<span class="field-label">Variable name</span>
+		<input class="input set-name mono" type="text" value={ s.SetName } placeholder="free" autocomplete="off" oninput="lynxMarkStepVisualEdited(this)"/>
+	</label>
+	<div class="field">
+		<span class="field-label">Value template</span>
+		<div class="template-field">
+			<input class="input set-value mono" type="text" value={ s.SetValue } placeholder="{{ .payload.free }}" autocomplete="off" oninput="lynxMarkStepVisualEdited(this)"/>
+			@PipelineVarButton()
+		</div>
+	</div>
+	<p class="field-hint">Stored under vars for later steps in this run, for example <code class="code-chip">{ PipelineSetVarExample() }</code>.</p>
+}
+
+// PipelineConditionFields renders the condition action config fields.
+templ PipelineConditionFields(s PipelineStepView) {
+	<div class="field">
+		<span class="field-label">When (boolean template)</span>
+		<div class="template-field">
+			<textarea class="input condition-when mono" rows="3" placeholder={ PipelineConditionWhenPlaceholder() } oninput="lynxMarkStepVisualEdited(this)">{ s.ConditionWhen }</textarea>
+			@PipelineVarButton()
+		</div>
+	</div>
+	<label class="field">
+		<span class="field-label">When false</span>
+		<select class="input condition-on-false" onchange="lynxMarkStepVisualEdited(this)">
+			for _, opt := range PipelineConditionOnFalseOptions() {
+				if PipelineConditionOnFalseValue(s.ConditionOnFalse) == opt {
+					<option value={ opt } selected>{ opt }</option>
+				} else {
+					<option value={ opt }>{ opt }</option>
+				}
+			}
+		</select>
+	</label>
+	<label class="field">
+		<span class="field-label">Goto step (when on_false is goto)</span>
+		<input class="input condition-goto mono" type="text" value={ s.ConditionGoto } placeholder="else-notify" autocomplete="off" oninput="lynxMarkStepVisualEdited(this)"/>
+	</label>
+	<div class="field">
+		<span class="field-label">Reason template (optional)</span>
+		<div class="template-field">
+			<input class="input condition-reason mono" type="text" value={ s.ConditionReason } placeholder="status is {{ .payload.status }}" autocomplete="off" oninput="lynxMarkStepVisualEdited(this)"/>
+			@PipelineVarButton()
+		</div>
+	</div>
+	<p class="field-hint">The when template must render a boolean (true/false, yes/no, 1/0). Any other result fails the run.</p>
+}
+
+// PipelineStopFields renders the stop action config fields.
+templ PipelineStopFields(s PipelineStepView) {
+	<div class="field">
+		<span class="field-label">Reason template (optional)</span>
+		<div class="template-field">
+			<input class="input stop-reason mono" type="text" value={ s.StopReason } placeholder="done" autocomplete="off" oninput="lynxMarkStepVisualEdited(this)"/>
+			@PipelineVarButton()
+		</div>
+	</div>
+	<p class="field-hint">Ends the run as stopped. Later steps do not run, and the run is not a failure.</p>
+}
+
 // PipelineEditorPage renders the flowbot-style visual editor adapted to the
 // lean definition: one trigger zone, a vertical steps zone with insert
 // points, a JSON code view, and import/export of the definition JSON.
@@ -359,7 +426,7 @@ templ PipelineEditorPage(d PipelineEditorData) {
 						if len(d.Steps) == 0 {
 							<div class="empty-state" id="pipeline-steps-empty">
 								<h2>No steps yet</h2>
-								<p>Add a notify or http_request step; the pipeline does nothing until it has at least one step.</p>
+								<p>Add a notify, http_request, or logic step; the pipeline does nothing until it has at least one step.</p>
 							</div>
 						}
 					</div>
@@ -446,6 +513,10 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 			<div class="card stat-card">
 				<p class="stat-label">Failed runs</p>
 				<p class="stat-value">{ d.Summary.Failed }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Stopped runs</p>
+				<p class="stat-value">{ d.Summary.Stopped }</p>
 			</div>
 		</div>
 		if len(d.Rows) == 0 {

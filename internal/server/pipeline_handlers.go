@@ -74,6 +74,28 @@ func pipelineStepView(step pipeline.Step) (views.PipelineStepView, error) {
 			}
 			view.HTTPHeaders = string(raw)
 		}
+	case pipeline.ActionSet:
+		var cfg pipeline.SetConfig
+		if err := sonic.Unmarshal(step.Config, &cfg); err != nil {
+			return views.PipelineStepView{}, fmt.Errorf("step %s: decode set config: %w", step.Name, err)
+		}
+		view.SetName = cfg.Name
+		view.SetValue = cfg.Value
+	case pipeline.ActionCondition:
+		var cfg pipeline.ConditionConfig
+		if err := sonic.Unmarshal(step.Config, &cfg); err != nil {
+			return views.PipelineStepView{}, fmt.Errorf("step %s: decode condition config: %w", step.Name, err)
+		}
+		view.ConditionWhen = cfg.When
+		view.ConditionOnFalse = string(cfg.OnFalse)
+		view.ConditionGoto = cfg.Goto
+		view.ConditionReason = cfg.Reason
+	case pipeline.ActionStop:
+		var cfg pipeline.StopConfig
+		if err := sonic.Unmarshal(step.Config, &cfg); err != nil {
+			return views.PipelineStepView{}, fmt.Errorf("step %s: decode stop config: %w", step.Name, err)
+		}
+		view.StopReason = cfg.Reason
 	}
 	return view, nil
 }
@@ -134,7 +156,7 @@ func (a *App) handlePipelineRunsPage(c fiber.Ctx) error {
 		Name:      name,
 		Rows:      rows,
 		Summary: views.RunSummary{
-			Total: summary.Total, Successful: summary.Successful, Failed: summary.Failed,
+			Total: summary.Total, Successful: summary.Successful, Failed: summary.Failed, Stopped: summary.Stopped,
 		},
 		NextCursor: next,
 		HasMore:    hasMore,
@@ -176,10 +198,8 @@ func (a *App) handlePipelineRunsRows(c fiber.Ctx) error {
 }
 
 func validatePipelineSteps(def pipeline.Definition) error {
-	for _, step := range def.Steps {
-		if step.Action != pipeline.ActionNotify && step.Action != pipeline.ActionHTTPRequest {
-			return fiber.NewError(fiber.StatusBadRequest, "step action must be notify or http_request")
-		}
+	if err := pipeline.ValidateSteps(def.Steps); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	return nil
 }

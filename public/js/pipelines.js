@@ -27,6 +27,23 @@ function lynxPipelineJSONHeaders() {
 
 const LYNX_ACTION_NOTIFY = 'notify';
 const LYNX_ACTION_HTTP_REQUEST = 'http_request';
+const LYNX_ACTION_SET = 'set';
+const LYNX_ACTION_CONDITION = 'condition';
+const LYNX_ACTION_STOP = 'stop';
+const LYNX_ACTION_LETTERS = {
+  notify: 'N',
+  http_request: 'H',
+  set: 'V',
+  condition: 'C',
+  stop: 'X',
+};
+const LYNX_ACTION_FIELDS = {
+  notify: '.step-notify-fields',
+  http_request: '.step-http-fields',
+  set: '.step-set-fields',
+  condition: '.step-condition-fields',
+  stop: '.step-stop-fields',
+};
 
 function lynxOpenCreatePipeline() {
   const dialog = document.getElementById('create-pipeline-dialog');
@@ -188,7 +205,7 @@ function lynxCollectStep(card, index) {
     } else {
       delete config.channel;
     }
-  } else {
+  } else if (action === LYNX_ACTION_HTTP_REQUEST) {
     config.url = card.querySelector('.http-url').value.trim();
     config.method = card.querySelector('.http-method').value;
     const headersText = card.querySelector('.http-headers').value.trim();
@@ -205,6 +222,31 @@ function lynxCollectStep(card, index) {
       config.body = body;
     } else {
       delete config.body;
+    }
+  } else if (action === LYNX_ACTION_SET) {
+    config.name = card.querySelector('.set-name').value.trim();
+    config.value = card.querySelector('.set-value').value;
+  } else if (action === LYNX_ACTION_CONDITION) {
+    config.when = card.querySelector('.condition-when').value;
+    config.on_false = card.querySelector('.condition-on-false').value;
+    const target = card.querySelector('.condition-goto').value.trim();
+    if (config.on_false === 'goto' && target) {
+      config.goto = target;
+    } else {
+      delete config.goto;
+    }
+    const reason = card.querySelector('.condition-reason').value;
+    if (reason) {
+      config.reason = reason;
+    } else {
+      delete config.reason;
+    }
+  } else if (action === LYNX_ACTION_STOP) {
+    const reason = card.querySelector('.stop-reason').value;
+    if (reason) {
+      config.reason = reason;
+    } else {
+      delete config.reason;
     }
   }
   return { name, action, config };
@@ -461,10 +503,14 @@ function lynxFilterVariables(input) {
 
 function lynxPipelineActionChange(select) {
   const card = select.closest('.pipeline-step');
-  const isHTTP = select.value === LYNX_ACTION_HTTP_REQUEST;
-  card.querySelector('.step-notify-fields').hidden = isHTTP;
-  card.querySelector('.step-http-fields').hidden = !isHTTP;
-  card.querySelector('.step-badge').textContent = isHTTP ? 'H' : 'N';
+  const action = select.value;
+  Object.keys(LYNX_ACTION_FIELDS).forEach((kind) => {
+    const fields = card.querySelector(LYNX_ACTION_FIELDS[kind]);
+    if (fields) {
+      fields.hidden = kind !== action;
+    }
+  });
+  card.querySelector('.step-badge').textContent = LYNX_ACTION_LETTERS[action] || 'N';
 }
 
 function lynxCopyFieldValues(source, target) {
@@ -487,7 +533,7 @@ function lynxRefreshStepsEmpty() {
     empty.className = 'empty-state';
     empty.id = 'pipeline-steps-empty';
     empty.innerHTML =
-      '<h2>No steps yet</h2><p>Add a notify or http_request step; the pipeline does nothing until it has at least one step.</p>';
+      '<h2>No steps yet</h2><p>Add a notify, http_request, or logic step; the pipeline does nothing until it has at least one step.</p>';
     zone.appendChild(empty);
   }
   if (hasSteps && empty) {

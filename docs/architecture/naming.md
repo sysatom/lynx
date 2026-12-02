@@ -7,7 +7,7 @@ Canonical domain terms (English in code; Chinese allowed in UI copy):
 | `RawEvent` | Immutable ingested fact (`raw_events`) |
 | `Event` | 1:1 UI projection of a RawEvent (`events`) |
 | `Pipeline` | Event-triggered step sequence |
-| `Action` | Closed set: `notify`, `http_request` (no separate `webhook` action) |
+| `Action` | Closed set: `notify`, `http_request`, `set`, `condition`, `stop` (no separate `webhook` action) |
 | `Exporter` | External CLI that POSTs ingest |
 | `Connector` | Built-in server-side poller turning a vendor API into RawEvents ([connectors](connectors.md)) |
 | `Ingest` | Authenticated write path into RawEvent |

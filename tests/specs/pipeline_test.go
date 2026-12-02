@@ -54,7 +54,7 @@ var _ = Describe("Pipeline: notify action", func() {
 				{"name": "bad", "action": "webhook", "config": map[string]any{}},
 			},
 		})
-		Expect(status).To(Equal(http.StatusBadRequest), "only notify and http_request actions may be saved")
+		Expect(status).To(Equal(http.StatusBadRequest), "unknown actions are rejected at save time")
 
 		status, body := e.savePipeline(sess, map[string]any{
 			"name":    name,

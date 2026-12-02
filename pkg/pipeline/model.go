@@ -9,17 +9,59 @@ type ActionKind string
 const (
 	ActionNotify      ActionKind = "notify"
 	ActionHTTPRequest ActionKind = "http_request"
+	ActionSet         ActionKind = "set"
+	ActionCondition   ActionKind = "condition"
+	ActionStop        ActionKind = "stop"
+)
+
+// OnFalse is how a condition step proceeds when its expression is false.
+type OnFalse string
+
+const (
+	// OnFalseStop ends the run as stopped; later steps do not run.
+	OnFalseStop OnFalse = "stop"
+	// OnFalseFail fails the run (and can be published to the DLQ).
+	OnFalseFail OnFalse = "fail"
+	// OnFalseSkipNext skips the immediately following step, then continues.
+	OnFalseSkipNext OnFalse = "skip_next"
+	// OnFalseGoto jumps forward to a later named step.
+	OnFalseGoto OnFalse = "goto"
 )
 
 // RunStatus is the recorded outcome of one pipeline run.
 type RunStatus string
 
 const (
-	// RunStatusOK records a run whose steps all succeeded.
+	// RunStatusOK records a run whose steps all completed.
 	RunStatusOK RunStatus = "ok"
+	// RunStatusStopped records a run that ended on a stop or a false
+	// condition configured to stop. It is not a failure and is not a DLQ
+	// event; the reason is stored on the run record.
+	RunStatusStopped RunStatus = "stopped"
 	// RunStatusFailed records a run whose steps failed.
 	RunStatusFailed RunStatus = "failed"
 )
+
+// ActionKinds returns the closed set in editor and documentation order.
+func ActionKinds() []ActionKind {
+	return []ActionKind{
+		ActionNotify,
+		ActionHTTPRequest,
+		ActionSet,
+		ActionCondition,
+		ActionStop,
+	}
+}
+
+// KnownAction reports whether action is in the closed set.
+func KnownAction(action ActionKind) bool {
+	switch action {
+	case ActionNotify, ActionHTTPRequest, ActionSet, ActionCondition, ActionStop:
+		return true
+	default:
+		return false
+	}
+}
 
 // Definition is a stored pipeline.
 type Definition struct {
@@ -37,7 +79,7 @@ type Trigger struct {
 // Step is one lean action.
 type Step struct {
 	Name   string          `json:"name"`
-	Action ActionKind      `json:"action"` // notify | http_request
+	Action ActionKind      `json:"action"`
 	Config json.RawMessage `json:"config"`
 }
 
@@ -54,4 +96,28 @@ type HTTPRequestConfig struct {
 	Method  string            `json:"method"`
 	Headers map[string]string `json:"headers,omitempty"`
 	Body    string            `json:"body,omitempty"`
+}
+
+// SetConfig configures the set action, which assigns a rendered string
+// to data.vars under Name.
+type SetConfig struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// ConditionConfig configures the condition action. When is a Go
+// text/template that must render a recognized boolean (true/false, yes/no,
+// 1/0, or empty for false). Unrecognized output fails the run.
+// OnFalse defaults to stop when empty.
+type ConditionConfig struct {
+	When    string  `json:"when"`
+	OnFalse OnFalse `json:"on_false,omitempty"`
+	Goto    string  `json:"goto,omitempty"`
+	Reason  string  `json:"reason,omitempty"`
+}
+
+// StopConfig configures the stop action, which ends the run successfully
+// as stopped. Reason is an optional template recorded on the run.
+type StopConfig struct {
+	Reason string `json:"reason,omitempty"`
 }

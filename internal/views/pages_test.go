@@ -466,6 +466,13 @@ func TestPipelineEditorPage_RendersVariablePickerWithPresetVariables(t *testing.
 	require.Contains(t, html, "{{ .title }}")
 	require.Contains(t, html, "{{ .raw_event.ExternalID }}")
 	require.Contains(t, html, "{{ .payload.field }}")
+	require.Contains(t, html, "{{ .vars.name }}")
+	require.Contains(t, html, `option value="set"`)
+	require.Contains(t, html, `option value="condition"`)
+	require.Contains(t, html, `option value="stop"`)
+	require.Contains(t, html, "step-set-fields")
+	require.Contains(t, html, "step-condition-fields")
+	require.Contains(t, html, "step-stop-fields")
 	require.Contains(t, html, `id="pipeline-variable-custom-path"`)
 	require.Contains(t, html, `oninput="lynxFilterVariables(this)"`)
 }

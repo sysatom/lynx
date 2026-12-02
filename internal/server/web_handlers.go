@@ -229,7 +229,7 @@ func (a *App) handlePipelinesPage(c fiber.Ctx) error {
 		summary := byPipeline[p.Name]
 		rows = append(rows, views.PipelineRow{
 			Name: p.Name, Enabled: p.Enabled, TriggerType: p.Trigger.Type, Steps: len(p.Steps),
-			Runs: summary.Total, FailedRuns: summary.Failed,
+			Runs: summary.Total, FailedRuns: summary.Failed, StoppedRuns: summary.Stopped,
 			LastRunAt: summary.LastRunAt, LastRunStatus: summary.LastStatus,
 		})
 	}
@@ -246,7 +246,7 @@ func (a *App) handlePipelinesPage(c fiber.Ctx) error {
 		TotalPipelines: len(items),
 		DLQDepth:       dlqDepth,
 		Summary: views.RunSummary{
-			Total: total.Total, Successful: total.Successful, Failed: total.Failed,
+			Total: total.Total, Successful: total.Successful, Failed: total.Failed, Stopped: total.Stopped,
 		},
 	}))
 }
