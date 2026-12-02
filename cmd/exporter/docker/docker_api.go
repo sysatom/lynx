@@ -125,11 +125,11 @@ func parseDockerHost(host string) (network, addr string, err error) {
 	if host == "" {
 		return "", "", errors.New("empty DOCKER_HOST")
 	}
-	if strings.HasPrefix(host, "unix://") {
-		return "unix", strings.TrimPrefix(host, "unix://"), nil
+	if after, ok := strings.CutPrefix(host, "unix://"); ok {
+		return "unix", after, nil
 	}
-	if strings.HasPrefix(host, "npipe://") {
-		path := strings.TrimPrefix(host, "npipe://")
+	if after, ok := strings.CutPrefix(host, "npipe://"); ok {
+		path := after
 		path = strings.ReplaceAll(path, "/", "\\")
 		if !strings.HasPrefix(path, "\\\\") {
 			path = "\\\\" + strings.TrimPrefix(path, "\\")

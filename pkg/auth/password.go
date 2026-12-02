@@ -43,7 +43,7 @@ func VerifyPassword(password, encoded string) (bool, error) {
 	}
 	var mem, timeCost uint32
 	var threads uint8
-	for _, kv := range strings.Split(parts[2], ",") {
+	for kv := range strings.SplitSeq(parts[2], ",") {
 		k, v, ok := strings.Cut(kv, "=")
 		if !ok {
 			continue

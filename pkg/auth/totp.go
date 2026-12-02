@@ -62,7 +62,7 @@ func hotp(key []byte, counter int64) string {
 // GenerateRecoveryCodes returns n one-time recovery codes.
 func GenerateRecoveryCodes(n int) ([]string, error) {
 	codes := make([]string, 0, n)
-	for i := 0; i < n; i++ {
+	for range n {
 		b := make([]byte, 10)
 		if _, err := rand.Read(b); err != nil {
 			return nil, fmt.Errorf("recovery code: %w", err)
