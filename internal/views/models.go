@@ -699,10 +699,25 @@ type AuthPageData struct {
 	Tokens    []TokenRow
 }
 
-// OAuthPageData is the GitHub OAuth page model.
+// OAuthPageData is the GitHub OAuth page model. Login, Name, and
+// ProfileURL are public identity only; tokens are never included.
 type OAuthPageData struct {
-	CSRFToken string
-	Enabled   bool
+	CSRFToken     string
+	Enabled       bool
+	Linked        bool
+	Login         string
+	Name          string
+	ProfileURL    string
+	LinkedAt      time.Time
+	IdentityError string
+}
+
+// SafeGitHubProfileURL returns u only when it is an https GitHub profile URL.
+func SafeGitHubProfileURL(u string) string {
+	if strings.HasPrefix(u, "https://github.com/") || strings.HasPrefix(u, "https://www.github.com/") {
+		return u
+	}
+	return ""
 }
 
 // EventRowClass returns a CSS class for unread vs read rows.

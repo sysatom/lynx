@@ -205,7 +205,9 @@ GitHub lives under `connectors.github` but is the exception that
 proves the rule: OAuth + webhook, no polling, assembled nowhere in
 `buildConnectors`. Its webhook keeps writing RawEvents directly, with
 the native ExternalIDs above so a future GitHub poll would dedupe
-against webhook deliveries.
+against webhook deliveries. The sealed OAuth token is read back only
+to call GitHub's user API for the linked-account status on the OAuth
+page; it is not used to poll repositories, issues, or releases.
 
 ## Second-wave vendor mappings
 

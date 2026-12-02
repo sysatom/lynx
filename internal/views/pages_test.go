@@ -538,6 +538,42 @@ func TestOAuthPage_ShowsDisabledStateWhenIntegrationOff(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, "GitHub integration is disabled")
 	require.NotContains(t, html, ">Connect GitHub</a>")
+	require.NotContains(t, html, "access_token")
+	require.NotContains(t, html, "Bearer ")
+}
+
+func TestOAuthPage_ShowsConnectWhenEnabledAndUnlinked(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, OAuthPage(OAuthPageData{Enabled: true, CSRFToken: "csrf-token"}).Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, ">Connect GitHub</a>")
+	require.Contains(t, html, "No GitHub account is linked yet")
+	require.NotContains(t, html, ">Reconnect GitHub</a>")
+	require.NotContains(t, html, "access_token")
+}
+
+func TestOAuthPage_ShowsLinkedAccountWithoutToken(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, OAuthPage(OAuthPageData{
+		Enabled: true, Linked: true, Login: "octocat", Name: "The Octocat",
+		ProfileURL: "https://github.com/octocat", CSRFToken: "csrf-token",
+	}).Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "Connected")
+	require.Contains(t, html, "@octocat")
+	require.Contains(t, html, "The Octocat")
+	require.Contains(t, html, `href="https://github.com/octocat"`)
+	require.Contains(t, html, ">Reconnect GitHub</a>")
+	require.NotContains(t, html, "access_token")
+	require.NotContains(t, html, "refresh_token")
+	require.NotContains(t, html, "Bearer ")
+	require.NotContains(t, html, "gho_")
+}
+
+func TestSafeGitHubProfileURL(t *testing.T) {
+	require.Equal(t, "https://github.com/octocat", SafeGitHubProfileURL("https://github.com/octocat"))
+	require.Empty(t, SafeGitHubProfileURL("javascript:alert(1)"))
+	require.Empty(t, SafeGitHubProfileURL("https://evil.example/github.com/octocat"))
 }
 
 func TestAuthPage_ShowsCreateControlsWhenEmpty(t *testing.T) {

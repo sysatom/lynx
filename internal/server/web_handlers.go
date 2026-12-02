@@ -342,8 +342,9 @@ func (a *App) handleAuthPage(c fiber.Ctx) error {
 }
 
 func (a *App) handleOAuthPage(c fiber.Ctx) error {
-	return a.render(c, views.OAuthPage(views.OAuthPageData{
-		CSRFToken: csrfFromLocals(c),
-		Enabled:   a.cfg.Connectors.GitHub.Enabled,
-	}))
+	d, err := a.githubOAuthPageData(c.Context(), csrfFromLocals(c))
+	if err != nil {
+		return err
+	}
+	return a.render(c, views.OAuthPage(d))
 }

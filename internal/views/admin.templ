@@ -464,14 +464,34 @@ templ AuthPage(d AuthPageData) {
 // OAuthPage renders the GitHub OAuth connection state.
 templ OAuthPage(d OAuthPageData) {
 	@Layout("OAuth", d.CSRFToken, true, "oauth") {
-		@PageHeader("GitHub OAuth", "Connect GitHub for OAuth sign-in and webhook ingest.")
+		@PageHeader("GitHub OAuth", "Link a GitHub account so Lynx can read its public identity. Repository events still arrive through webhooks. Panel sign-in stays password and TOTP.")
 		<div class="card">
 			<div class="card-body">
 				if d.Enabled {
-					<p class="muted">Requires an HTTPS reverse proxy for the callback and webhook. Configuration comes from <code class="code-chip">github.*</code> in <code class="code-chip">lynx.yaml</code>.</p>
-					<p><a class="btn btn-primary" href="/api/v1/oauth/github/start">Connect GitHub</a></p>
+					<p class="muted">Requires an HTTPS reverse proxy for the callback and webhook. Configuration comes from <code class="code-chip">connectors.github</code> in <code class="code-chip">lynx.yaml</code>. The sealed OAuth token is used only to call GitHub's user API; it is never shown here.</p>
+					if d.Linked {
+						<p>
+							<span class="badge badge-success">Connected</span>
+							if d.Login != "" {
+								<span> as <strong>{ "@" + d.Login }</strong></span>
+							}
+							if d.Name != "" {
+								<span class="muted"> ({ d.Name })</span>
+							}
+						</p>
+						if SafeGitHubProfileURL(d.ProfileURL) != "" {
+							<p><a class="event-link" href={ templ.URL(SafeGitHubProfileURL(d.ProfileURL)) } rel="noopener noreferrer">GitHub profile</a></p>
+						}
+						if d.IdentityError != "" {
+							<div class="alert">{ d.IdentityError }</div>
+						}
+						<p><a class="btn btn-primary" href="/api/v1/oauth/github/start">Reconnect GitHub</a></p>
+					} else {
+						<p class="muted">No GitHub account is linked yet.</p>
+						<p><a class="btn btn-primary" href="/api/v1/oauth/github/start">Connect GitHub</a></p>
+					}
 				} else {
-					<div class="alert">GitHub integration is disabled. Set <code>github.enabled</code> in <code>lynx.yaml</code> to enable it.</div>
+					<div class="alert">GitHub integration is disabled. Set <code>connectors.github.enabled</code> in <code class="code-chip">lynx.yaml</code> to enable it.</div>
 				}
 			</div>
 		</div>

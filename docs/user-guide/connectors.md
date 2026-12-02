@@ -20,9 +20,15 @@ target its API port, not the web UI) are in
 
 ## GitHub
 
-GitHub is the webhook exception: OAuth sign-in plus inbound webhooks, no
+GitHub is the webhook exception: OAuth plus inbound webhooks, no
 polling. Enable `connectors.github` and, if the callback or webhook must
 leave the LAN, put a TLS reverse proxy in front of only the paths listed
 in [`docs/developer-guide/reverse-proxy.md`](../developer-guide/reverse-proxy.md).
-The OAuth page in the panel shows whether GitHub integration is enabled
-and can start the connect flow.
+
+The OAuth page (and `GET /api/v1/oauth/github`) shows whether integration
+is enabled, whether an account is linked, and the GitHub login. After
+you connect, Lynx seals the access token and uses it only to call
+GitHub's user API (`read:user`) so the panel can show that identity.
+The token is never displayed or logged. Panel sign-in stays password
+and TOTP. Repository events still come from webhooks, not from polling
+with that token.

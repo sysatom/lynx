@@ -43,6 +43,7 @@ func (a *App) routes() {
 	api.Post("/notify/channels", a.requireSession, a.requireCSRF, a.handleSaveNotifyChannel)
 	api.Delete("/notify/channels/:id", a.requireSession, a.requireCSRF, a.handleDeleteNotifyChannel)
 
+	api.Get("/oauth/github", a.requireSession, a.handleGitHubOAuthStatus)
 	api.Get("/oauth/github/start", a.requireSession, a.requireCSRF, a.handleGitHubStart)
 	api.Get("/oauth/github/callback", a.handleGitHubCallback)
 	api.Post("/oauth/github/webhook", a.handleGitHubWebhook)

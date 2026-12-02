@@ -1,8 +1,13 @@
 package server
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/require"
 )
 
@@ -62,4 +67,62 @@ func TestGitHubWebhookEvent_MapsDeliveries_Behavior(t *testing.T) {
 			require.Equal(t, tc.wantTitle, title)
 		})
 	}
+}
+
+func TestFetchGitHubUser_ReadsPublicIdentity(t *testing.T) {
+	var gotAuth, gotUA string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotUA = r.Header.Get("User-Agent")
+		if r.URL.Path != "/user" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"login":"octocat","id":1,"name":"The Octocat","html_url":"https://github.com/octocat","access_token":"should-be-ignored"}`)
+	}))
+	t.Cleanup(srv.Close)
+
+	ident, err := fetchGitHubUser(context.Background(), srv.Client(), "secret-token", srv.URL+"/user")
+	require.NoError(t, err)
+	require.Equal(t, "Bearer secret-token", gotAuth)
+	require.Equal(t, "lynx", gotUA)
+	require.Equal(t, "octocat", ident.Login)
+	require.Equal(t, "The Octocat", ident.Name)
+	require.Equal(t, "https://github.com/octocat", ident.ProfileURL)
+	require.Equal(t, int64(1), ident.ID)
+	meta := ident.Meta()
+	require.Equal(t, "octocat", meta["login"])
+	require.NotContains(t, meta, "access_token")
+	require.NotContains(t, meta, "token")
+	raw, err := sonic.Marshal(meta)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "should-be-ignored")
+	require.NotContains(t, string(raw), "secret-token")
+}
+
+func TestFetchGitHubUser_NonOKStatusHasNoToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"bad token gho_example"}`)
+	}))
+	t.Cleanup(srv.Close)
+
+	_, err := fetchGitHubUser(context.Background(), srv.Client(), "gho_example", srv.URL)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "status 401")
+	require.NotContains(t, err.Error(), "gho_example")
+	require.NotContains(t, err.Error(), "bad token")
+}
+
+func TestGitHubIdentityFromMeta_ReadsOnlyPublicFields(t *testing.T) {
+	ident := githubIdentityFromMeta(map[string]any{
+		"login": "octocat", "name": "The Octocat",
+		"html_url": "https://github.com/octocat", "id": float64(7),
+		"access_token": "gho_secret", "token": "nope",
+	})
+	require.Equal(t, "octocat", ident.Login)
+	require.Equal(t, int64(7), ident.ID)
+	require.NotContains(t, ident.Meta(), "access_token")
+	require.NotContains(t, ident.Meta(), "token")
 }

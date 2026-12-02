@@ -1,21 +1,31 @@
 package server
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/sysatom/lynx/internal/store"
+	"github.com/sysatom/lynx/internal/views"
 	"github.com/sysatom/lynx/pkg/auth"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"golang.org/x/oauth2"
 	oauthgithub "golang.org/x/oauth2/github"
 )
+
+const githubUserAPIURL = "https://api.github.com/user"
+
+var githubHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
 func (a *App) githubOAuthConfig() *oauth2.Config {
 	return &oauth2.Config{
@@ -67,8 +77,76 @@ func (a *App) handleGitHubCallback(c fiber.Ctx) error {
 	if err := a.store.UpsertOAuth(c.Context(), "github", access, refresh, []byte(`{}`)); err != nil {
 		return err
 	}
-	flog.Module("github").Info().Msg("oauth account linked")
+	if ident, err := fetchGitHubUser(c.Context(), githubHTTPClient, tok.AccessToken, githubUserAPIURL); err != nil {
+		// The token is stored; identity can be refreshed from the OAuth page.
+		flog.Module("github").Warn().Msg("oauth linked; github identity could not be read")
+	} else if err := a.store.UpdateOAuthMeta(c.Context(), "github", ident.Meta()); err != nil {
+		flog.Module("github").Warn().Msg("oauth linked; failed to store github identity")
+	} else {
+		flog.Module("github").Info().Str("login", ident.Login).Msg("oauth account linked")
+	}
 	return c.Redirect().To("/app/oauth")
+}
+
+func (a *App) handleGitHubOAuthStatus(c fiber.Ctx) error {
+	d, err := a.githubOAuthPageData(c.Context(), "")
+	if err != nil {
+		return err
+	}
+	body := fiber.Map{
+		"enabled":     d.Enabled,
+		"linked":      d.Linked,
+		"login":       d.Login,
+		"name":        d.Name,
+		"profile_url": d.ProfileURL,
+	}
+	if !d.LinkedAt.IsZero() {
+		body["updated_at"] = d.LinkedAt.UTC().Format(time.RFC3339)
+	}
+	if d.IdentityError != "" {
+		body["identity_error"] = d.IdentityError
+	}
+	return c.JSON(body)
+}
+
+func (a *App) githubOAuthPageData(ctx context.Context, csrf string) (views.OAuthPageData, error) {
+	d := views.OAuthPageData{CSRFToken: csrf, Enabled: a.cfg.Connectors.GitHub.Enabled}
+	conn, err := a.store.GetOAuth(ctx, "github")
+	if err != nil {
+		return d, err
+	}
+	if conn == nil {
+		return d, nil
+	}
+	d.Linked = true
+	d.LinkedAt = conn.UpdatedAt
+	ident := githubIdentityFromMeta(conn.Meta)
+	d.Login, d.Name, d.ProfileURL = ident.Login, ident.Name, ident.ProfileURL
+	if ident, err := a.refreshGitHubIdentity(ctx, conn); err != nil {
+		d.IdentityError = "Could not refresh the GitHub profile. Reconnect if this persists."
+	} else {
+		d.Login, d.Name, d.ProfileURL = ident.Login, ident.Name, ident.ProfileURL
+		d.LinkedAt = time.Now().UTC()
+	}
+	return d, nil
+}
+
+func (a *App) refreshGitHubIdentity(ctx context.Context, conn *store.OAuthConnection) (githubIdentity, error) {
+	if len(a.master) == 0 || conn == nil || conn.AccessTokenEnc == "" {
+		return githubIdentity{}, errors.New("github token unavailable")
+	}
+	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	if err != nil {
+		return githubIdentity{}, err
+	}
+	ident, err := fetchGitHubUser(ctx, githubHTTPClient, token, githubUserAPIURL)
+	if err != nil {
+		return githubIdentity{}, err
+	}
+	if err := a.store.UpdateOAuthMeta(ctx, "github", ident.Meta()); err != nil {
+		return ident, err
+	}
+	return ident, nil
 }
 
 func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
@@ -162,4 +240,88 @@ func githubID(v any) string {
 	default:
 		return ""
 	}
+}
+
+type githubIdentity struct {
+	Login      string
+	Name       string
+	ProfileURL string
+	ID         int64
+}
+
+func (id githubIdentity) Meta() map[string]any {
+	meta := map[string]any{}
+	if id.Login != "" {
+		meta["login"] = id.Login
+	}
+	if id.Name != "" {
+		meta["name"] = id.Name
+	}
+	if id.ProfileURL != "" {
+		meta["html_url"] = id.ProfileURL
+	}
+	if id.ID != 0 {
+		meta["id"] = id.ID
+	}
+	return meta
+}
+
+func githubIdentityFromMeta(meta map[string]any) githubIdentity {
+	var id githubIdentity
+	if meta == nil {
+		return id
+	}
+	id.Login, _ = meta["login"].(string)
+	id.Name, _ = meta["name"].(string)
+	id.ProfileURL, _ = meta["html_url"].(string)
+	switch v := meta["id"].(type) {
+	case float64:
+		id.ID = int64(v)
+	case int64:
+		id.ID = v
+	case int:
+		id.ID = int64(v)
+	}
+	return id
+}
+
+func fetchGitHubUser(ctx context.Context, client *http.Client, accessToken, userURL string) (githubIdentity, error) {
+	if userURL == "" {
+		userURL = githubUserAPIURL
+	}
+	if client == nil {
+		client = githubHTTPClient
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, userURL, nil)
+	if err != nil {
+		return githubIdentity{}, errors.New("github user request failed")
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "lynx")
+	resp, err := client.Do(req)
+	if err != nil {
+		return githubIdentity{}, errors.New("github user request failed")
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return githubIdentity{}, errors.New("github user request failed")
+	}
+	if resp.StatusCode != http.StatusOK {
+		return githubIdentity{}, fmt.Errorf("github user status %d", resp.StatusCode)
+	}
+	var body struct {
+		Login   string `json:"login"`
+		ID      int64  `json:"id"`
+		Name    string `json:"name"`
+		HTMLURL string `json:"html_url"`
+	}
+	if err := sonic.Unmarshal(raw, &body); err != nil {
+		return githubIdentity{}, errors.New("github user response invalid")
+	}
+	if body.Login == "" {
+		return githubIdentity{}, errors.New("github user response missing login")
+	}
+	return githubIdentity{Login: body.Login, Name: body.Name, ProfileURL: body.HTMLURL, ID: body.ID}, nil
 }
