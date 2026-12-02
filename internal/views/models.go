@@ -2,7 +2,10 @@
 package views
 
 import (
+	"fmt"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/sysatom/lynx/pkg/pipeline"
@@ -14,19 +17,120 @@ type EventRow struct {
 	OccurredAt                              time.Time
 }
 
+// EventFilter is the events list search and filter state.
+// Empty fields match everything.
+type EventFilter struct {
+	Search   string
+	Type     string
+	Severity string
+	Status   string
+}
+
+// IsActive reports whether any search or filter narrows the list.
+func (f EventFilter) IsActive() bool {
+	return strings.TrimSpace(f.Search) != "" || f.Type != "" || f.Severity != "" || f.Status != ""
+}
+
+// EventSeverities returns the selectable severity filter values.
+func EventSeverities() []string {
+	return []string{"info", "warning", "error", "critical"}
+}
+
+// EventStatuses returns the selectable status filter values.
+func EventStatuses() []string {
+	return []string{"unread", "read", "archived"}
+}
+
+// EventPageLink is one entry in the numbered pagination control.
+// Ellipsis entries collapse a gap between page numbers and have no URL.
+type EventPageLink struct {
+	Number   int
+	URL      string
+	Current  bool
+	Ellipsis bool
+}
+
 // EventsPageData is the full events list page model.
 type EventsPageData struct {
 	CSRFToken  string
 	Rows       []EventRow
-	NextCursor string // absolute URL for hx-get; empty when no more pages
-	HasMore    bool
+	Filter     EventFilter
+	Types      []string
+	Page       int
+	PageSize   int
+	TotalPages int
+	Total      int64
+	PrevURL    string // empty on the first page
+	NextURL    string // empty on the last page
+	Pages      []EventPageLink
 }
 
-// EventsRowsData is the HTMX fragment for additional rows.
-type EventsRowsData struct {
-	Rows       []EventRow
-	NextCursor string
-	HasMore    bool
+// ShowingRange describes the visible slice within the filtered total.
+func (d EventsPageData) ShowingRange() string {
+	if d.Total == 0 || len(d.Rows) == 0 {
+		return "No events"
+	}
+	size := d.PageSize
+	if size <= 0 {
+		size = len(d.Rows)
+	}
+	page := d.Page
+	if page < 1 {
+		page = 1
+	}
+	start := (page-1)*size + 1
+	end := start + len(d.Rows) - 1
+	totalPages := d.TotalPages
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	return fmt.Sprintf("Showing %d-%d of %d events · Page %d of %d", start, end, d.Total, page, totalPages)
+}
+
+// EventsURL builds the events list URL for a filter at a page.
+// Page 1 and empty filter fields are omitted from the query string.
+func EventsURL(f EventFilter, page int) string {
+	q := url.Values{}
+	if s := strings.TrimSpace(f.Search); s != "" {
+		q.Set("q", s)
+	}
+	if f.Type != "" {
+		q.Set("type", f.Type)
+	}
+	if f.Severity != "" {
+		q.Set("severity", f.Severity)
+	}
+	if f.Status != "" {
+		q.Set("status", f.Status)
+	}
+	if page > 1 {
+		q.Set("page", strconv.Itoa(page))
+	}
+	if len(q) == 0 {
+		return "/app/events"
+	}
+	return "/app/events?" + q.Encode()
+}
+
+// EventPageLinks returns numbered pagination links for a filter,
+// collapsing pages far from the current one into ellipsis entries.
+func EventPageLinks(f EventFilter, page, totalPages int) []EventPageLink {
+	if totalPages <= 1 {
+		return nil
+	}
+	var links []EventPageLink
+	prev := 0
+	for n := 1; n <= totalPages; n++ {
+		if n != 1 && n != totalPages && (n < page-1 || n > page+1) {
+			continue
+		}
+		if prev != 0 && n-prev > 1 {
+			links = append(links, EventPageLink{Ellipsis: true})
+		}
+		links = append(links, EventPageLink{Number: n, URL: EventsURL(f, n), Current: n == page})
+		prev = n
+	}
+	return links
 }
 
 // EventDetailData is the single-event page model.
@@ -38,6 +142,9 @@ type EventDetailData struct {
 	Severity   string
 	Icon       string
 	RawEventID string
+	// Payload is the RawEvent payload, pretty-printed for display;
+	// empty when the RawEvent no longer exists.
+	Payload    string
 	OccurredAt time.Time
 }
 
@@ -207,23 +314,6 @@ func SeverityClass(severity string) string {
 	default:
 		return "badge badge-info"
 	}
-}
-
-// EventsRowsURL builds the HTMX load-more URL for the given cursor.
-func EventsRowsURL(cursorTime time.Time, cursorID string) string {
-	q := url.Values{}
-	q.Set("cursor_time", cursorTime.UTC().Format(time.RFC3339Nano))
-	q.Set("cursor_id", cursorID)
-	return "/app/events/rows?" + q.Encode()
-}
-
-// NextCursorFromRows returns the load-more URL from the last row when a full page was returned.
-func NextCursorFromRows(rows []EventRow, pageLimit int) (next string, hasMore bool) {
-	if len(rows) == 0 || len(rows) < pageLimit {
-		return "", false
-	}
-	last := rows[len(rows)-1]
-	return EventsRowsURL(last.OccurredAt, last.ID), true
 }
 
 // FormatOccurred formats an event timestamp for list display.

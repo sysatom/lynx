@@ -31,20 +31,28 @@ type EventStore interface {
 	GetEvent(ctx context.Context, id string) (*Event, error)
 	GetEventByRawID(ctx context.Context, rawID string) (*Event, error)
 	ListEvents(ctx context.Context, q ListEventsQuery) ([]Event, error)
+	// CountEventsMatching counts the rows ListEvents would return for the
+	// same filters, ignoring Limit and Offset.
+	CountEventsMatching(ctx context.Context, q ListEventsQuery) (int64, error)
+	// ListEventTypes returns the distinct Event types seen in [since, until],
+	// sorted ascending, for filter controls.
+	ListEventTypes(ctx context.Context, since, until time.Time) ([]string, error)
 	UpdateEventStatus(ctx context.Context, id string, status EventStatus) error
 	DeleteEventsOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 	CountEvents(ctx context.Context) (int64, error)
 }
 
-// ListEventsQuery is a cursor page over Event rows.
+// ListEventsQuery is an offset page over Event rows, newest first.
 type ListEventsQuery struct {
-	Since      time.Time
-	Until      time.Time
-	Type       string
-	Status     EventStatus
-	CursorTime *time.Time
-	CursorID   string
-	Limit      int
+	Since    time.Time
+	Until    time.Time
+	Type     string
+	Severity Severity
+	Status   EventStatus
+	// Search matches title or type, case-insensitively.
+	Search string
+	Offset int
+	Limit  int
 }
 
 // OutboxPublisher publishes after durable RawEvent write.

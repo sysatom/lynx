@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -165,11 +166,7 @@ func (s *Store) GetEventByRawID(ctx context.Context, rawID string) (*domevent.Ev
 	return &ev, nil
 }
 
-// ListEvents returns a cursor page (newest first).
-func (s *Store) ListEvents(ctx context.Context, q domevent.ListEventsQuery) ([]domevent.Event, error) {
-	if q.Limit <= 0 || q.Limit > 100 {
-		q.Limit = 50
-	}
+func listEventsPredicates(q domevent.ListEventsQuery) []predicate.Event {
 	ps := []predicate.Event{
 		event.OccurredAtGTE(q.Since),
 		event.OccurredAtLTE(q.Until),
@@ -177,18 +174,33 @@ func (s *Store) ListEvents(ctx context.Context, q domevent.ListEventsQuery) ([]d
 	if q.Type != "" {
 		ps = append(ps, event.TypeEQ(q.Type))
 	}
+	if q.Severity != "" {
+		ps = append(ps, event.SeverityEQ(string(q.Severity)))
+	}
 	if q.Status != "" {
 		ps = append(ps, event.StatusEQ(string(q.Status)))
 	}
-	if q.CursorTime != nil && q.CursorID != "" {
+	if q.Search != "" {
 		ps = append(ps, event.Or(
-			event.OccurredAtLT(*q.CursorTime),
-			event.And(event.OccurredAtEQ(*q.CursorTime), event.IDLT(q.CursorID)),
+			event.TitleContainsFold(q.Search),
+			event.TypeContainsFold(q.Search),
 		))
 	}
+	return ps
+}
+
+// ListEvents returns an offset page (newest first).
+func (s *Store) ListEvents(ctx context.Context, q domevent.ListEventsQuery) ([]domevent.Event, error) {
+	if q.Limit <= 0 || q.Limit > 100 {
+		q.Limit = 50
+	}
+	if q.Offset < 0 {
+		q.Offset = 0
+	}
 	rows, err := s.client.Event.Query().
-		Where(ps...).
+		Where(listEventsPredicates(q)...).
 		Order(gen.Desc(event.FieldOccurredAt), gen.Desc(event.FieldID)).
+		Offset(q.Offset).
 		Limit(q.Limit).
 		All(ctx)
 	if err != nil {
@@ -199,6 +211,34 @@ func (s *Store) ListEvents(ctx context.Context, q domevent.ListEventsQuery) ([]d
 		out = append(out, toDomainEvent(row))
 	}
 	return out, nil
+}
+
+// CountEventsMatching counts the rows matching the query filters.
+func (s *Store) CountEventsMatching(ctx context.Context, q domevent.ListEventsQuery) (int64, error) {
+	n, err := s.client.Event.Query().Where(listEventsPredicates(q)...).Count(ctx)
+	return int64(n), err
+}
+
+// ListEventTypes returns the distinct Event types in the window, sorted.
+func (s *Store) ListEventTypes(ctx context.Context, since, until time.Time) ([]string, error) {
+	var rows []struct {
+		Type string `json:"type"`
+	}
+	err := s.client.Event.Query().
+		Where(event.OccurredAtGTE(since), event.OccurredAtLTE(until)).
+		GroupBy(event.FieldType).
+		Scan(ctx, &rows)
+	if err != nil {
+		return nil, err
+	}
+	types := make([]string, 0, len(rows))
+	for _, r := range rows {
+		if r.Type != "" {
+			types = append(types, r.Type)
+		}
+	}
+	slices.Sort(types)
+	return types, nil
 }
 
 // UpdateEventStatus sets status.

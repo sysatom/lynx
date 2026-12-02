@@ -603,6 +603,89 @@ a:hover {
   text-align: center;
 }
 
+/* Events filter and pagination */
+
+.events-filter {
+  margin-bottom: 16px;
+  padding: 16px 18px;
+}
+
+.events-filter .field {
+  margin-top: 0;
+}
+
+.events-filter-grid {
+  display: grid;
+  grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.events-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.pagination-meta {
+  margin: 0;
+  color: var(--lynx-muted);
+  font-size: 13.5px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pagination-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--lynx-border);
+  border-radius: var(--lynx-radius-sm);
+  background: var(--lynx-surface);
+  color: var(--lynx-ink);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.pagination-link:hover {
+  background: var(--lynx-surface-2);
+}
+
+.pagination-link.is-current {
+  border-color: var(--lynx-accent);
+  background: var(--lynx-accent);
+  color: #fff;
+  font-weight: 650;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pagination-link.is-current {
+    color: #06231f;
+  }
+}
+
+.pagination-ellipsis {
+  padding: 0 2px;
+  color: var(--lynx-muted);
+}
+
 /* Badges and code */
 
 .badge {
@@ -686,6 +769,29 @@ a:hover {
 
 .detail-list dd {
   margin: 0;
+}
+
+.event-payload {
+  margin-top: 16px;
+}
+
+.payload-heading {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.payload-pre {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--lynx-border);
+  border-radius: var(--lynx-radius-sm);
+  background: var(--lynx-surface-2);
+  font-family: var(--lynx-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
 }
 
 .stat-grid {
@@ -1213,6 +1319,19 @@ a:hover {
 
   .page-header h1 {
     font-size: 22px;
+  }
+
+  .events-filter-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .events-filter-search {
+    grid-column: 1 / -1;
+  }
+
+  .pagination-bar {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 

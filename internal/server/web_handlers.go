@@ -1,6 +1,9 @@
 package server
 
 import (
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/a-h/templ"
@@ -37,22 +40,85 @@ func toEventRows(items []event.Event) []views.EventRow {
 	return rows
 }
 
-func (a *App) listEventsPage(c fiber.Ctx, cursorTime *time.Time, cursorID string) ([]views.EventRow, string, bool, error) {
+// parseEventFilter reads the events search and filter query parameters.
+// Unknown severity or status values are ignored rather than rejected, so a
+// hand-edited URL still renders the unfiltered dimension.
+func parseEventFilter(c fiber.Ctx) views.EventFilter {
+	f := views.EventFilter{
+		Search:   strings.TrimSpace(c.Query("q")),
+		Type:     strings.TrimSpace(c.Query("type")),
+		Severity: strings.TrimSpace(c.Query("severity")),
+		Status:   strings.TrimSpace(c.Query("status")),
+	}
+	if !slices.Contains(views.EventSeverities(), f.Severity) {
+		f.Severity = ""
+	}
+	if !slices.Contains(views.EventStatuses(), f.Status) {
+		f.Status = ""
+	}
+	return f
+}
+
+func parseEventsPage(c fiber.Ctx) int {
+	page, err := strconv.Atoi(c.Query("page"))
+	if err != nil || page < 1 {
+		return 1
+	}
+	return page
+}
+
+func (a *App) eventsPageData(c fiber.Ctx) (views.EventsPageData, error) {
 	until := time.Now().UTC()
 	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
-	items, err := a.store.ListEvents(c.Context(), event.ListEventsQuery{
-		Since:      since,
-		Until:      until,
-		CursorTime: cursorTime,
-		CursorID:   cursorID,
-		Limit:      eventsPageLimit,
-	})
-	if err != nil {
-		return nil, "", false, err
+	filter := parseEventFilter(c)
+	page := parseEventsPage(c)
+	query := event.ListEventsQuery{
+		Since:    since,
+		Until:    until,
+		Type:     filter.Type,
+		Severity: event.Severity(filter.Severity),
+		Status:   event.EventStatus(filter.Status),
+		Search:   filter.Search,
+		Limit:    eventsPageLimit,
 	}
-	rows := toEventRows(items)
-	next, hasMore := views.NextCursorFromRows(rows, eventsPageLimit)
-	return rows, next, hasMore, nil
+	total, err := a.store.CountEventsMatching(c.Context(), query)
+	if err != nil {
+		return views.EventsPageData{}, err
+	}
+	totalPages := int((total + eventsPageLimit - 1) / eventsPageLimit)
+	if totalPages < 1 {
+		totalPages = 1
+	}
+	if page > totalPages {
+		page = totalPages
+	}
+	query.Offset = (page - 1) * eventsPageLimit
+	items, err := a.store.ListEvents(c.Context(), query)
+	if err != nil {
+		return views.EventsPageData{}, err
+	}
+	types, err := a.store.ListEventTypes(c.Context(), since, until)
+	if err != nil {
+		return views.EventsPageData{}, err
+	}
+	data := views.EventsPageData{
+		CSRFToken:  csrfFromLocals(c),
+		Rows:       toEventRows(items),
+		Filter:     filter,
+		Types:      types,
+		Page:       page,
+		PageSize:   eventsPageLimit,
+		TotalPages: totalPages,
+		Total:      total,
+		Pages:      views.EventPageLinks(filter, page, totalPages),
+	}
+	if page > 1 {
+		data.PrevURL = views.EventsURL(filter, page-1)
+	}
+	if page < totalPages {
+		data.NextURL = views.EventsURL(filter, page+1)
+	}
+	return data, nil
 }
 
 func (a *App) handleLoginPage(c fiber.Ctx) error {
@@ -85,41 +151,15 @@ func (*App) handleHome(c fiber.Ctx) error {
 }
 
 func (a *App) handleEventsPage(c fiber.Ctx) error {
-	rows, next, hasMore, err := a.listEventsPage(c, nil, "")
+	data, err := a.eventsPageData(c)
 	if err != nil {
 		return err
 	}
-	return a.render(c, views.EventsPage(views.EventsPageData{
-		CSRFToken:  csrfFromLocals(c),
-		Rows:       rows,
-		NextCursor: next,
-		HasMore:    hasMore,
-	}))
-}
-
-func (a *App) handleEventsRows(c fiber.Ctx) error {
-	cursorID := c.Query("cursor_id")
-	cursorTimeRaw := c.Query("cursor_time")
-	if cursorID == "" || cursorTimeRaw == "" {
-		return fiber.NewError(fiber.StatusBadRequest, "cursor_time and cursor_id required")
+	// Filter and pagination controls target only the results region.
+	if c.Get("HX-Request") == "true" {
+		return a.render(c, views.EventsResults(data))
 	}
-	cursorTime, err := time.Parse(time.RFC3339Nano, cursorTimeRaw)
-	if err != nil {
-		cursorTime, err = time.Parse(time.RFC3339, cursorTimeRaw)
-		if err != nil {
-			return fiber.NewError(fiber.StatusBadRequest, "invalid cursor_time")
-		}
-	}
-	ct := cursorTime.UTC()
-	rows, next, hasMore, err := a.listEventsPage(c, &ct, cursorID)
-	if err != nil {
-		return err
-	}
-	return a.render(c, views.EventRowsFragment(views.EventsRowsData{
-		Rows:       rows,
-		NextCursor: next,
-		HasMore:    hasMore,
-	}))
+	return a.render(c, views.EventsPage(data))
 }
 
 func (a *App) handleEventDetailPage(c fiber.Ctx) error {
@@ -133,6 +173,14 @@ func (a *App) handleEventDetailPage(c fiber.Ctx) error {
 	if err := a.store.UpdateEventStatus(c.Context(), ev.ID, event.EventStatusRead); err != nil {
 		return err
 	}
+	raw, err := a.store.GetRawEvent(c.Context(), ev.RawEventID)
+	if err != nil {
+		return err
+	}
+	payload := ""
+	if raw != nil {
+		payload = prettyJSON(raw.Payload)
+	}
 	return a.render(c, views.EventDetailPage(views.EventDetailData{
 		CSRFToken:  csrfFromLocals(c),
 		ID:         ev.ID,
@@ -141,6 +189,7 @@ func (a *App) handleEventDetailPage(c fiber.Ctx) error {
 		Severity:   string(ev.Severity),
 		Icon:       ev.Icon,
 		RawEventID: ev.RawEventID,
+		Payload:    payload,
 		OccurredAt: ev.OccurredAt,
 	}))
 }

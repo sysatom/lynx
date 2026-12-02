@@ -1,7 +1,7 @@
 package views
 
 // EventTableRow renders a single event row, shared by the full page and the
-// HTMX pagination fragment.
+// HTMX results fragment.
 templ EventTableRow(r EventRow) {
 	<tr class={ EventRowClass(r.Status) }>
 		<td class="event-icon" aria-hidden="true">{ r.Icon }</td>
@@ -17,76 +17,151 @@ templ EventTableRow(r EventRow) {
 	</tr>
 }
 
-// EventRowsFragment renders table rows (and optional OOB load-more control).
-templ EventRowsFragment(d EventsRowsData) {
-	for _, r := range d.Rows {
-		@EventTableRow(r)
-	}
-	@LoadMoreControl(d.NextCursor, d.HasMore, true)
+// EventsFilterForm renders the search and filter controls. Submitting,
+// changing a select, or pausing while typing in the search box refreshes
+// only the results region via HTMX; without HTMX it is a plain GET form.
+// Changing any control drops the page parameter, restarting at page 1.
+templ EventsFilterForm(d EventsPageData) {
+	<form
+		class="card events-filter"
+		method="get"
+		action="/app/events"
+		hx-get="/app/events"
+		hx-target="#events-results"
+		hx-swap="innerHTML"
+		hx-push-url="true"
+		hx-trigger="submit, change, keyup changed delay:300ms from:#events-search"
+	>
+		<div class="events-filter-grid">
+			<div class="field events-filter-search">
+				<label class="field-label" for="events-search">Search</label>
+				<input class="input" id="events-search" type="search" name="q" value={ d.Filter.Search } placeholder="Search title or type" autocomplete="off"/>
+			</div>
+			<div class="field">
+				<label class="field-label" for="events-type">Type</label>
+				<select class="input" id="events-type" name="type">
+					<option value="">All types</option>
+					for _, t := range d.Types {
+						if d.Filter.Type == t {
+							<option value={ t } selected>{ t }</option>
+						} else {
+							<option value={ t }>{ t }</option>
+						}
+					}
+				</select>
+			</div>
+			<div class="field">
+				<label class="field-label" for="events-severity">Severity</label>
+				<select class="input" id="events-severity" name="severity">
+					<option value="">All severities</option>
+					for _, s := range EventSeverities() {
+						if d.Filter.Severity == s {
+							<option value={ s } selected>{ s }</option>
+						} else {
+							<option value={ s }>{ s }</option>
+						}
+					}
+				</select>
+			</div>
+			<div class="field">
+				<label class="field-label" for="events-status">Status</label>
+				<select class="input" id="events-status" name="status">
+					<option value="">All statuses</option>
+					for _, s := range EventStatuses() {
+						if d.Filter.Status == s {
+							<option value={ s } selected>{ s }</option>
+						} else {
+							<option value={ s }>{ s }</option>
+						}
+					}
+				</select>
+			</div>
+			<div class="events-filter-actions">
+				<button class="btn btn-primary" type="submit">Filter</button>
+				if d.Filter.IsActive() {
+					<a class="btn btn-ghost" href="/app/events">Clear</a>
+				}
+			</div>
+		</div>
+	</form>
 }
 
-// LoadMoreControl is the cursor "Load more" button; oob emits hx-swap-oob when true.
-templ LoadMoreControl(nextURL string, hasMore bool, oob bool) {
-	if hasMore && nextURL != "" {
-		if oob {
-			<div class="load-more" id="events-load-more" hx-swap-oob="true">
-				<button
-					class="btn btn-outline btn-sm"
-					type="button"
-					hx-get={ templ.URL(nextURL) }
-					hx-target="#events-tbody"
-					hx-swap="beforeend"
-				>
-					Load more
-				</button>
-			</div>
+// EventsPagination renders the numbered pagination control. Links keep
+// working without HTMX and refresh only the results region with it.
+templ EventsPagination(d EventsPageData) {
+	if d.Total > 0 {
+		<div class="pagination-bar">
+			<p class="pagination-meta">{ d.ShowingRange() }</p>
+			if d.TotalPages > 1 {
+				<nav class="pagination" aria-label="Event pages">
+					if d.PrevURL != "" {
+						<a class="btn btn-outline btn-sm" href={ templ.URL(d.PrevURL) } hx-get={ templ.URL(d.PrevURL) } hx-target="#events-results" hx-swap="innerHTML" hx-push-url="true">Previous</a>
+					} else {
+						<button class="btn btn-outline btn-sm" type="button" disabled>Previous</button>
+					}
+					for _, p := range d.Pages {
+						if p.Ellipsis {
+							<span class="pagination-ellipsis" aria-hidden="true">&hellip;</span>
+						} else if p.Current {
+							<span class="pagination-link is-current" aria-current="page">{ p.Number }</span>
+						} else {
+							<a class="pagination-link" href={ templ.URL(p.URL) } hx-get={ templ.URL(p.URL) } hx-target="#events-results" hx-swap="innerHTML" hx-push-url="true">{ p.Number }</a>
+						}
+					}
+					if d.NextURL != "" {
+						<a class="btn btn-outline btn-sm" href={ templ.URL(d.NextURL) } hx-get={ templ.URL(d.NextURL) } hx-target="#events-results" hx-swap="innerHTML" hx-push-url="true">Next</a>
+					} else {
+						<button class="btn btn-outline btn-sm" type="button" disabled>Next</button>
+					}
+				</nav>
+			}
+		</div>
+	}
+}
+
+// EventsResults renders the results region: the table for the current
+// page plus pagination, or the matching empty state. It is the HTMX
+// fragment returned for filter and pagination requests.
+templ EventsResults(d EventsPageData) {
+	if len(d.Rows) == 0 {
+		if d.Filter.IsActive() {
+			@EmptyState("No events match your filters", "Try a different search, or clear the filters to see every event.")
 		} else {
-			<div class="load-more" id="events-load-more">
-				<button
-					class="btn btn-outline btn-sm"
-					type="button"
-					hx-get={ templ.URL(nextURL) }
-					hx-target="#events-tbody"
-					hx-swap="beforeend"
-				>
-					Load more
-				</button>
-			</div>
+			@EmptyState("No events yet", "Events appear here after exporters or agents ingest RawEvents with an ingest token.")
 		}
-	} else if oob {
-		<div id="events-load-more" hx-swap-oob="delete"></div>
+	} else {
+		<div class="card">
+			<div class="table-wrap">
+				<table class="table">
+					<thead>
+						<tr>
+							<th class="event-icon-col"><span class="sr-only">Icon</span></th>
+							<th>Title</th>
+							<th>Type</th>
+							<th>Severity</th>
+							<th>When</th>
+						</tr>
+					</thead>
+					<tbody id="events-tbody">
+						for _, r := range d.Rows {
+							@EventTableRow(r)
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+		@EventsPagination(d)
 	}
 }
 
-// EventsPage is the full events list with HTMX cursor pagination.
+// EventsPage is the full events list with search, filters, and pagination.
 templ EventsPage(d EventsPageData) {
 	@Layout("Events", d.CSRFToken, true, "events") {
 		@PageHeader("Events", "The latest events projected from ingested RawEvents.")
-		if len(d.Rows) == 0 {
-			@EmptyState("No events yet", "Events appear here after exporters or agents ingest RawEvents with an ingest token.")
-		} else {
-			<div class="card">
-				<div class="table-wrap">
-					<table class="table">
-						<thead>
-							<tr>
-								<th class="event-icon-col"><span class="sr-only">Icon</span></th>
-								<th>Title</th>
-								<th>Type</th>
-								<th>Severity</th>
-								<th>When</th>
-							</tr>
-						</thead>
-						<tbody id="events-tbody">
-							for _, r := range d.Rows {
-								@EventTableRow(r)
-							}
-						</tbody>
-					</table>
-				</div>
-			</div>
-			@LoadMoreControl(d.NextCursor, d.HasMore, false)
-		}
+		@EventsFilterForm(d)
+		<div id="events-results">
+			@EventsResults(d)
+		</div>
 	}
 }
 
@@ -119,6 +194,16 @@ templ EventDetailPage(d EventDetailData) {
 						<dd><code class="code-chip">{ d.RawEventID }</code></dd>
 					</div>
 				</dl>
+			</div>
+		</div>
+		<div class="card event-payload">
+			<div class="card-body">
+				<h2 class="payload-heading">Payload</h2>
+				if d.Payload != "" {
+					<pre class="payload-pre"><code>{ d.Payload }</code></pre>
+				} else {
+					<p class="muted">Payload unavailable: the RawEvent for this event no longer exists.</p>
+				}
 			</div>
 		</div>
 	}

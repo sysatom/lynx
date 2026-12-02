@@ -49,7 +49,6 @@ func (a *App) routes() {
 	app.Get("/setup", a.handleSetupPage)
 	app.Get("/", a.requireSessionHTML, a.handleHome)
 	app.Get("/events", a.requireSessionHTML, a.handleEventsPage)
-	app.Get("/events/rows", a.requireSessionHTML, a.handleEventsRows)
 	app.Get("/events/:id", a.requireSessionHTML, a.handleEventDetailPage)
 	app.Get("/stats", a.requireSessionHTML, a.handleStatsPage)
 	app.Get("/pipelines", a.requireSessionHTML, a.handlePipelinesPage)

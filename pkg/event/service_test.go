@@ -95,6 +95,12 @@ func (m *memEvents) GetEventByRawID(_ context.Context, rawID string) (*Event, er
 func (*memEvents) ListEvents(context.Context, ListEventsQuery) ([]Event, error) {
 	return nil, nil
 }
+func (*memEvents) CountEventsMatching(context.Context, ListEventsQuery) (int64, error) {
+	return 0, nil
+}
+func (*memEvents) ListEventTypes(context.Context, time.Time, time.Time) ([]string, error) {
+	return nil, nil
+}
 func (*memEvents) UpdateEventStatus(context.Context, string, EventStatus) error { return nil }
 func (*memEvents) DeleteEventsOlderThan(context.Context, time.Time) (int64, error) {
 	return 0, nil
