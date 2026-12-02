@@ -40,12 +40,12 @@ func LoginPage(csrfToken string, setupAvailable bool) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<section class=\"card bg-base-100 shadow-sm max-w-md mx-auto\"><div class=\"card-body\"><h1 class=\"card-title\">Sign in</h1><p class=\"text-sm opacity-70\">Single-user instance. TOTP required.</p><label class=\"form-control\"><span class=\"label-text\">Password</span> <input id=\"password\" type=\"password\" class=\"input input-bordered\"></label> <label class=\"form-control\"><span class=\"label-text\">TOTP / recovery code</span> <input id=\"totp\" type=\"text\" class=\"input input-bordered\"></label> <button class=\"btn btn-primary\" onclick=\"lynxLogin()\">Continue</button> ")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"auth-brand\" aria-hidden=\"true\"><span class=\"brand-mark brand-mark-lg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.5 12h4l2.5-6.5 4.5 13L16 12h5.5\"></path></svg></span></div><section class=\"card auth-card\"><div class=\"card-body\"><h1 class=\"auth-title\">Sign in to Lynx</h1><p class=\"muted\">Single-user instance. TOTP required.</p><form id=\"login-form\" onsubmit=\"return lynxLogin(event)\"><div class=\"field\"><label class=\"field-label\" for=\"password\">Password</label> <input id=\"password\" type=\"password\" class=\"input\" autocomplete=\"current-password\" required autofocus></div><div class=\"field\"><label class=\"field-label\" for=\"totp\">TOTP / recovery code</label> <input id=\"totp\" type=\"text\" class=\"input\" autocomplete=\"one-time-code\" inputmode=\"numeric\" required></div><div id=\"login-error\" class=\"alert alert-error\" role=\"alert\" hidden></div><button id=\"login-submit\" class=\"btn btn-primary btn-block\" type=\"submit\">Continue</button></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			if setupAvailable {
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"text-xs\"><a href=\"/app/setup\">First-time setup</a></p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "<p class=\"auth-alt\">First time here? <a href=\"/app/setup\">First-time setup</a></p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -56,7 +56,7 @@ func LoginPage(csrfToken string, setupAvailable bool) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = Layout("Login", csrfToken, false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = Layout("Login", csrfToken, false, "").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -95,57 +95,13 @@ func SetupPage(csrfToken string) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<section class=\"card bg-base-100 shadow-sm max-w-xl mx-auto\"><div class=\"card-body\"><h1 class=\"card-title\">Setup</h1><p class=\"text-sm opacity-70\">Creates the owner account, enables TOTP, and issues a bootstrap ingest token. Set <code>LYNX_MASTER_KEY</code> first.</p><form id=\"setup-form\" onsubmit=\"return lynxSetup(event)\"><label class=\"form-control\"><span class=\"label-text\">Password</span> <input id=\"password\" type=\"password\" class=\"input input-bordered\" placeholder=\"Min 8 characters\" autocomplete=\"new-password\"></label> <label class=\"form-control mt-2\"><span class=\"label-text\">Confirm password</span> <input id=\"password-confirm\" type=\"password\" class=\"input input-bordered\" placeholder=\"Repeat the password\" autocomplete=\"new-password\"></label> <label class=\"label cursor-pointer justify-start gap-2\"><input id=\"show-password\" type=\"checkbox\" class=\"checkbox checkbox-sm\" onchange=\"lynxTogglePassword()\"> <span class=\"label-text\">Show password</span></label><div id=\"setup-error\" class=\"alert alert-error text-sm\" hidden></div><button id=\"setup-submit\" class=\"btn btn-primary w-full\" type=\"submit\">Create owner account</button></form><div id=\"setup-result\" hidden><div class=\"alert alert-warning text-sm\">Shown only once. Save every item below before signing in; none of them can be displayed again.</div><h2 class=\"font-semibold mt-6\">1. Add TOTP to your authenticator</h2><p class=\"text-sm opacity-70\">Scan the QR code with your authenticator app, enter the secret manually, or open the otpauth link on a device with an authenticator app.</p><div id=\"totp-qr\" class=\"flex justify-center mt-3\"><p class=\"text-sm opacity-70\">QR code will appear here after setup.</p></div><label class=\"form-control mt-2\"><span class=\"label-text\">TOTP secret</span><div class=\"join w-full\"><input id=\"totp-secret\" type=\"password\" readonly class=\"input input-bordered join-item w-full font-mono text-sm\"> <button type=\"button\" class=\"btn join-item\" onclick=\"lynxToggleSecret('totp-secret', this)\">Show</button> <button type=\"button\" class=\"btn join-item\" onclick=\"lynxCopyField('totp-secret', this)\">Copy</button></div></label><div class=\"flex flex-wrap gap-2 mt-2\"><a id=\"otpauth-link\" class=\"btn btn-sm btn-outline\" href=\"#\">Open in authenticator app</a> <button type=\"button\" class=\"btn btn-sm btn-ghost\" onclick=\"lynxCopyOtpauth(this)\">Copy otpauth URL</button></div><label class=\"form-control mt-4\"><span class=\"label-text\">Then verify: enter the 6-digit code from your authenticator</span><div class=\"join w-full\"><input id=\"totp-verify-code\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\" placeholder=\"6-digit code\" class=\"input input-bordered join-item w-full font-mono\"> <button id=\"totp-verify-btn\" type=\"button\" class=\"btn btn-primary join-item\" onclick=\"lynxVerifySetupTOTP()\">Verify</button></div></label><div id=\"totp-verify-error\" class=\"alert alert-error text-sm mt-2\" hidden></div><div id=\"totp-verify-ok\" class=\"alert alert-success text-sm mt-2\" hidden>TOTP verified. Your authenticator is set up correctly.</div><h2 class=\"font-semibold mt-6\">2. Save the recovery codes</h2><p class=\"text-sm opacity-70\">Each code signs you in once if TOTP is lost. Store them offline.</p><ol id=\"recovery-codes\" class=\"grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2\"></ol><div class=\"flex flex-wrap gap-2 mt-2\"><button type=\"button\" class=\"btn btn-sm btn-outline\" onclick=\"lynxCopyRecoveryCodes(this)\">Copy all codes</button> <button type=\"button\" class=\"btn btn-sm btn-ghost\" onclick=\"lynxDownloadRecoveryCodes()\">Download codes (.txt)</button></div><h2 class=\"font-semibold mt-6\">3. Save the bootstrap ingest token</h2><p class=\"text-sm opacity-70\">Exporters and agents send events with this token. You can issue more tokens later under Auth.</p><label class=\"form-control mt-2\"><span class=\"label-text\">Ingest token</span><div class=\"join w-full\"><input id=\"ingest-token\" type=\"password\" readonly class=\"input input-bordered join-item w-full font-mono text-sm\"> <button type=\"button\" class=\"btn join-item\" onclick=\"lynxToggleSecret('ingest-token', this)\">Show</button> <button type=\"button\" class=\"btn join-item\" onclick=\"lynxCopyField('ingest-token', this)\">Copy</button></div></label> <button type=\"button\" class=\"btn btn-outline w-full mt-6\" onclick=\"lynxDownloadSetupBackup()\">Download all as .txt</button><p id=\"setup-note\" class=\"text-xs opacity-70 mt-2\"></p><label class=\"label cursor-pointer justify-start gap-2 mt-4\"><input id=\"saved-confirm\" type=\"checkbox\" class=\"checkbox checkbox-sm\" onchange=\"lynxToggleFinish()\"> <span class=\"label-text\">I have saved the TOTP secret, recovery codes, and ingest token</span></label><p id=\"setup-finish-hint\" class=\"text-xs opacity-70\">Verify the authenticator code above and confirm you saved everything to continue.</p><button id=\"setup-finish\" type=\"button\" class=\"btn btn-primary w-full\" disabled onclick=\"window.location.href='/app/login'\">Go to sign in</button></div></div></section><script src=\"/static/js/qrcode.js\"></script> <script src=\"/static/js/app.js\"></script>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<div class=\"auth-brand\" aria-hidden=\"true\"><span class=\"brand-mark brand-mark-lg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.5 12h4l2.5-6.5 4.5 13L16 12h5.5\"></path></svg></span></div><section class=\"card\"><div class=\"card-body\"><h1 class=\"auth-title\">Set up Lynx</h1><p class=\"muted\">Creates the owner account, enables TOTP, and issues a bootstrap ingest token. Set <code class=\"code-chip\">LYNX_MASTER_KEY</code> first.</p><form id=\"setup-form\" onsubmit=\"return lynxSetup(event)\"><div class=\"field\"><label class=\"field-label\" for=\"password\">Password</label> <input id=\"password\" type=\"password\" class=\"input\" placeholder=\"Min 8 characters\" autocomplete=\"new-password\" required></div><div class=\"field\"><label class=\"field-label\" for=\"password-confirm\">Confirm password</label> <input id=\"password-confirm\" type=\"password\" class=\"input\" placeholder=\"Repeat the password\" autocomplete=\"new-password\" required></div><label class=\"check\"><input id=\"show-password\" type=\"checkbox\" onchange=\"lynxTogglePassword()\"> <span>Show password</span></label><div id=\"setup-error\" class=\"alert alert-error\" role=\"alert\" hidden></div><button id=\"setup-submit\" class=\"btn btn-primary btn-block\" type=\"submit\">Create owner account</button></form><div id=\"setup-result\" hidden><div class=\"alert alert-warning\">Shown only once. Save every item below before signing in; none of them can be displayed again.</div><section class=\"setup-step\"><h2>1. Add TOTP to your authenticator</h2><p class=\"muted\">Scan the QR code with your authenticator app, enter the secret manually, or open the otpauth link on a device with an authenticator app.</p><div id=\"totp-qr\"><p class=\"muted\">QR code will appear here after setup.</p></div><div class=\"field\"><label class=\"field-label\" for=\"totp-secret\">TOTP secret</label><div class=\"field-row\"><input id=\"totp-secret\" type=\"password\" readonly class=\"input mono\"> <button type=\"button\" class=\"btn\" onclick=\"lynxToggleSecret('totp-secret', this)\">Show</button> <button type=\"button\" class=\"btn\" onclick=\"lynxCopyField('totp-secret', this)\">Copy</button></div></div><div class=\"button-row\"><a id=\"otpauth-link\" class=\"btn btn-sm btn-outline\" href=\"#\">Open in authenticator app</a> <button type=\"button\" class=\"btn btn-sm btn-ghost\" onclick=\"lynxCopyOtpauth(this)\">Copy otpauth URL</button></div><div class=\"field\"><label class=\"field-label\" for=\"totp-verify-code\">Then verify: enter the 6-digit code from your authenticator</label><div class=\"field-row\"><input id=\"totp-verify-code\" type=\"text\" inputmode=\"numeric\" autocomplete=\"one-time-code\" placeholder=\"6-digit code\" class=\"input mono\"> <button id=\"totp-verify-btn\" type=\"button\" class=\"btn btn-primary\" onclick=\"lynxVerifySetupTOTP()\">Verify</button></div></div><div id=\"totp-verify-error\" class=\"alert alert-error\" role=\"alert\" hidden></div><div id=\"totp-verify-ok\" class=\"alert alert-success\" role=\"status\" hidden>TOTP verified. Your authenticator is set up correctly.</div></section><section class=\"setup-step\"><h2>2. Save the recovery codes</h2><p class=\"muted\">Each code signs you in once if TOTP is lost. Store them offline.</p><ol id=\"recovery-codes\" class=\"recovery-grid\"></ol><div class=\"button-row\"><button type=\"button\" class=\"btn btn-sm btn-outline\" onclick=\"lynxCopyRecoveryCodes(this)\">Copy all codes</button> <button type=\"button\" class=\"btn btn-sm btn-ghost\" onclick=\"lynxDownloadRecoveryCodes()\">Download codes (.txt)</button></div></section><section class=\"setup-step\"><h2>3. Save the bootstrap ingest token</h2><p class=\"muted\">Exporters and agents send events with this token. You can issue more tokens later under Auth.</p><div class=\"field\"><label class=\"field-label\" for=\"ingest-token\">Ingest token</label><div class=\"field-row\"><input id=\"ingest-token\" type=\"password\" readonly class=\"input mono\"> <button type=\"button\" class=\"btn\" onclick=\"lynxToggleSecret('ingest-token', this)\">Show</button> <button type=\"button\" class=\"btn\" onclick=\"lynxCopyField('ingest-token', this)\">Copy</button></div></div></section><button type=\"button\" class=\"btn btn-outline btn-block\" onclick=\"lynxDownloadSetupBackup()\">Download all as .txt</button><p id=\"setup-note\" class=\"muted\"></p><label class=\"check\"><input id=\"saved-confirm\" type=\"checkbox\" onchange=\"lynxToggleFinish()\"> <span>I have saved the TOTP secret, recovery codes, and ingest token</span></label><p id=\"setup-finish-hint\" class=\"muted\">Verify the authenticator code above and confirm you saved everything to continue.</p><button id=\"setup-finish\" type=\"button\" class=\"btn btn-primary btn-block\" disabled onclick=\"window.location.href='/app/login'\">Go to sign in</button></div></div></section><script src=\"/static/js/qrcode.js\"></script> <script src=\"/static/js/app.js\"></script>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = Layout("Setup", csrfToken, false).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
-		if templ_7745c5c3_Err != nil {
-			return templ_7745c5c3_Err
-		}
-		return nil
-	})
-}
-
-// SimplePage renders a titled body (already escaped by the caller when needed).
-func SimplePage(title string, csrfToken string, body string) templ.Component {
-	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
-		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
-		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
-			return templ_7745c5c3_CtxErr
-		}
-		templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
-		if !templ_7745c5c3_IsBuffer {
-			defer func() {
-				templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
-				if templ_7745c5c3_Err == nil {
-					templ_7745c5c3_Err = templ_7745c5c3_BufErr
-				}
-			}()
-		}
-		ctx = templ.InitializeContext(ctx)
-		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Var6 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
-			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
-			templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer := templruntime.GetBuffer(templ_7745c5c3_W)
-			if !templ_7745c5c3_IsBuffer {
-				defer func() {
-					templ_7745c5c3_BufErr := templruntime.ReleaseBuffer(templ_7745c5c3_Buffer)
-					if templ_7745c5c3_Err == nil {
-						templ_7745c5c3_Err = templ_7745c5c3_BufErr
-					}
-				}()
-			}
-			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templ.Raw(body).Render(ctx, templ_7745c5c3_Buffer)
-			if templ_7745c5c3_Err != nil {
-				return templ_7745c5c3_Err
-			}
-			return nil
-		})
-		templ_7745c5c3_Err = Layout(title, csrfToken, true).Render(templ.WithChildren(ctx, templ_7745c5c3_Var6), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = Layout("Setup", csrfToken, false, "").Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

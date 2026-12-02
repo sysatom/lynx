@@ -80,7 +80,10 @@ function lynxDownloadText(filename, text) {
 
 function lynxDownloadRecoveryCodes() {
   if (lynxSetupResult) {
-    lynxDownloadText('lynx-recovery-codes.txt', lynxSetupResult.recovery_codes.join('\n') + '\n');
+    lynxDownloadText(
+      'lynx-recovery-codes.txt',
+      lynxSetupResult.recovery_codes.join('\n') + '\n',
+    );
   }
 }
 
@@ -124,8 +127,10 @@ function lynxRenderTOTPQR(otpauthURL) {
 
 function lynxToggleFinish() {
   const saved = document.getElementById('saved-confirm').checked;
-  document.getElementById('setup-finish').disabled =
-    !(saved && (lynxTOTPVerified || lynxVerifyExpired));
+  document.getElementById('setup-finish').disabled = !(
+    saved &&
+    (lynxTOTPVerified || lynxVerifyExpired)
+  );
   const hint = document.getElementById('setup-finish-hint');
   if (lynxTOTPVerified) {
     hint.textContent = saved ? '' : 'Confirm you saved everything to continue.';
@@ -134,7 +139,8 @@ function lynxToggleFinish() {
       ? 'Verification expired. Sign-in will check your code.'
       : 'Verification expired. Confirm you saved everything; sign-in will check your code.';
   } else {
-    hint.textContent = 'Verify the authenticator code above and confirm you saved everything to continue.';
+    hint.textContent =
+      'Verify the authenticator code above and confirm you saved everything to continue.';
   }
 }
 
@@ -153,7 +159,9 @@ async function lynxVerifySetupTOTP() {
     return;
   }
   if (!lynxSetupResult || !lynxSetupResult.verification_id) {
-    lynxShowVerifyError('Verification is not available. Sign in to check the code.');
+    lynxShowVerifyError(
+      'Verification is not available. Sign in to check the code.',
+    );
     return;
   }
   btn.disabled = true;
@@ -164,13 +172,18 @@ async function lynxVerifySetupTOTP() {
     res = await fetch('/api/v1/setup/verify-totp', {
       method: 'POST',
       headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ verification_id: lynxSetupResult.verification_id, code }),
+      body: JSON.stringify({
+        verification_id: lynxSetupResult.verification_id,
+        code,
+      }),
     });
     data = await res.json();
   } catch {
     btn.disabled = false;
     btn.textContent = 'Verify';
-    lynxShowVerifyError('Verification request failed. Check that the server is running.');
+    lynxShowVerifyError(
+      'Verification request failed. Check that the server is running.',
+    );
     return;
   }
   if (!res.ok) {
@@ -200,13 +213,12 @@ function lynxRenderRecoveryCodes(codes) {
   list.textContent = '';
   for (const code of codes) {
     const item = document.createElement('li');
-    item.className = 'flex items-center justify-between gap-2 bg-base-200 rounded px-3 py-2';
+    item.className = 'recovery-code';
     const text = document.createElement('code');
-    text.className = 'text-sm break-all';
     text.textContent = code;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'btn btn-xs btn-ghost';
+    btn.className = 'btn btn-sm btn-ghost';
     btn.textContent = 'Copy';
     btn.addEventListener('click', () => lynxCopyText(code, btn));
     item.append(text, btn);
@@ -241,7 +253,9 @@ async function lynxSetup(event) {
   } catch {
     submit.disabled = false;
     submit.textContent = 'Create owner account';
-    lynxShowSetupError('Setup request failed. Check that the server is running.');
+    lynxShowSetupError(
+      'Setup request failed. Check that the server is running.',
+    );
     return false;
   }
   if (!res.ok) {
@@ -290,28 +304,56 @@ async function lynxLogout() {
   window.location.href = '/app/login';
 }
 
-async function lynxLogin() {
+function lynxShowLoginError(message) {
+  const box = document.getElementById('login-error');
+  box.textContent = message;
+  box.hidden = false;
+}
+
+async function lynxLogin(event) {
+  event.preventDefault();
+  const submit = document.getElementById('login-submit');
   const password = document.getElementById('password').value;
   const code = document.getElementById('totp').value;
-  const res = await fetch('/api/v1/login', {
-    method: 'POST',
-    headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ password }),
-  });
-  const data = await res.json();
-  if (!res.ok) {
-    window.alert(data.error || 'login failed');
-    return;
+  document.getElementById('login-error').hidden = true;
+  submit.disabled = true;
+  submit.textContent = 'Signing in...';
+  const fail = (message) => {
+    submit.disabled = false;
+    submit.textContent = 'Continue';
+    lynxShowLoginError(message);
+    return false;
+  };
+  let res;
+  let data;
+  try {
+    res = await fetch('/api/v1/login', {
+      method: 'POST',
+      headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ password }),
+    });
+    data = await res.json();
+  } catch {
+    return fail('Sign-in request failed. Check that the server is running.');
   }
-  const totpRes = await fetch('/api/v1/login/totp', {
-    method: 'POST',
-    headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ pending_id: data.pending_id, code }),
-  });
-  const totpData = await totpRes.json();
+  if (!res.ok) {
+    return fail(data.error || 'Sign-in failed.');
+  }
+  let totpRes;
+  let totpData;
+  try {
+    totpRes = await fetch('/api/v1/login/totp', {
+      method: 'POST',
+      headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ pending_id: data.pending_id, code }),
+    });
+    totpData = await totpRes.json();
+  } catch {
+    return fail('Sign-in request failed. Check that the server is running.');
+  }
   if (!totpRes.ok) {
-    window.alert(totpData.error || 'totp failed');
-    return;
+    return fail(totpData.error || 'TOTP verification failed.');
   }
   window.location.href = '/app/events';
+  return false;
 }

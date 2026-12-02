@@ -2,7 +2,7 @@
 
 ## Decision
 
-Web UI uses `github.com/a-h/templ` for SSR and real HTMX 2.x for Events cursor pagination. Templates live in `internal/views` (not `pkg`). DaisyUI/Tailwind stay on CDN for M1.
+Web UI uses `github.com/a-h/templ` for SSR and real HTMX 2.x for Events cursor pagination. Templates live in `internal/views` (not `pkg`). DaisyUI/Tailwind stay on CDN for M1. (CDN styling superseded by `2026-12-02-web-ui-design-system.md`: local `public/css/app.css` only.)
 
 ## Trade-offs
 

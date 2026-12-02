@@ -1,15 +1,26 @@
 package views
 
+// EventTableRow renders a single event row, shared by the full page and the
+// HTMX pagination fragment.
+templ EventTableRow(r EventRow) {
+	<tr class={ EventRowClass(r.Status) }>
+		<td class="event-icon" aria-hidden="true">{ r.Icon }</td>
+		<td class="event-title">
+			<a class="event-link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a>
+			if r.Status == "unread" {
+				<span class="badge badge-new">New</span>
+			}
+		</td>
+		<td><code class="code-chip">{ r.Type }</code></td>
+		<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
+		<td class="event-time"><time datetime={ FormatDateTimeAttr(r.OccurredAt) }>{ FormatOccurred(r.OccurredAt) }</time></td>
+	</tr>
+}
+
 // EventRowsFragment renders table rows (and optional OOB load-more control).
 templ EventRowsFragment(d EventsRowsData) {
 	for _, r := range d.Rows {
-		<tr class={ RowClass(r.Status) }>
-			<td>{ r.Icon }</td>
-			<td><a class="link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a></td>
-			<td><code>{ r.Type }</code></td>
-			<td>{ r.Severity }</td>
-			<td>{ FormatOccurred(r.OccurredAt) }</td>
-		</tr>
+		@EventTableRow(r)
 	}
 	@LoadMoreControl(d.NextCursor, d.HasMore, true)
 }
@@ -18,9 +29,10 @@ templ EventRowsFragment(d EventsRowsData) {
 templ LoadMoreControl(nextURL string, hasMore bool, oob bool) {
 	if hasMore && nextURL != "" {
 		if oob {
-			<div class="mt-4 text-center" id="events-load-more" hx-swap-oob="true">
+			<div class="load-more" id="events-load-more" hx-swap-oob="true">
 				<button
-					class="btn btn-sm btn-ghost"
+					class="btn btn-outline btn-sm"
+					type="button"
 					hx-get={ templ.URL(nextURL) }
 					hx-target="#events-tbody"
 					hx-swap="beforeend"
@@ -29,9 +41,10 @@ templ LoadMoreControl(nextURL string, hasMore bool, oob bool) {
 				</button>
 			</div>
 		} else {
-			<div class="mt-4 text-center" id="events-load-more">
+			<div class="load-more" id="events-load-more">
 				<button
-					class="btn btn-sm btn-ghost"
+					class="btn btn-outline btn-sm"
+					type="button"
 					hx-get={ templ.URL(nextURL) }
 					hx-target="#events-tbody"
 					hx-swap="beforeend"
@@ -47,32 +60,66 @@ templ LoadMoreControl(nextURL string, hasMore bool, oob bool) {
 
 // EventsPage is the full events list with HTMX cursor pagination.
 templ EventsPage(d EventsPageData) {
-	@Layout("Events", d.CSRFToken, true) {
-		<h1 class="text-2xl font-semibold mb-4">Events</h1>
-		<div class="overflow-x-auto">
-			<table class="table bg-base-100">
-				<thead>
-					<tr>
-						<th></th>
-						<th>Title</th>
-						<th>Type</th>
-						<th>Severity</th>
-						<th>When</th>
-					</tr>
-				</thead>
-				<tbody id="events-tbody">
-					for _, r := range d.Rows {
-						<tr class={ RowClass(r.Status) }>
-							<td>{ r.Icon }</td>
-							<td><a class="link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a></td>
-							<td><code>{ r.Type }</code></td>
-							<td>{ r.Severity }</td>
-							<td>{ FormatOccurred(r.OccurredAt) }</td>
-						</tr>
-					}
-				</tbody>
-			</table>
+	@Layout("Events", d.CSRFToken, true, "events") {
+		@PageHeader("Events", "The latest events projected from ingested RawEvents.")
+		if len(d.Rows) == 0 {
+			@EmptyState("No events yet", "Events appear here after exporters or agents ingest RawEvents with an ingest token.")
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th class="event-icon-col"><span class="sr-only">Icon</span></th>
+								<th>Title</th>
+								<th>Type</th>
+								<th>Severity</th>
+								<th>When</th>
+							</tr>
+						</thead>
+						<tbody id="events-tbody">
+							for _, r := range d.Rows {
+								@EventTableRow(r)
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+			@LoadMoreControl(d.NextCursor, d.HasMore, false)
+		}
+	}
+}
+
+// EventDetailPage renders one event and its RawEvent link.
+templ EventDetailPage(d EventDetailData) {
+	@Layout(d.Title, d.CSRFToken, true, "events") {
+		<p class="back-link"><a href="/app/events">&larr; Back to events</a></p>
+		@PageHeader(d.Title, "")
+		<div class="card">
+			<div class="card-body">
+				<dl class="detail-list">
+					<div>
+						<dt>Type</dt>
+						<dd><code class="code-chip">{ d.Type }</code></dd>
+					</div>
+					<div>
+						<dt>Severity</dt>
+						<dd><span class={ SeverityClass(d.Severity) }>{ d.Severity }</span></dd>
+					</div>
+					<div>
+						<dt>Occurred</dt>
+						<dd><time datetime={ FormatDateTimeAttr(d.OccurredAt) }>{ FormatDateTime(d.OccurredAt) }</time></dd>
+					</div>
+					<div>
+						<dt>Icon</dt>
+						<dd>{ d.Icon }</dd>
+					</div>
+					<div>
+						<dt>RawEvent</dt>
+						<dd><code class="code-chip">{ d.RawEventID }</code></dd>
+					</div>
+				</dl>
+			</div>
 		</div>
-		@LoadMoreControl(d.NextCursor, d.HasMore, false)
 	}
 }

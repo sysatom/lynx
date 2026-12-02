@@ -4,7 +4,7 @@ Event hub for homelab and LAN networks. Durable `RawEvent` facts project 1:1 int
 
 ## Stack
 
-Go · Fiber · PostgreSQL · Redis · templ + HTMX + DaisyUI SSR
+Go · Fiber · PostgreSQL · Redis · templ + HTMX SSR (local CSS, no CDN)
 
 Module: `github.com/sysatom/lynx`
 

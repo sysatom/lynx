@@ -1,8 +1,6 @@
 package server
 
 import (
-	"fmt"
-	"html"
 	"time"
 
 	"github.com/a-h/templ"
@@ -134,29 +132,33 @@ func (a *App) handleEventDetailPage(c fiber.Ctx) error {
 	if err := a.store.UpdateEventStatus(c.Context(), ev.ID, event.EventStatusRead); err != nil {
 		return err
 	}
-	body := fmt.Sprintf(`<h1 class="text-2xl font-semibold mb-2">%s</h1>
-<p class="opacity-70">%s · %s · %s</p>
-<p class="mt-4"><span class="badge">%s</span></p>
-<p class="mt-4 text-sm">RawEvent: <code>%s</code></p>`,
-		html.EscapeString(ev.Title), html.EscapeString(ev.Type), html.EscapeString(string(ev.Severity)),
-		ev.OccurredAt.Format(time.RFC3339), html.EscapeString(ev.Icon), html.EscapeString(ev.RawEventID))
-	return a.render(c, views.SimplePage("Event", csrfFromLocals(c), body))
+	return a.render(c, views.EventDetailPage(views.EventDetailData{
+		CSRFToken:  csrfFromLocals(c),
+		ID:         ev.ID,
+		Title:      ev.Title,
+		Type:       ev.Type,
+		Severity:   string(ev.Severity),
+		Icon:       ev.Icon,
+		RawEventID: ev.RawEventID,
+		OccurredAt: ev.OccurredAt,
+	}))
 }
 
 func (a *App) handleStatsPage(c fiber.Ctx) error {
 	until := time.Now().UTC()
 	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
-	rows, err := a.store.ListRollups(c.Context(), since, until)
+	items, err := a.store.ListRollups(c.Context(), since, until)
 	if err != nil {
 		return err
 	}
-	body := `<h1 class="text-2xl font-semibold mb-4">Stats</h1><table class="table bg-base-100"><thead><tr><th>Bucket</th><th>Type</th><th>Source</th><th>Severity</th><th>Count</th></tr></thead><tbody>`
-	for _, r := range rows {
-		body += fmt.Sprintf("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%d</td></tr>",
-			r.Bucket.Format(time.RFC3339), html.EscapeString(r.Type), html.EscapeString(r.Source), html.EscapeString(string(r.Severity)), r.Count)
+	rows := make([]views.StatRow, 0, len(items))
+	for _, r := range items {
+		rows = append(rows, views.StatRow{
+			Bucket: r.Bucket, Type: r.Type, Source: r.Source,
+			Severity: string(r.Severity), Count: r.Count,
+		})
 	}
-	body += `</tbody></table>`
-	return a.render(c, views.SimplePage("Stats", csrfFromLocals(c), body))
+	return a.render(c, views.StatsPage(views.StatsPageData{CSRFToken: csrfFromLocals(c), Rows: rows}))
 }
 
 func (a *App) handlePipelinesPage(c fiber.Ctx) error {
@@ -164,13 +166,13 @@ func (a *App) handlePipelinesPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	body := `<h1 class="text-2xl font-semibold mb-4">Pipelines</h1><ul class="menu bg-base-100 rounded-box">`
+	rows := make([]views.PipelineRow, 0, len(items))
 	for _, p := range items {
-		body += fmt.Sprintf("<li><span>%s (enabled=%v) trigger=%s steps=%d</span></li>",
-			html.EscapeString(p.Name), p.Enabled, html.EscapeString(p.Trigger.Type), len(p.Steps))
+		rows = append(rows, views.PipelineRow{
+			Name: p.Name, Enabled: p.Enabled, TriggerType: p.Trigger.Type, Steps: len(p.Steps),
+		})
 	}
-	body += `</ul><p class="text-sm mt-4 opacity-70">Manage via POST /api/v1/pipelines</p>`
-	return a.render(c, views.SimplePage("Pipelines", csrfFromLocals(c), body))
+	return a.render(c, views.PipelinesPage(views.PipelinesPageData{CSRFToken: csrfFromLocals(c), Rows: rows}))
 }
 
 func (a *App) handleNotificationsPage(c fiber.Ctx) error {
@@ -178,13 +180,13 @@ func (a *App) handleNotificationsPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	body := `<h1 class="text-2xl font-semibold mb-4">Notifications</h1><ul class="space-y-2">`
+	rows := make([]views.NotificationRow, 0, len(items))
 	for _, n := range items {
-		body += fmt.Sprintf(`<li class="card bg-base-100"><div class="card-body py-3"><h2 class="font-medium">%s</h2><p class="text-sm">%s</p></div></li>`,
-			html.EscapeString(n.Title), html.EscapeString(n.Body))
+		rows = append(rows, views.NotificationRow{
+			Title: n.Title, Body: n.Body, Read: n.Read, CreatedAt: n.CreatedAt,
+		})
 	}
-	body += `</ul>`
-	return a.render(c, views.SimplePage("Notifications", csrfFromLocals(c), body))
+	return a.render(c, views.NotificationsPage(views.NotificationsPageData{CSRFToken: csrfFromLocals(c), Rows: rows}))
 }
 
 func (a *App) handleHealthPage(c fiber.Ctx) error {
@@ -200,15 +202,12 @@ func (a *App) handleHealthPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	body := fmt.Sprintf(`<h1 class="text-2xl font-semibold mb-4">Health</h1>
-<div class="stats shadow bg-base-100">
-  <div class="stat"><div class="stat-title">Outbox depth</div><div class="stat-value text-lg">%d</div></div>
-  <div class="stat"><div class="stat-title">RawEvents</div><div class="stat-value text-lg">%d</div></div>
-  <div class="stat"><div class="stat-title">Events</div><div class="stat-value text-lg">%d</div></div>
-</div>
-<p class="mt-4 text-sm opacity-70">Do not port-forward Lynx to the public Internet without a TLS reverse proxy. Exporter status is inferred from ingest heartbeats, not local config.</p>
-<p class="mt-2"><a class="link" href="/healthz">/healthz JSON</a></p>`, depth, rawN, evN)
-	return a.render(c, views.SimplePage("Health", csrfFromLocals(c), body))
+	return a.render(c, views.HealthPage(views.HealthPageData{
+		CSRFToken:   csrfFromLocals(c),
+		OutboxDepth: depth,
+		RawEvents:   rawN,
+		Events:      evN,
+	}))
 }
 
 func (a *App) handleAuthPage(c fiber.Ctx) error {
@@ -216,24 +215,18 @@ func (a *App) handleAuthPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	body := `<h1 class="text-2xl font-semibold mb-4">Auth</h1>
-<p class="text-sm mb-4">Single user · TOTP required · ingest API tokens</p>
-<ul class="menu bg-base-100 rounded-box">`
+	rows := make([]views.TokenRow, 0, len(tokens))
 	for _, t := range tokens {
-		body += fmt.Sprintf("<li><span>%s · %s</span></li>", html.EscapeString(t.Name), html.EscapeString(t.ID))
+		rows = append(rows, views.TokenRow{
+			ID: t.ID, Name: t.Name, CreatedAt: t.CreatedAt, LastUsedAt: t.LastUsedAt,
+		})
 	}
-	body += `</ul>
-<p class="text-sm mt-4">Create token: <code>POST /api/v1/tokens</code>. Break-glass: see docs/developer-guide/break-glass.md.</p>`
-	return a.render(c, views.SimplePage("Auth", csrfFromLocals(c), body))
+	return a.render(c, views.AuthPage(views.AuthPageData{CSRFToken: csrfFromLocals(c), Tokens: rows}))
 }
 
 func (a *App) handleOAuthPage(c fiber.Ctx) error {
-	body := `<h1 class="text-2xl font-semibold mb-4">GitHub OAuth</h1>
-<p class="text-sm opacity-70 mb-4">Requires HTTPS reverse proxy for callback and webhook. Configure github.* in lynx.yaml.</p>`
-	if a.cfg.GitHub.Enabled {
-		body += `<a class="btn btn-primary" href="/api/v1/oauth/github/start">Connect GitHub</a>`
-	} else {
-		body += `<div class="alert">GitHub integration disabled</div>`
-	}
-	return a.render(c, views.SimplePage("OAuth", csrfFromLocals(c), body))
+	return a.render(c, views.OAuthPage(views.OAuthPageData{
+		CSRFToken: csrfFromLocals(c),
+		Enabled:   a.cfg.GitHub.Enabled,
+	}))
 }

@@ -1,0 +1,184 @@
+package views
+
+// StatsPage renders aggregated event counts by bucket.
+templ StatsPage(d StatsPageData) {
+	@Layout("Stats", d.CSRFToken, true, "stats") {
+		@PageHeader("Stats", "Aggregated event counts by bucket, type, source, and severity.")
+		if len(d.Rows) == 0 {
+			@EmptyState("No stats yet", "Rollups appear after events are ingested and aggregated.")
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>Bucket</th>
+								<th>Type</th>
+								<th>Source</th>
+								<th>Severity</th>
+								<th class="num">Count</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, r := range d.Rows {
+								<tr>
+									<td class="event-time"><time datetime={ FormatDateTimeAttr(r.Bucket) }>{ FormatDateTime(r.Bucket) }</time></td>
+									<td><code class="code-chip">{ r.Type }</code></td>
+									<td>{ r.Source }</td>
+									<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
+									<td class="num">{ r.Count }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		}
+	}
+}
+
+// PipelinesPage renders the configured pipeline definitions.
+templ PipelinesPage(d PipelinesPageData) {
+	@Layout("Pipelines", d.CSRFToken, true, "pipelines") {
+		@PageHeader("Pipelines", "Event-triggered step sequences. Manage definitions via POST /api/v1/pipelines.")
+		if len(d.Rows) == 0 {
+			@EmptyState("No pipelines yet", "Create one with POST /api/v1/pipelines; it will run when a matching RawEvent arrives.")
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>Name</th>
+								<th>Status</th>
+								<th>Trigger type</th>
+								<th class="num">Steps</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, r := range d.Rows {
+								<tr>
+									<td class="cell-strong">{ r.Name }</td>
+									<td>
+										if r.Enabled {
+											<span class="badge badge-success">Enabled</span>
+										} else {
+											<span class="badge badge-muted">Disabled</span>
+										}
+									</td>
+									<td><code class="code-chip">{ r.TriggerType }</code></td>
+									<td class="num">{ r.Steps }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		}
+	}
+}
+
+// NotificationsPage renders recent in-app notifications.
+templ NotificationsPage(d NotificationsPageData) {
+	@Layout("Notifications", d.CSRFToken, true, "notifications") {
+		@PageHeader("Notifications", "Notices delivered by pipeline notify actions.")
+		if len(d.Rows) == 0 {
+			@EmptyState("No notifications yet", "Notifications appear when a pipeline notify action delivers a notice.")
+		} else {
+			<ul class="notice-list">
+				for _, n := range d.Rows {
+					<li class="card notice-item">
+						<div class="card-body">
+							<div class="notice-head">
+								<h2>{ n.Title }</h2>
+								if !n.Read {
+									<span class="badge badge-new">New</span>
+								}
+							</div>
+							<p>{ n.Body }</p>
+							<p class="notice-time"><time datetime={ FormatDateTimeAttr(n.CreatedAt) }>{ FormatDateTime(n.CreatedAt) }</time></p>
+						</div>
+					</li>
+				}
+			</ul>
+		}
+	}
+}
+
+// HealthPage renders outbox and store counters.
+templ HealthPage(d HealthPageData) {
+	@Layout("Health", d.CSRFToken, true, "health") {
+		@PageHeader("Health", "Live counters for the outbox and the durable event store.")
+		<div class="stat-grid">
+			<div class="card stat-card">
+				<p class="stat-label">Outbox depth</p>
+				<p class="stat-value">{ d.OutboxDepth }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">RawEvents</p>
+				<p class="stat-value">{ d.RawEvents }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Events</p>
+				<p class="stat-value">{ d.Events }</p>
+			</div>
+		</div>
+		<div class="alert alert-warning">
+			Do not port-forward Lynx to the public Internet without a TLS reverse proxy. Exporter status is inferred from ingest heartbeats, not local config.
+		</div>
+		<p><a class="btn btn-ghost btn-sm" href="/healthz">/healthz JSON</a></p>
+	}
+}
+
+// AuthPage renders the single-user auth summary and ingest tokens.
+templ AuthPage(d AuthPageData) {
+	@Layout("Auth", d.CSRFToken, true, "auth") {
+		@PageHeader("Auth", "Single user · TOTP required · ingest API tokens.")
+		if len(d.Tokens) == 0 {
+			@EmptyState("No API tokens yet", "Create one with POST /api/v1/tokens so exporters and agents can ingest events.")
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>Name</th>
+								<th>ID</th>
+								<th>Created</th>
+								<th>Last used</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, t := range d.Tokens {
+								<tr>
+									<td class="cell-strong">{ t.Name }</td>
+									<td><code class="code-chip">{ t.ID }</code></td>
+									<td class="event-time"><time datetime={ FormatDateTimeAttr(t.CreatedAt) }>{ FormatDateTime(t.CreatedAt) }</time></td>
+									<td class="event-time">{ FormatLastUsed(t.LastUsedAt) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		}
+		<p class="page-note">Create token: <code class="code-chip">POST /api/v1/tokens</code>. Break-glass: see <code class="code-chip">docs/developer-guide/break-glass.md</code>.</p>
+	}
+}
+
+// OAuthPage renders the GitHub OAuth connection state.
+templ OAuthPage(d OAuthPageData) {
+	@Layout("OAuth", d.CSRFToken, true, "oauth") {
+		@PageHeader("GitHub OAuth", "Connect GitHub for OAuth sign-in and webhook ingest.")
+		<div class="card">
+			<div class="card-body">
+				if d.Enabled {
+					<p class="muted">Requires an HTTPS reverse proxy for the callback and webhook. Configuration comes from <code class="code-chip">github.*</code> in <code class="code-chip">lynx.yaml</code>.</p>
+					<p><a class="btn btn-primary" href="/api/v1/oauth/github/start">Connect GitHub</a></p>
+				} else {
+					<div class="alert">GitHub integration is disabled. Set <code>github.enabled</code> in <code>lynx.yaml</code> to enable it.</div>
+				}
+			</div>
+		</div>
+	}
+}

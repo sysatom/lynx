@@ -1,45 +1,94 @@
 package views
 
 // Layout is the shared HTML shell. csrfToken is emitted as a meta tag when
-// non-empty. The top navigation (including the Log out button) is rendered
-// only when authenticated; anonymous pages (login, setup) have no nav bar.
-templ Layout(title string, csrfToken string, authenticated bool) {
+// non-empty. active is the current navigation key (events, stats, pipelines,
+// notifications, health, auth, oauth); it marks the matching nav link.
+// The top navigation (including the Log out button) is rendered only when
+// authenticated; anonymous pages (login, setup) have no nav bar.
+// All assets are local: the homelab panel must render without CDN access.
+templ Layout(title string, csrfToken string, authenticated bool, active string) {
 	<!DOCTYPE html>
-	<html lang="en" data-theme="light">
+	<html lang="en">
 		<head>
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<meta name="description" content="Lynx — event hub for homelab and LAN."/>
+			<meta name="color-scheme" content="light dark"/>
 			if csrfToken != "" {
 				<meta name="csrf-token" content={ csrfToken }/>
 			}
 			<title>{ title } · Lynx</title>
-			<link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet"/>
-			<script src="https://cdn.tailwindcss.com"></script>
-			<script src="/static/js/htmx.min.js"></script>
+			<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M10 22.5v-13h3.4v10.2h8.4v2.8H10z' fill='white'/%3E%3C/svg%3E"/>
 			<link href="/static/css/app.css" rel="stylesheet"/>
+			<script src="/static/js/htmx.min.js" defer></script>
 		</head>
-		<body class="bg-base-200 min-h-screen">
+		<body>
+			<a class="skip-link" href="#main">Skip to content</a>
 			if authenticated {
-				<div class="navbar bg-base-100 border-b border-base-300 px-4">
-					<a class="btn btn-ghost text-xl font-bold tracking-tight" href="/app/">Lynx</a>
-					<div class="flex-none gap-1 ml-auto">
-						<a class="btn btn-ghost btn-sm" href="/app/events">Events</a>
-						<a class="btn btn-ghost btn-sm" href="/app/stats">Stats</a>
-						<a class="btn btn-ghost btn-sm" href="/app/pipelines">Pipelines</a>
-						<a class="btn btn-ghost btn-sm" href="/app/notifications">Notify</a>
-						<a class="btn btn-ghost btn-sm" href="/app/health">Health</a>
-						<a class="btn btn-ghost btn-sm" href="/app/auth">Auth</a>
-						<a class="btn btn-ghost btn-sm" href="/app/oauth">OAuth</a>
-						<button class="btn btn-ghost btn-sm" onclick="lynxLogout()">Log out</button>
+				<header class="site-header">
+					<div class="site-header-inner">
+						<a class="brand" href="/app/" aria-label="Lynx home">
+							<span class="brand-mark" aria-hidden="true">
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4l2.5-6.5 4.5 13L16 12h5.5"></path></svg>
+							</span>
+							<span class="brand-name">Lynx</span>
+						</a>
+						<nav class="site-nav" aria-label="Primary">
+							@NavLink("/app/events", "events", active, "Events")
+							@NavLink("/app/stats", "stats", active, "Stats")
+							@NavLink("/app/pipelines", "pipelines", active, "Pipelines")
+							@NavLink("/app/notifications", "notifications", active, "Notifications")
+							@NavLink("/app/health", "health", active, "Health")
+							@NavLink("/app/auth", "auth", active, "Auth")
+							@NavLink("/app/oauth", "oauth", active, "OAuth")
+						</nav>
+						<button class="btn btn-ghost btn-sm site-logout" type="button" onclick="lynxLogout()">Log out</button>
 					</div>
-				</div>
+				</header>
 			}
-			<main class="max-w-5xl mx-auto p-4">
+			<main id="main" class={ mainClass(authenticated) }>
 				{ children... }
 			</main>
 			if authenticated {
+				<footer class="site-footer">
+					<span>Lynx · Homelab event hub</span>
+				</footer>
 				<script src="/static/js/app.js"></script>
 			}
 		</body>
 	</html>
+}
+
+func mainClass(authenticated bool) string {
+	if authenticated {
+		return "container"
+	}
+	return "container container-narrow"
+}
+
+// NavLink renders one primary navigation item, marking the current page.
+templ NavLink(href string, key string, active string, label string) {
+	if key == active {
+		<a class="nav-link is-active" aria-current="page" href={ templ.URL(href) }>{ label }</a>
+	} else {
+		<a class="nav-link" href={ templ.URL(href) }>{ label }</a>
+	}
+}
+
+// PageHeader renders a page title with an optional muted description.
+templ PageHeader(title string, description string) {
+	<div class="page-header">
+		<h1>{ title }</h1>
+		if description != "" {
+			<p>{ description }</p>
+		}
+	</div>
+}
+
+// EmptyState renders the standard placeholder for a page without data.
+templ EmptyState(title string, description string) {
+	<div class="empty-state">
+		<h2>{ title }</h2>
+		<p>{ description }</p>
+	</div>
 }
