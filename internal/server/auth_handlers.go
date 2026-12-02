@@ -54,7 +54,7 @@ func (a *App) handleSetup(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	secret, _, err := auth.GenerateTOTPSecret("Lynx", "owner")
+	secret, otpauthURL, err := auth.GenerateTOTPSecret("Lynx", "owner")
 	if err != nil {
 		return err
 	}
@@ -92,6 +92,7 @@ func (a *App) handleSetup(c fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{
 		"totp_secret":    secret,
+		"otpauth_url":    otpauthURL,
 		"recovery_codes": codes,
 		"ingest_token":   plain,
 		"note":           "Store recovery codes offline. Use lynx reset-auth for break-glass.",

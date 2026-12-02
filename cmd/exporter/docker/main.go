@@ -8,15 +8,18 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
-	"os/signal"
+	"sync/atomic"
 	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/exporter"
+	_ "go.uber.org/automaxprocs"
+	"go.uber.org/fx"
 )
 
 type dockerEvent struct {
@@ -34,31 +37,74 @@ type dockerEvent struct {
 }
 
 func main() {
-	base := env("LYNX_URL", "http://127.0.0.1:8080")
+	app := fx.New(
+		fx.NopLogger,
+		fx.Provide(newClient),
+		fx.Invoke(runExporter),
+	)
+	if err := app.Err(); err != nil {
+		log.Fatal(err)
+	}
+	app.Run()
+}
+
+func newClient() (*exporter.Client, error) {
 	token := os.Getenv("LYNX_TOKEN")
 	if token == "" {
-		log.Println("LYNX_TOKEN is required")
-		os.Exit(1)
+		return nil, errors.New("LYNX_TOKEN is required")
 	}
-	cli := exporter.NewClient(base, token)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+	return exporter.NewClient(env("LYNX_URL", "http://127.0.0.1:8080"), token), nil
+}
 
+func runExporter(lc fx.Lifecycle, cli *exporter.Client, shutdowner fx.Shutdowner) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var stopping atomic.Bool
+	lc.Append(fx.Hook{
+		OnStart: func(context.Context) error {
+			go func() {
+				err := run(ctx, cli)
+				if stopping.Load() {
+					return
+				}
+				if err != nil {
+					log.Println(err)
+					if err := shutdowner.Shutdown(fx.ExitCode(1)); err != nil {
+						log.Printf("shutdown: %v", err)
+					}
+					return
+				}
+				if err := shutdowner.Shutdown(); err != nil {
+					log.Printf("shutdown: %v", err)
+				}
+			}()
+			return nil
+		},
+		OnStop: func(context.Context) error {
+			stopping.Store(true)
+			cancel()
+			return nil
+		},
+	})
+}
+
+func run(ctx context.Context, cli *exporter.Client) error {
 	if os.Getenv("LYNX_DOCKER_STDIN") == "1" {
 		if err := runStdin(ctx, cli); err != nil {
-			log.Printf("stdin: %v", err)
-			os.Exit(1)
+			return fmt.Errorf("stdin: %w", err)
 		}
-		return
+		return nil
 	}
 
 	if err := streamDockerAPI(ctx, cli); err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
 		log.Printf("docker api unavailable (%v); falling back to stdin JSON lines", err)
 		if err := runStdin(ctx, cli); err != nil {
-			log.Printf("stdin: %v", err)
-			os.Exit(1)
+			return fmt.Errorf("stdin: %w", err)
 		}
 	}
+	return nil
 }
 
 func runStdin(ctx context.Context, cli *exporter.Client) error {

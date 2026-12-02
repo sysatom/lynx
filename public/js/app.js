@@ -7,15 +7,180 @@ function lynxCSRFHeaders(extra) {
   return headers;
 }
 
-async function lynxSetup() {
+let lynxSetupResult = null;
+
+function lynxShowSetupError(message) {
+  const box = document.getElementById('setup-error');
+  box.textContent = message;
+  box.hidden = false;
+}
+
+function lynxTogglePassword() {
+  const show = document.getElementById('show-password').checked;
+  const type = show ? 'text' : 'password';
+  document.getElementById('password').type = type;
+  document.getElementById('password-confirm').type = type;
+}
+
+function lynxToggleSecret(id, btn) {
+  const input = document.getElementById(id);
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  btn.textContent = show ? 'Hide' : 'Show';
+}
+
+async function lynxCopyText(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+  if (btn) {
+    const label = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => {
+      btn.textContent = label;
+    }, 1500);
+  }
+}
+
+function lynxCopyField(id, btn) {
+  lynxCopyText(document.getElementById(id).value, btn);
+}
+
+function lynxCopyOtpauth(btn) {
+  if (lynxSetupResult && lynxSetupResult.otpauth_url) {
+    lynxCopyText(lynxSetupResult.otpauth_url, btn);
+  }
+}
+
+function lynxCopyRecoveryCodes(btn) {
+  if (lynxSetupResult) {
+    lynxCopyText(lynxSetupResult.recovery_codes.join('\n'), btn);
+  }
+}
+
+function lynxDownloadText(filename, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function lynxDownloadRecoveryCodes() {
+  if (lynxSetupResult) {
+    lynxDownloadText('lynx-recovery-codes.txt', lynxSetupResult.recovery_codes.join('\n') + '\n');
+  }
+}
+
+function lynxDownloadSetupBackup() {
+  if (!lynxSetupResult) {
+    return;
+  }
+  const d = lynxSetupResult;
+  const lines = [
+    'Lynx setup secrets - store offline, shown only once.',
+    '',
+    'TOTP secret: ' + d.totp_secret,
+    'otpauth URL: ' + (d.otpauth_url || ''),
+    '',
+    'Recovery codes:',
+    ...d.recovery_codes,
+    '',
+    'Bootstrap ingest token: ' + d.ingest_token,
+    '',
+    d.note || '',
+    '',
+  ];
+  lynxDownloadText('lynx-setup.txt', lines.join('\n'));
+}
+
+function lynxToggleFinish() {
+  document.getElementById('setup-finish').disabled =
+    !document.getElementById('saved-confirm').checked;
+}
+
+function lynxRenderRecoveryCodes(codes) {
+  const list = document.getElementById('recovery-codes');
+  list.textContent = '';
+  for (const code of codes) {
+    const item = document.createElement('li');
+    item.className = 'flex items-center justify-between gap-2 bg-base-200 rounded px-3 py-2';
+    const text = document.createElement('code');
+    text.className = 'text-sm break-all';
+    text.textContent = code;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-xs btn-ghost';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', () => lynxCopyText(code, btn));
+    item.append(text, btn);
+    list.appendChild(item);
+  }
+}
+
+async function lynxSetup(event) {
+  event.preventDefault();
   const password = document.getElementById('password').value;
-  const res = await fetch('/api/v1/setup', {
-    method: 'POST',
-    headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ password }),
-  });
-  const data = await res.json();
-  document.getElementById('out').textContent = JSON.stringify(data, null, 2);
+  const confirm = document.getElementById('password-confirm').value;
+  if (password.length < 8) {
+    lynxShowSetupError('Password must be at least 8 characters.');
+    return false;
+  }
+  if (password !== confirm) {
+    lynxShowSetupError('Passwords do not match.');
+    return false;
+  }
+  const submit = document.getElementById('setup-submit');
+  submit.disabled = true;
+  submit.textContent = 'Creating...';
+  let res;
+  let data;
+  try {
+    res = await fetch('/api/v1/setup', {
+      method: 'POST',
+      headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ password }),
+    });
+    data = await res.json();
+  } catch {
+    submit.disabled = false;
+    submit.textContent = 'Create owner account';
+    lynxShowSetupError('Setup request failed. Check that the server is running.');
+    return false;
+  }
+  if (!res.ok) {
+    submit.disabled = false;
+    submit.textContent = 'Create owner account';
+    lynxShowSetupError(data.error || 'Setup failed.');
+    return false;
+  }
+  lynxSetupResult = data;
+  document.getElementById('totp-secret').value = data.totp_secret;
+  document.getElementById('ingest-token').value = data.ingest_token;
+  document.getElementById('setup-note').textContent = data.note || '';
+  const otpauth = document.getElementById('otpauth-link');
+  if (data.otpauth_url) {
+    otpauth.href = data.otpauth_url;
+  } else {
+    otpauth.hidden = true;
+  }
+  lynxRenderRecoveryCodes(data.recovery_codes || []);
+  document.getElementById('password').value = '';
+  document.getElementById('password-confirm').value = '';
+  document.getElementById('setup-form').hidden = true;
+  document.getElementById('setup-error').hidden = true;
+  document.getElementById('setup-result').hidden = false;
+  return false;
 }
 
 async function lynxLogin() {

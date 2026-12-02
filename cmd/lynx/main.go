@@ -2,13 +2,20 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"os"
+	"sync/atomic"
 
 	"github.com/sysatom/lynx/internal/server"
 	"github.com/sysatom/lynx/pkg/config"
+	_ "go.uber.org/automaxprocs"
+	"go.uber.org/fx"
 )
+
+// configPath keeps the -config flag distinct from other strings in the fx graph.
+type configPath string
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "reset-auth" {
@@ -18,22 +25,52 @@ func main() {
 	cfgPath := flag.String("config", "lynx.yaml", "path to lynx.yaml")
 	flag.Parse()
 
-	cfg, err := config.Load(*cfgPath)
-	if err != nil {
+	app := fx.New(
+		fx.NopLogger,
+		fx.Supply(configPath(*cfgPath)),
+		fx.Provide(
+			loadConfig,
+			server.New,
+		),
+		fx.Invoke(serve),
+	)
+	if err := app.Err(); err != nil {
 		log.Fatal(err)
+	}
+	app.Run()
+}
+
+func loadConfig(path configPath) (config.Config, error) {
+	cfg, err := config.Load(string(path))
+	if err != nil {
+		return config.Config{}, err
 	}
 	if _, err := cfg.Security.MasterKey(); err != nil {
 		log.Printf("warning: %v (required for setup/TOTP)", err)
 	}
+	return cfg, nil
+}
 
-	app, err := server.New(cfg)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer app.Shutdown()
-	if err := app.Listen(); err != nil {
-		log.Fatal(err)
-	}
+func serve(lc fx.Lifecycle, app *server.App, shutdowner fx.Shutdowner) {
+	var stopping atomic.Bool
+	lc.Append(fx.Hook{
+		OnStart: func(context.Context) error {
+			go func() {
+				if err := app.Listen(); err != nil && !stopping.Load() {
+					log.Printf("listen: %v", err)
+					if err := shutdowner.Shutdown(fx.ExitCode(1)); err != nil {
+						log.Printf("shutdown: %v", err)
+					}
+				}
+			}()
+			return nil
+		},
+		OnStop: func(context.Context) error {
+			stopping.Store(true)
+			app.Shutdown()
+			return nil
+		},
+	})
 }
 
 func resetAuth() {
