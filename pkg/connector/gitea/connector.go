@@ -1,11 +1,13 @@
-// Package gitea polls the Gitea API for newly created issues and
-// pull requests in the configured repositories.
+// Package gitea polls the Gitea API for issue and pull request
+// creations and later close, reopen, and merge transitions in the
+// configured repositories.
 package gitea
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,14 +18,22 @@ import (
 
 // Event types emitted by the Gitea connector.
 const (
-	TypeIssueCreated       = "gitea.issue.created"
-	TypePullRequestCreated = "gitea.pull_request.created"
+	TypeIssueCreated        = "gitea.issue.created"
+	TypeIssueClosed         = "gitea.issue.closed"
+	TypeIssueReopened       = "gitea.issue.reopened"
+	TypePullRequestCreated  = "gitea.pull_request.created"
+	TypePullRequestClosed   = "gitea.pull_request.closed"
+	TypePullRequestMerged   = "gitea.pull_request.merged"
+	TypePullRequestReopened = "gitea.pull_request.reopened"
 )
 
 // DefaultInterval is used when the config sets no interval.
 const DefaultInterval = 5 * time.Minute
 
-// Connector polls Gitea issues and pull requests by ascending id.
+// Connector polls Gitea issues and pull requests. Creations use the
+// ascending-id watermark; later close, reopen, and merge edges use a
+// per-record state map in the same cursor, so an existing last_id
+// cursor keeps working after upgrade.
 type Connector struct {
 	client   *client
 	interval time.Duration
@@ -63,24 +73,166 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
 		{Type: TypeIssueCreated, Icon: "gitea", Severity: event.SeverityInfo},
+		{Type: TypeIssueClosed, Icon: "gitea", Severity: event.SeverityInfo},
+		{Type: TypeIssueReopened, Icon: "gitea", Severity: event.SeverityInfo},
 		{Type: TypePullRequestCreated, Icon: "gitea", Severity: event.SeverityInfo},
+		{Type: TypePullRequestClosed, Icon: "gitea", Severity: event.SeverityInfo},
+		{Type: TypePullRequestMerged, Icon: "gitea", Severity: event.SeverityInfo},
+		{Type: TypePullRequestReopened, Icon: "gitea", Severity: event.SeverityInfo},
 	}
+}
+
+// cursor keeps the creation watermark (last_id) and the last observed
+// lifecycle state of each record. last_id alone is the pre-transition
+// cursor; a missing states map is treated as an upgrade baseline.
+type cursor struct {
+	Initialized bool              `json:"initialized"`
+	LastID      int64             `json:"last_id"`
+	States      map[string]string `json:"states,omitempty"`
 }
 
 // Poll implements connector.Connector.
 func (c *Connector) Poll(ctx context.Context, raw json.RawMessage) (connector.Result, error) {
-	return connector.PollIDRecords(ctx, raw, c.backfill, c.fetchAfter, c.client.latestID)
-}
-
-func (c *Connector) fetchAfter(ctx context.Context, afterID int64) ([]connector.IDRecord, error) {
-	records, err := c.client.fetchAfter(ctx, afterID)
+	var cur cursor
+	if err := connector.DecodeCursor(raw, &cur); err != nil {
+		return connector.Result{}, err
+	}
+	if cur.States == nil {
+		cur.States = map[string]string{}
+	}
+	records, err := c.client.fetchAfter(ctx, 0)
 	if err != nil {
-		return nil, err
+		return connector.Result{}, err
 	}
 	now := time.Now().UTC()
-	out := make([]connector.IDRecord, 0, len(records))
-	for _, r := range records {
-		out = append(out, connector.IDRecord{ID: r.ID, Item: recordToItem(r, now)})
+	items := c.applyRecords(&cur, records, now)
+	next, err := connector.EncodeCursor(cur)
+	if err != nil {
+		return connector.Result{}, err
 	}
-	return out, nil
+	return connector.Result{Items: items, NextCursor: next}, nil
+}
+
+func (c *Connector) applyRecords(cur *cursor, records []record, now time.Time) []event.IngestItem {
+	baseline := !cur.Initialized
+	cutoff := now.Add(-c.backfill)
+	seen := map[string]bool{}
+	var items []event.IngestItem
+	for _, r := range records {
+		if r.ID <= 0 {
+			continue
+		}
+		key := recordKey(r)
+		seen[key] = true
+		st := recordState(r)
+		_, known := cur.States[key]
+		if typ, occurred, ok := c.emitRecord(r, cur, known, baseline, cutoff, now); ok {
+			items = append(items, recordToItem(r, typ, occurred))
+		}
+		cur.States[key] = st
+		if r.ID > cur.LastID {
+			cur.LastID = r.ID
+		}
+	}
+	for key := range cur.States {
+		if !seen[key] {
+			delete(cur.States, key)
+		}
+	}
+	cur.Initialized = true
+	return items
+}
+
+func (c *Connector) emitRecord(r record, cur *cursor, known, baseline bool, cutoff, now time.Time) (string, time.Time, bool) {
+	st := recordState(r)
+	prev := cur.States[recordKey(r)]
+	switch {
+	case baseline:
+		if c.backfill > 0 && !occurredCreated(r, now).Before(cutoff) {
+			return createdType(r), occurredCreated(r, now), true
+		}
+	case r.ID > cur.LastID:
+		return createdType(r), occurredCreated(r, now), true
+	case known:
+		if typ, ok := giteaTransition(r.Kind, prev, st); ok {
+			return typ, occurredTransition(r, typ, now), true
+		}
+	}
+	return "", time.Time{}, false
+}
+
+func recordKey(r record) string {
+	return r.Kind + ":" + r.Repo + ":" + strconv.FormatInt(r.ID, 10)
+}
+
+func createdType(r record) string {
+	if r.Kind == "pulls" {
+		return TypePullRequestCreated
+	}
+	return TypeIssueCreated
+}
+
+func recordState(r record) string {
+	if r.Kind == "pulls" && r.Merged {
+		return "merged"
+	}
+	if r.State == "closed" {
+		return "closed"
+	}
+	return "open"
+}
+
+func giteaTransition(kind, prev, st string) (string, bool) {
+	if prev == st {
+		return "", false
+	}
+	if kind == "pulls" {
+		switch {
+		case st == "merged" && prev != "merged":
+			return TypePullRequestMerged, true
+		case st == "closed" && prev == "open":
+			return TypePullRequestClosed, true
+		case st == "open" && (prev == "closed" || prev == "merged"):
+			return TypePullRequestReopened, true
+		}
+		return "", false
+	}
+	switch {
+	case st == "closed" && prev == "open":
+		return TypeIssueClosed, true
+	case st == "open" && prev == "closed":
+		return TypeIssueReopened, true
+	}
+	return "", false
+}
+
+func occurredCreated(r record, fallback time.Time) time.Time {
+	if !r.CreatedAt.IsZero() {
+		return r.CreatedAt
+	}
+	return fallback
+}
+
+func occurredTransition(r record, typ string, fallback time.Time) time.Time {
+	switch typ {
+	case TypePullRequestMerged:
+		if !r.MergedAt.IsZero() {
+			return r.MergedAt
+		}
+	case TypeIssueClosed, TypePullRequestClosed:
+		if !r.ClosedAt.IsZero() {
+			return r.ClosedAt
+		}
+	case TypeIssueReopened, TypePullRequestReopened:
+		if !r.UpdatedAt.IsZero() {
+			return r.UpdatedAt
+		}
+	}
+	if !r.ClosedAt.IsZero() {
+		return r.ClosedAt
+	}
+	if !r.UpdatedAt.IsZero() {
+		return r.UpdatedAt
+	}
+	return fallback
 }

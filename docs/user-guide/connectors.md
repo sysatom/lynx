@@ -18,6 +18,32 @@ caveats (Uptime Kuma reads a published status page; NetAlertX must
 target its API port, not the web UI) are in
 [`docs/architecture/connectors.md`](../architecture/connectors.md).
 
+
+
+## Event types
+
+Each connector emits discrete facts or state transitions, never field-level
+edits. The full mapping (source fact, ExternalID, timestamp) is in
+[`docs/architecture/connectors.md`](../architecture/connectors.md#event-types).
+
+| Connector | Event types |
+|-----------|-------------|
+| Miniflux | `miniflux.entry.created` |
+| Transmission | `transmission.torrent.added`, `transmission.torrent.completed`, `transmission.torrent.removed` |
+| Memos | `memos.memo.created` |
+| Gitea | `gitea.issue.created`, `gitea.issue.closed`, `gitea.issue.reopened`, `gitea.pull_request.created`, `gitea.pull_request.closed`, `gitea.pull_request.merged`, `gitea.pull_request.reopened` |
+| Shiori | `shiori.bookmark.created` |
+| Karakeep | `karakeep.bookmark.created` |
+| Kanboard | `kanboard.task.created`, `kanboard.task.closed`, `kanboard.task.reopened` |
+| Firefly III | `fireflyiii.transaction.created` |
+| Drone | `drone.build.created`, `drone.build.started`, `drone.build.succeeded`, `drone.build.failed`, `drone.build.errored`, `drone.build.killed`, `drone.build.skipped`, `drone.build.declined` |
+| Trilium | `trilium.note.created` |
+| NocoDB | `nocodb.record.created` |
+| Uptime Kuma | `uptimekuma.monitor.went_down`, `uptimekuma.monitor.recovered`, `uptimekuma.monitor.entered_maintenance`, `uptimekuma.monitor.left_maintenance` |
+| NetAlertX | `netalertx.device.connected`, `netalertx.device.disconnected` |
+| Wakapi | `wakapi.day.summarized` |
+| GitHub (webhook, not a poller) | `github.issue.opened`, `github.issue.closed`, `github.issue.reopened`, `github.repo.pushed` |
+
 ## GitHub
 
 GitHub is the webhook exception: OAuth plus inbound webhooks, no

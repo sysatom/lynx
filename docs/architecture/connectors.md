@@ -121,6 +121,7 @@ Prototypes:
 | `memos.memo.created` | memo newer than cursor | `memo:<name>` | `createTime` |
 | `transmission.torrent.added` | hash unseen in cursor state | `torrent:<hash>:added` | `dateCreated` |
 | `transmission.torrent.completed` | known hash becomes complete | `torrent:<hash>:completed` | `doneDate` |
+| `transmission.torrent.removed` | known hash disappears from `torrent-get` | `torrent:<hash>:removed` | poll time |
 
 A torrent first seen already complete (at baseline or later) emits
 only `torrent.added`: no completion edge was observed, so none is
@@ -138,18 +139,32 @@ the fifteenth, on its webhook path above):
 | Type | Source fact | ExternalID | OccurredAt |
 |------|-------------|------------|------------|
 | `gitea.issue.created` | issue id > cursor in a configured repo | `issue:<owner/repo>:<id>` | `created_at` |
+| `gitea.issue.closed` | known issue becomes `closed` | `issue:<owner/repo>:<id>:closed` | `closed_at` |
+| `gitea.issue.reopened` | known issue returns to `open` | `issue:<owner/repo>:<id>:reopened` | `updated_at` |
 | `gitea.pull_request.created` | pull request id > cursor in a configured repo | `pull:<owner/repo>:<id>` | `created_at` |
+| `gitea.pull_request.closed` | known pull request becomes `closed` without merge | `pull:<owner/repo>:<id>:closed` | `closed_at` |
+| `gitea.pull_request.merged` | known pull request becomes merged | `pull:<owner/repo>:<id>:merged` | `pull_request.merged_at` |
+| `gitea.pull_request.reopened` | known pull request returns to `open` | `pull:<owner/repo>:<id>:reopened` | `updated_at` |
 | `shiori.bookmark.created` | bookmark id > cursor | `bookmark:<id>` | `modified` |
 | `karakeep.bookmark.created` | bookmark newer than cursor | `bookmark:<id>` | `createdAt` |
 | `kanboard.task.created` | task id > cursor in the configured project | `task:<id>` | `date_creation` |
+| `kanboard.task.closed` | known task becomes inactive (`is_active` false / status 0) | `task:<id>:closed` | `date_completed` |
+| `kanboard.task.reopened` | known task becomes active again | `task:<id>:reopened` | poll time |
 | `fireflyiii.transaction.created` | transaction id > cursor | `transaction:<id>` | `created_at` |
 | `drone.build.created` | build unseen in cursor state | `build:<owner/repo>:<id>:created` | `created` |
+| `drone.build.started` | known build becomes `running` | `build:<owner/repo>:<id>:started` | `started` (else `created`) |
 | `drone.build.succeeded` | known build becomes `success` | `build:<owner/repo>:<id>:succeeded` | `finished` |
-| `drone.build.failed` | known build becomes `failure`/`error`/`killed` | `build:<owner/repo>:<id>:failed` | `finished` |
+| `drone.build.failed` | known build becomes `failure` | `build:<owner/repo>:<id>:failed` | `finished` |
+| `drone.build.errored` | known build becomes `error` | `build:<owner/repo>:<id>:errored` | `finished` |
+| `drone.build.killed` | known build becomes `killed` | `build:<owner/repo>:<id>:killed` | `finished` |
+| `drone.build.skipped` | known build becomes `skipped` | `build:<owner/repo>:<id>:skipped` | `finished` |
+| `drone.build.declined` | known build becomes `declined` | `build:<owner/repo>:<id>:declined` | `finished` |
 | `trilium.note.created` | note newer than cursor | `note:<noteId>` | `utcDateCreated` |
 | `nocodb.record.created` | record newer than cursor in the configured table | `record:<table_id>:<Id>` | `CreatedAt` |
 | `uptimekuma.monitor.went_down` | known monitor enters status 0 | `monitor:<id>:went_down:<heartbeat unix>` | heartbeat `time` |
 | `uptimekuma.monitor.recovered` | down monitor returns to status 1 | `monitor:<id>:recovered:<heartbeat unix>` | heartbeat `time` |
+| `uptimekuma.monitor.entered_maintenance` | known monitor enters status 3 | `monitor:<id>:entered_maintenance:<heartbeat unix>` | heartbeat `time` |
+| `uptimekuma.monitor.left_maintenance` | monitor leaves status 3 for a non-down state | `monitor:<id>:left_maintenance:<heartbeat unix>` | heartbeat `time` |
 | `netalertx.device.connected` | known device becomes present | `device:<mac>:connected:<edge unix>` | `devLastConnection` |
 | `netalertx.device.disconnected` | present device stops being present | `device:<mac>:disconnected:<edge unix>` | poll time |
 | `wakapi.day.summarized` | a finished day with coding time passes the cursor | `summary:<YYYY-MM-DD>` | day end (next midnight UTC) |
@@ -158,7 +173,7 @@ Record-stream connectors of the second wave run on the shared
 watermark polls in `pkg/connector/stream.go` (`PollIDRecords` for
 monotonic native ids, `PollTimeRecords` for creation-time watermarks
 with same-timestamp convergence); the prototypes keep their own
-Poll implementations, which the helpers mirror. Transition
+Poll implementations, which the helpers mirror. Gitea and Kanboard keep the `last_id` watermark for creations and add a `states` map in the same cursor so later close/reopen/merge edges can be observed on the full list those connectors already fetch. An existing `{initialized, last_id}` cursor still decodes: the first poll after upgrade records current states silently and does not replay created events. Transition
 connectors of the second wave run on `PollTransitions` in the same
 file, which keeps a previous-state map in the cursor, like
 Transmission. Repeated edges (monitor down/recovery, device
@@ -218,10 +233,10 @@ planning are settled here, in favor of explicit operator config.
 
 | Vendor | Endpoint | Auth | Native ID / timestamp | Incremental mechanism |
 |--------|----------|------|-----------------------|-----------------------|
-| gitea | `GET /api/v1/repos/{owner}/{repo}/issues?state=all&type=issues\|pulls` for each `repos` entry | `Authorization: token <token>` | instance-wide issue/PR `id` / `created_at` | page at 50, keep `id > last_id` |
+| gitea | `GET /api/v1/repos/{owner}/{repo}/issues?state=all&type=issues\|pulls` for each `repos` entry | `Authorization: token <token>` | instance-wide issue/PR `id` / `created_at`, plus `state` and `pull_request.merged` | page at 50; creations use `id > last_id`, later close/reopen/merge edges use a `states` map in the same cursor |
 | shiori | `POST /api/login`, then `GET /api/bookmarks?page=` (legacy API in upstream `docs/API.md`) | `session` field from login, sent as `X-Session-Id` header | bookmark `id` / `modified` (`2006-01-02 15:04:05`) | `{bookmarks, maxPage, page}` envelope paged through, keep `id > last_id` |
 | karakeep | `GET /api/v1/bookmarks?limit=100&cursor=` | Bearer API key | bookmark `id` / `createdAt` | `nextCursor` paging until the watermark |
-| kanboard | `POST /jsonrpc.php` `getAllTasks` with named params `{project_id, status_id}` for status 1 and 0 | Basic `jsonrpc:<api token>` | task `id` / `date_creation` (unix; string on old versions, number on current) | full project list, keep `id > last_id` |
+| kanboard | `POST /jsonrpc.php` `getAllTasks` with named params `{project_id, status_id}` for status 1 and 0 | Basic `jsonrpc:<api token>` | task `id` / `date_creation` (unix; string on old versions, number on current); close uses `is_active` / `date_completed` | full project list; creations use `id > last_id`, later close/reopen edges use a `states` map in the same cursor |
 | fireflyiii | `GET /api/v1/transactions?limit=50&page=` | Bearer personal access token | transaction `id` (string) / `created_at` | pages newest-first, stop at the watermark |
 | drone | `GET /api/repos/{owner}/{repo}/builds?page=&per_page=50` for each `repos` entry | Bearer token | build `id` / `created`, `finished` (unix) | full list diffed against cursor state map |
 | trilium | `GET /etapi/notes?search=*&orderBy=dateCreated&orderDirection=desc` (`search` is mandatory; `*` is the match-all query ETAPI clients use) | ETAPI token in `Authorization` header | `noteId` / `utcDateCreated` (`2006-01-02 15:04:05.000Z`) | search window filtered by time watermark |

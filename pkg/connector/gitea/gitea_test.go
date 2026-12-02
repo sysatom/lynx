@@ -131,3 +131,86 @@ func TestNew_RequiresTokenAndRepos_Behavior(t *testing.T) {
 	})
 	require.Error(t, err)
 }
+
+func TestConnector_Poll_CloseReopenAndMergeAfterBaseline(t *testing.T) {
+	fake := loadFixture(t)
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+	c := newTestConnector(t, srv.URL)
+
+	baseline, err := c.Poll(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, baseline.Items)
+
+	fake.mu.Lock()
+	for _, issue := range fake.issues {
+		if issue["id"] == float64(11) || issue["id"] == 11 {
+			issue["state"] = "closed"
+			issue["closed_at"] = "2026-12-01T13:00:00Z"
+		}
+	}
+	fake.pulls[0]["state"] = "closed"
+	fake.pulls[0]["closed_at"] = "2026-12-01T13:05:00Z"
+	pr, _ := fake.pulls[0]["pull_request"].(map[string]any)
+	if pr == nil {
+		pr = map[string]any{}
+		fake.pulls[0]["pull_request"] = pr
+	}
+	pr["merged"] = true
+	pr["merged_at"] = "2026-12-01T13:05:00Z"
+	fake.mu.Unlock()
+
+	next, err := c.Poll(context.Background(), baseline.NextCursor)
+	require.NoError(t, err)
+	byExternalID := map[string]string{}
+	for _, item := range next.Items {
+		byExternalID[item.ExternalID] = item.Type
+	}
+	require.Equal(t, TypeIssueClosed, byExternalID["issue:o/r:11:closed"])
+	require.Equal(t, TypePullRequestMerged, byExternalID["pull:o/r:21:merged"])
+	require.NotContains(t, byExternalID, "issue:o/r:12:closed", "already-closed issue has no fabricated close edge")
+	require.Len(t, next.Items, 2)
+
+	fake.mu.Lock()
+	for _, issue := range fake.issues {
+		if issue["id"] == float64(11) || issue["id"] == 11 {
+			issue["state"] = "open"
+			issue["closed_at"] = nil
+			issue["updated_at"] = "2026-12-01T14:00:00Z"
+		}
+	}
+	fake.mu.Unlock()
+	reopened, err := c.Poll(context.Background(), next.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, reopened.Items, 1)
+	require.Equal(t, TypeIssueReopened, reopened.Items[0].Type)
+	require.Equal(t, "issue:o/r:11:reopened", reopened.Items[0].ExternalID)
+}
+
+func TestConnector_Poll_OldLastIDCursorDoesNotReplayCreated(t *testing.T) {
+	fake := loadFixture(t)
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+	c := newTestConnector(t, srv.URL)
+
+	// Pre-upgrade cursor: watermark only, no states map.
+	old, err := sonic.Marshal(map[string]any{"initialized": true, "last_id": 21})
+	require.NoError(t, err)
+	first, err := c.Poll(context.Background(), old)
+	require.NoError(t, err)
+	require.Empty(t, first.Items, "upgrade poll records current states silently")
+
+	fake.mu.Lock()
+	for _, issue := range fake.issues {
+		if issue["id"] == float64(11) || issue["id"] == 11 {
+			issue["state"] = "closed"
+			issue["closed_at"] = "2026-12-01T13:00:00Z"
+		}
+	}
+	fake.mu.Unlock()
+	next, err := c.Poll(context.Background(), first.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, next.Items, 1)
+	require.Equal(t, TypeIssueClosed, next.Items[0].Type)
+	require.Equal(t, "issue:o/r:11:closed", next.Items[0].ExternalID)
+}

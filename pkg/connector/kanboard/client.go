@@ -15,16 +15,20 @@ import (
 )
 
 type task struct {
-	ID           int64
-	Title        string
-	DateCreation time.Time
-	Raw          json.RawMessage
+	ID            int64
+	Title         string
+	Active        bool
+	DateCreation  time.Time
+	DateCompleted time.Time
+	Raw           json.RawMessage
 }
 
 type taskMeta struct {
-	ID           json.RawMessage `json:"id"`
-	Title        string          `json:"title"`
-	DateCreation json.RawMessage `json:"date_creation"`
+	ID            json.RawMessage `json:"id"`
+	Title         string          `json:"title"`
+	IsActive      json.RawMessage `json:"is_active"`
+	DateCreation  json.RawMessage `json:"date_creation"`
+	DateCompleted json.RawMessage `json:"date_completed"`
 }
 
 type rpcResponse struct {
@@ -54,6 +58,36 @@ func parseFlexInt(raw json.RawMessage) int64 {
 	}
 	n, _ := strconv.ParseInt(s, 10, 64)
 	return n
+}
+
+func parseFlexBool(raw json.RawMessage, fallback bool) bool {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return fallback
+	}
+	var b bool
+	if err := sonic.Unmarshal(raw, &b); err == nil {
+		return b
+	}
+	var str string
+	if err := sonic.Unmarshal(raw, &str); err == nil {
+		s = strings.TrimSpace(str)
+	}
+	switch s {
+	case "1", "true", "TRUE":
+		return true
+	case "0", "false", "FALSE":
+		return false
+	default:
+		return fallback
+	}
+}
+
+func unixOrZero(sec int64) time.Time {
+	if sec <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(sec, 0).UTC()
 }
 
 // getTasks calls one getAllTasks status scope (1 open, 0 closed).
@@ -92,17 +126,24 @@ func (c *client) getTasks(ctx context.Context, statusID int) ([]task, error) {
 		if err := sonic.Unmarshal(raw, &meta); err != nil {
 			return nil, fmt.Errorf("kanboard task decode: %w", err)
 		}
-		created := parseFlexInt(meta.DateCreation)
-		var occurred time.Time
-		if created > 0 {
-			occurred = time.Unix(created, 0).UTC()
-		}
-		out = append(out, task{ID: parseFlexInt(meta.ID), Title: meta.Title, DateCreation: occurred, Raw: raw})
+		// status_id 1 is open, 0 is closed; is_active overrides when present.
+		active := statusID == 1
+		active = parseFlexBool(meta.IsActive, active)
+		out = append(out, task{
+			ID:            parseFlexInt(meta.ID),
+			Title:         meta.Title,
+			Active:        active,
+			DateCreation:  unixOrZero(parseFlexInt(meta.DateCreation)),
+			DateCompleted: unixOrZero(parseFlexInt(meta.DateCompleted)),
+			Raw:           raw,
+		})
 	}
 	return out, nil
 }
 
 // fetchAfter returns open and closed tasks with id above afterID.
+// Pass 0 to return the full project list so later polls can observe
+// close and reopen transitions.
 func (c *client) fetchAfter(ctx context.Context, afterID int64) ([]task, error) {
 	seen := map[int64]bool{}
 	var out []task
@@ -120,18 +161,4 @@ func (c *client) fetchAfter(ctx context.Context, afterID int64) ([]task, error) 
 		}
 	}
 	return out, nil
-}
-
-func (c *client) latestID(ctx context.Context) (int64, error) {
-	tasks, err := c.fetchAfter(ctx, 0)
-	if err != nil {
-		return 0, err
-	}
-	var latest int64
-	for _, t := range tasks {
-		if t.ID > latest {
-			latest = t.ID
-		}
-	}
-	return latest, nil
 }

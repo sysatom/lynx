@@ -28,3 +28,22 @@ func torrentItem(t torrent, eventType string, occurred time.Time) event.IngestIt
 		OccurredAt: &occurred,
 	}
 }
+
+// removedItem builds a removal event from the last known hash and
+// name. The torrent is gone from the RPC list, so the payload is
+// only that last known identity, not a fresh vendor record.
+func removedItem(hash, name string, occurred time.Time) event.IngestItem {
+	title := name
+	if title == "" {
+		title = hash
+	}
+	payload := []byte(fmt.Sprintf(`{"hashString":%q,"name":%q}`, hash, name))
+	return event.IngestItem{
+		Source:     "transmission",
+		ExternalID: fmt.Sprintf("torrent:%s:removed", hash),
+		Type:       TypeTorrentRemoved,
+		Payload:    payload,
+		Title:      "Removed: " + title,
+		OccurredAt: &occurred,
+	}
+}

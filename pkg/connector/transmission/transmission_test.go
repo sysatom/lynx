@@ -138,3 +138,26 @@ func TestNew_RequiresEndpoint_Behavior(t *testing.T) {
 	_, err := New(config.TransmissionConfig{})
 	require.Error(t, err)
 }
+
+func TestConnector_Poll_RemovedAfterBaseline(t *testing.T) {
+	fake := newFakeTransmission(t)
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+	c, err := New(config.TransmissionConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"}})
+	require.NoError(t, err)
+
+	baseline, err := c.Poll(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, baseline.Items)
+
+	fake.mu.Lock()
+	fake.torrents = nil
+	fake.mu.Unlock()
+	next, err := c.Poll(context.Background(), baseline.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, next.Items, 1)
+	require.Equal(t, TypeTorrentRemoved, next.Items[0].Type)
+	require.Equal(t, "torrent:abc123:removed", next.Items[0].ExternalID)
+	require.Equal(t, "Removed: ubuntu.iso", next.Items[0].Title)
+	require.NotContains(t, string(next.Items[0].Payload), "session")
+}

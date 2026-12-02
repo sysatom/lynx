@@ -135,3 +135,73 @@ func TestNew_RequiresRepos_Behavior(t *testing.T) {
 	})
 	require.Error(t, err)
 }
+
+func TestConnector_Poll_StartedAndDistinctOutcomes(t *testing.T) {
+	fake := &fakeDrone{builds: []map[string]any{
+		{"id": 90, "number": 20, "status": "pending", "created": 1767237600, "started": 0, "finished": 0},
+	}}
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+	c, err := New(config.DroneConfig{
+		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+		Token:           "test-token",
+		Repos:           []string{"o/r"},
+	})
+	require.NoError(t, err)
+
+	baseline, err := c.Poll(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, baseline.Items)
+
+	fake.setBuild(90, "running", 0)
+	fake.mu.Lock()
+	fake.builds[0]["started"] = 1767237660
+	fake.mu.Unlock()
+	started, err := c.Poll(context.Background(), baseline.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, started.Items, 1)
+	require.Equal(t, TypeBuildStarted, started.Items[0].Type)
+	require.Equal(t, "build:o/r:90:started", started.Items[0].ExternalID)
+
+	fake.setBuild(90, "killed", 1767238000)
+	killed, err := c.Poll(context.Background(), started.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, killed.Items, 1)
+	require.Equal(t, TypeBuildKilled, killed.Items[0].Type)
+	require.Equal(t, "build:o/r:90:killed", killed.Items[0].ExternalID)
+}
+
+func TestConnector_Poll_ErroredSkippedDeclined_Behavior(t *testing.T) {
+	cases := []struct {
+		status string
+		typ    string
+		ext    string
+	}{
+		{"error", TypeBuildErrored, "build:o/r:91:errored"},
+		{"skipped", TypeBuildSkipped, "build:o/r:91:skipped"},
+		{"declined", TypeBuildDeclined, "build:o/r:91:declined"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.status, func(t *testing.T) {
+			fake := &fakeDrone{builds: []map[string]any{
+				{"id": 91, "number": 21, "status": "running", "created": 1767237600, "started": 1767237660, "finished": 0},
+			}}
+			srv := httptest.NewServer(fake.handler())
+			defer srv.Close()
+			c, err := New(config.DroneConfig{
+				ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+				Token:           "test-token",
+				Repos:           []string{"o/r"},
+			})
+			require.NoError(t, err)
+			baseline, err := c.Poll(context.Background(), nil)
+			require.NoError(t, err)
+			fake.setBuild(91, tc.status, 1767238000)
+			next, err := c.Poll(context.Background(), baseline.NextCursor)
+			require.NoError(t, err)
+			require.Len(t, next.Items, 1)
+			require.Equal(t, tc.typ, next.Items[0].Type)
+			require.Equal(t, tc.ext, next.Items[0].ExternalID)
+		})
+	}
+}

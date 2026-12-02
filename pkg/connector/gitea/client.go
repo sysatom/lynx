@@ -19,14 +19,26 @@ type record struct {
 	Repo      string
 	Kind      string
 	Title     string
+	State     string
+	Merged    bool
 	CreatedAt time.Time
+	UpdatedAt time.Time
+	ClosedAt  time.Time
+	MergedAt  time.Time
 	Raw       json.RawMessage
 }
 
 type recordMeta struct {
-	ID        int64  `json:"id"`
-	Title     string `json:"title"`
-	CreatedAt string `json:"created_at"`
+	ID          int64  `json:"id"`
+	Title       string `json:"title"`
+	State       string `json:"state"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+	ClosedAt    string `json:"closed_at"`
+	PullRequest *struct {
+		Merged   bool   `json:"merged"`
+		MergedAt string `json:"merged_at"`
+	} `json:"pull_request"`
 }
 
 type client struct {
@@ -66,13 +78,25 @@ func (c *client) fetchKind(ctx context.Context, repo, kind string, page int) ([]
 		if err := sonic.Unmarshal(raw, &meta); err != nil {
 			return nil, fmt.Errorf("gitea issue decode: %w", err)
 		}
-		out = append(out, record{ID: meta.ID, Repo: repo, Kind: kind, Title: meta.Title, CreatedAt: connector.ParseTime(meta.CreatedAt), Raw: raw})
+		rec := record{
+			ID: meta.ID, Repo: repo, Kind: kind, Title: meta.Title, State: meta.State,
+			CreatedAt: connector.ParseTime(meta.CreatedAt),
+			UpdatedAt: connector.ParseTime(meta.UpdatedAt),
+			ClosedAt:  connector.ParseTime(meta.ClosedAt),
+			Raw:       raw,
+		}
+		if meta.PullRequest != nil {
+			rec.Merged = meta.PullRequest.Merged
+			rec.MergedAt = connector.ParseTime(meta.PullRequest.MergedAt)
+		}
+		out = append(out, rec)
 	}
 	return out, nil
 }
 
 // fetchAfter pages every configured repository (issues and pull
-// requests) and returns records with id above afterID.
+// requests) and returns records with id above afterID. Pass 0 to
+// return the full list so later polls can observe state transitions.
 func (c *client) fetchAfter(ctx context.Context, afterID int64) ([]record, error) {
 	var out []record
 	for _, repo := range c.repos {
@@ -94,18 +118,4 @@ func (c *client) fetchAfter(ctx context.Context, afterID int64) ([]record, error
 		}
 	}
 	return out, nil
-}
-
-func (c *client) latestID(ctx context.Context) (int64, error) {
-	records, err := c.fetchAfter(ctx, 0)
-	if err != nil {
-		return 0, err
-	}
-	var latest int64
-	for _, r := range records {
-		if r.ID > latest {
-			latest = r.ID
-		}
-	}
-	return latest, nil
 }

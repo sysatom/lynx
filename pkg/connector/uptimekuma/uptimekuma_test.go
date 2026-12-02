@@ -140,3 +140,42 @@ func TestNew_RequiresEndpoint_Behavior(t *testing.T) {
 	_, err := New(config.UptimeKumaConfig{})
 	require.Error(t, err)
 }
+
+func TestConnector_Poll_MaintenanceTransitions(t *testing.T) {
+	fake := loadFixture(t)
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+	c, err := New(config.UptimeKumaConfig{
+		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+	})
+	require.NoError(t, err)
+
+	baseline, err := c.Poll(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, baseline.Items)
+
+	fake.setStatus("1", 3, "2026-12-01 12:00:00.000")
+	entered, err := c.Poll(context.Background(), baseline.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, entered.Items, 1)
+	require.Equal(t, TypeMonitorEnteredMaintenance, entered.Items[0].Type)
+	require.Contains(t, entered.Items[0].ExternalID, "monitor:1:entered_maintenance:")
+
+	fake.setStatus("1", 1, "2026-12-01 12:30:00.000")
+	left, err := c.Poll(context.Background(), entered.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, left.Items, 1)
+	require.Equal(t, TypeMonitorLeftMaintenance, left.Items[0].Type)
+
+	// maintenance -> down is the down edge only.
+	fake.setStatus("1", 3, "2026-12-01 13:00:00.000")
+	again, err := c.Poll(context.Background(), left.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, again.Items, 1)
+	require.Equal(t, TypeMonitorEnteredMaintenance, again.Items[0].Type)
+	fake.setStatus("1", 0, "2026-12-01 13:10:00.000")
+	down, err := c.Poll(context.Background(), again.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, down.Items, 1)
+	require.Equal(t, TypeMonitorWentDown, down.Items[0].Type)
+}

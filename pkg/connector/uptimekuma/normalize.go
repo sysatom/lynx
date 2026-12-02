@@ -10,9 +10,16 @@ import (
 func monitorItem(m monitor, eventType string, occurred time.Time) event.IngestItem {
 	action := "recovered"
 	state := "up"
-	if eventType == TypeMonitorWentDown {
+	switch eventType {
+	case TypeMonitorWentDown:
 		action = "went_down"
 		state = "down"
+	case TypeMonitorEnteredMaintenance:
+		action = "entered_maintenance"
+		state = "in maintenance"
+	case TypeMonitorLeftMaintenance:
+		action = "left_maintenance"
+		state = "out of maintenance"
 	}
 	name := m.Name
 	if name == "" {

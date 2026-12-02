@@ -20,6 +20,7 @@ type build struct {
 	Number   int
 	Status   string
 	Created  time.Time
+	Started  time.Time
 	Finished time.Time
 	Raw      json.RawMessage
 }
@@ -29,6 +30,7 @@ type buildMeta struct {
 	Number   int    `json:"number"`
 	Status   string `json:"status"`
 	Created  int64  `json:"created"`
+	Started  int64  `json:"started"`
 	Finished int64  `json:"finished"`
 }
 
@@ -69,7 +71,7 @@ func (c *client) fetchRepoPage(ctx context.Context, repo string, page int) ([]bu
 		}
 		out = append(out, build{
 			ID: meta.ID, Repo: repo, Number: meta.Number, Status: meta.Status,
-			Created: unixOrZero(meta.Created), Finished: unixOrZero(meta.Finished), Raw: raw,
+			Created: unixOrZero(meta.Created), Started: unixOrZero(meta.Started), Finished: unixOrZero(meta.Finished), Raw: raw,
 		})
 	}
 	return out, nil

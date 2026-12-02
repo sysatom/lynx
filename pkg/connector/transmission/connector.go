@@ -1,5 +1,5 @@
 // Package transmission polls the Transmission RPC API for torrent
-// additions and completions.
+// additions, completions, and removals.
 package transmission
 
 import (
@@ -17,12 +17,14 @@ import (
 const (
 	TypeTorrentAdded     = "transmission.torrent.added"
 	TypeTorrentCompleted = "transmission.torrent.completed"
+	TypeTorrentRemoved   = "transmission.torrent.removed"
 )
 
 // DefaultInterval is used when the config sets no interval.
 const DefaultInterval = time.Minute
 
-// Connector polls torrent state and emits additions and completions.
+// Connector polls torrent state and emits additions, completions,
+// and removals.
 type Connector struct {
 	client   *client
 	interval time.Duration
@@ -52,12 +54,14 @@ func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
 		{Type: TypeTorrentAdded, Icon: "transmission", Severity: event.SeverityInfo},
 		{Type: TypeTorrentCompleted, Icon: "transmission", Severity: event.SeverityInfo},
+		{Type: TypeTorrentRemoved, Icon: "transmission", Severity: event.SeverityInfo},
 	}
 }
 
 type torrentState struct {
-	Status    int  `json:"status"`
-	Completed bool `json:"completed"`
+	Status    int    `json:"status"`
+	Completed bool   `json:"completed"`
+	Name      string `json:"name,omitempty"`
 }
 
 type cursor struct {
@@ -88,7 +92,7 @@ func (c *Connector) Poll(ctx context.Context, raw json.RawMessage) (connector.Re
 }
 
 // transitions diffs the fetched torrents against the cursor state,
-// emitting added/completed items and advancing the state in place.
+// emitting added/completed/removed items and advancing the state in place.
 func (c *Connector) transitions(cur *cursor, torrents []torrent, now time.Time) []event.IngestItem {
 	baseline := !cur.Initialized
 	cutoff := now.Add(-c.backfill)
@@ -117,10 +121,13 @@ func (c *Connector) transitions(cur *cursor, torrents []torrent, now time.Time) 
 		case !prev.Completed && completed:
 			items = append(items, torrentItem(t, TypeTorrentCompleted, unixTime(t.DoneDate, now)))
 		}
-		cur.Torrents[t.Hash] = torrentState{Status: t.Status, Completed: completed}
+		cur.Torrents[t.Hash] = torrentState{Status: t.Status, Completed: completed, Name: t.Name}
 	}
-	for hash := range cur.Torrents {
+	for hash, prev := range cur.Torrents {
 		if !seen[hash] {
+			if !baseline {
+				items = append(items, removedItem(hash, prev.Name, now))
+			}
 			delete(cur.Torrents, hash)
 		}
 	}

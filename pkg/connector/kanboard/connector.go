@@ -1,11 +1,13 @@
 // Package kanboard polls the Kanboard JSON-RPC API for newly
-// created tasks in the configured project.
+// created tasks and later close or reopen transitions in the
+// configured project.
 package kanboard
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/sysatom/lynx/pkg/config"
@@ -13,13 +15,20 @@ import (
 	"github.com/sysatom/lynx/pkg/event"
 )
 
-// TypeTaskCreated is the event type for a new Kanboard task.
-const TypeTaskCreated = "kanboard.task.created"
+// Event types emitted by the Kanboard connector.
+const (
+	TypeTaskCreated  = "kanboard.task.created"
+	TypeTaskClosed   = "kanboard.task.closed"
+	TypeTaskReopened = "kanboard.task.reopened"
+)
 
 // DefaultInterval is used when the config sets no interval.
 const DefaultInterval = 5 * time.Minute
 
-// Connector polls Kanboard tasks by ascending task id.
+// Connector polls Kanboard tasks. Creations use the ascending-id
+// watermark; later close and reopen edges use a per-task state map
+// in the same cursor, so an existing last_id cursor keeps working
+// after upgrade.
 type Connector struct {
 	client   *client
 	interval time.Duration
@@ -54,23 +63,115 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
 		{Type: TypeTaskCreated, Icon: "kanboard", Severity: event.SeverityInfo},
+		{Type: TypeTaskClosed, Icon: "kanboard", Severity: event.SeverityInfo},
+		{Type: TypeTaskReopened, Icon: "kanboard", Severity: event.SeverityInfo},
 	}
+}
+
+type cursor struct {
+	Initialized bool              `json:"initialized"`
+	LastID      int64             `json:"last_id"`
+	States      map[string]string `json:"states,omitempty"`
 }
 
 // Poll implements connector.Connector.
 func (c *Connector) Poll(ctx context.Context, raw json.RawMessage) (connector.Result, error) {
-	return connector.PollIDRecords(ctx, raw, c.backfill, c.fetchAfter, c.client.latestID)
-}
-
-func (c *Connector) fetchAfter(ctx context.Context, afterID int64) ([]connector.IDRecord, error) {
-	tasks, err := c.client.fetchAfter(ctx, afterID)
+	var cur cursor
+	if err := connector.DecodeCursor(raw, &cur); err != nil {
+		return connector.Result{}, err
+	}
+	if cur.States == nil {
+		cur.States = map[string]string{}
+	}
+	tasks, err := c.client.fetchAfter(ctx, 0)
 	if err != nil {
-		return nil, err
+		return connector.Result{}, err
 	}
 	now := time.Now().UTC()
-	out := make([]connector.IDRecord, 0, len(tasks))
-	for _, t := range tasks {
-		out = append(out, connector.IDRecord{ID: t.ID, Item: taskToItem(t, now)})
+	items := c.applyTasks(&cur, tasks, now)
+	next, err := connector.EncodeCursor(cur)
+	if err != nil {
+		return connector.Result{}, err
 	}
-	return out, nil
+	return connector.Result{Items: items, NextCursor: next}, nil
+}
+
+func (c *Connector) applyTasks(cur *cursor, tasks []task, now time.Time) []event.IngestItem {
+	baseline := !cur.Initialized
+	cutoff := now.Add(-c.backfill)
+	seen := map[string]bool{}
+	var items []event.IngestItem
+	for _, t := range tasks {
+		if t.ID <= 0 {
+			continue
+		}
+		key := strconv.FormatInt(t.ID, 10)
+		seen[key] = true
+		st := taskState(t)
+		_, known := cur.States[key]
+		if typ, occurred, ok := c.emitTask(t, cur, known, baseline, cutoff, now); ok {
+			items = append(items, taskToItem(t, typ, occurred))
+		}
+		cur.States[key] = st
+		if t.ID > cur.LastID {
+			cur.LastID = t.ID
+		}
+	}
+	for key := range cur.States {
+		if !seen[key] {
+			delete(cur.States, key)
+		}
+	}
+	cur.Initialized = true
+	return items
+}
+
+func (c *Connector) emitTask(t task, cur *cursor, known, baseline bool, cutoff, now time.Time) (string, time.Time, bool) {
+	st := taskState(t)
+	prev := cur.States[strconv.FormatInt(t.ID, 10)]
+	switch {
+	case baseline:
+		if c.backfill > 0 && !occurredCreated(t, now).Before(cutoff) {
+			return TypeTaskCreated, occurredCreated(t, now), true
+		}
+	case t.ID > cur.LastID:
+		return TypeTaskCreated, occurredCreated(t, now), true
+	case known:
+		if typ, ok := taskTransition(prev, st); ok {
+			return typ, occurredTransition(t, typ, now), true
+		}
+	}
+	return "", time.Time{}, false
+}
+
+func taskState(t task) string {
+	if t.Active {
+		return "open"
+	}
+	return "closed"
+}
+
+func taskTransition(prev, st string) (string, bool) {
+	switch {
+	case st == "closed" && prev == "open":
+		return TypeTaskClosed, true
+	case st == "open" && prev == "closed":
+		return TypeTaskReopened, true
+	default:
+		return "", false
+	}
+}
+
+func occurredCreated(t task, fallback time.Time) time.Time {
+	if !t.DateCreation.IsZero() {
+		return t.DateCreation
+	}
+	return fallback
+}
+
+func occurredTransition(t task, typ string, fallback time.Time) time.Time {
+	if typ == TypeTaskClosed && !t.DateCompleted.IsZero() {
+		return t.DateCompleted
+	}
+	return fallback
 }
