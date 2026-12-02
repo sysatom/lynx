@@ -25,7 +25,20 @@ Failed runs are also published to the Redis stream `lynx.pipeline_dlq`.
 There is no consumer; the stream is an inspection queue. **Dead letters**
 on the Pipelines page lists those messages (time, pipeline, RawEvent id,
 and error). The same error text is still stored on the run history in
-Postgres. Opening Dead letters does not acknowledge or retry messages.
+Postgres.
+
+**Retry** runs that named pipeline against the stored RawEvent, even if
+the pipeline is currently disabled or its trigger would not match. A
+successful retry removes the message from the stream. A failed retry
+writes a new DLQ entry with the new error, then deletes the old one, so
+the failure is not silently dropped. **Delete** removes one message;
+**Clear all** empties the stream. Missing pipelines or RawEvents leave
+the DLQ row in place.
+
+The stream is trimmed automatically. Defaults are
+`retention.pipeline_dlq_maxlen: 1000` and
+`retention.pipeline_dlq_ttl: 168h` in `lynx.yaml`. Set either value to
+`0` to disable that limit.
 
 Disabling a pipeline stops further deliveries; already-stored Events are
 unchanged.

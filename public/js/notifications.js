@@ -25,22 +25,6 @@ async function lynxNotifyRequest(url, options) {
   return data;
 }
 
-function lynxShowNotifyDialog(dialog) {
-  if (typeof dialog.showModal === 'function') {
-    dialog.showModal();
-  } else {
-    dialog.setAttribute('open', '');
-  }
-}
-
-function lynxCloseNotifyDialog(dialog) {
-  if (typeof dialog.close === 'function') {
-    dialog.close();
-  } else {
-    dialog.removeAttribute('open');
-  }
-}
-
 function lynxChannelKindFields() {
   return document.querySelectorAll('[data-channel-kind-fields]');
 }
@@ -74,12 +58,12 @@ function lynxResetChannelForm() {
 function lynxOpenCreateChannel() {
   lynxResetChannelForm();
   document.getElementById('channel-dialog-title').textContent = 'New channel';
-  lynxShowNotifyDialog(document.getElementById('channel-dialog'));
+  lynxShowDialog(document.getElementById('channel-dialog'));
   document.getElementById('channel-name').focus();
 }
 
 function lynxCloseChannelDialog() {
-  lynxCloseNotifyDialog(document.getElementById('channel-dialog'));
+  lynxCloseDialog(document.getElementById('channel-dialog'));
 }
 
 function lynxEditChannel(btn) {
@@ -111,7 +95,7 @@ function lynxEditChannel(btn) {
     document.getElementById('channel-password').placeholder =
       'Leave blank to keep the current password';
   }
-  lynxShowNotifyDialog(document.getElementById('channel-dialog'));
+  lynxShowDialog(document.getElementById('channel-dialog'));
   document.getElementById('channel-name').focus();
 }
 

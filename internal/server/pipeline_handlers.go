@@ -259,6 +259,8 @@ func (a *App) handlePipelineDLQPage(c fiber.Ctx) error {
 	return a.render(c, views.PipelineDLQPage(views.PipelineDLQPageData{
 		CSRFToken:  csrfFromLocals(c),
 		Depth:      depth,
+		MaxLen:     a.cfg.Retention.PipelineDLQMaxLen,
+		TTL:        a.cfg.Retention.PipelineDLQTTL,
 		Rows:       rows,
 		NextCursor: next,
 		HasMore:    hasMore,
@@ -297,4 +299,69 @@ func (a *App) listPipelineDLQPage(c fiber.Ctx, beforeID string) ([]views.Pipelin
 		next = views.PipelineDLQRowsURL(rows[len(rows)-1].ID)
 	}
 	return rows, next, hasMore, nil
+}
+
+func (a *App) handleRetryPipelineDLQ(c fiber.Ctx) error {
+	id := c.Params("id")
+	entry, ok, err := a.outbox.GetDLQ(c.Context(), id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fiber.NewError(fiber.StatusNotFound, "dlq message not found")
+	}
+	if entry.Pipeline == "" || entry.RawEventID == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "dlq message is missing pipeline or raw_event_id")
+	}
+	def, err := a.store.GetPipelineByName(c.Context(), entry.Pipeline)
+	if err != nil {
+		return err
+	}
+	if def == nil {
+		return fiber.NewError(fiber.StatusNotFound, "pipeline not found")
+	}
+	re, err := a.store.GetRawEvent(c.Context(), entry.RawEventID)
+	if err != nil {
+		return err
+	}
+	if re == nil {
+		return fiber.NewError(fiber.StatusNotFound, "raw event not found")
+	}
+	if err := a.runner.RunDefinition(c.Context(), *def, *re); err != nil {
+		if derr := a.outbox.PublishDLQ(c.Context(), entry.Pipeline, entry.RawEventID, err.Error()); derr != nil {
+			return derr
+		}
+		if _, derr := a.outbox.DeleteDLQ(c.Context(), id); derr != nil {
+			flog.Module("pipeline").Error().Err(derr).Str("dlq_id", id).Msg("dlq retry failed; new entry published, old id not removed")
+			return derr
+		}
+		flog.Module("pipeline").Warn().Str("pipeline", entry.Pipeline).Str("raw_event_id", entry.RawEventID).Msg("pipeline dlq retry failed")
+		return c.JSON(fiber.Map{"ok": false, "retried": true, "error": err.Error()})
+	}
+	if _, err := a.outbox.DeleteDLQ(c.Context(), id); err != nil {
+		return err
+	}
+	flog.Module("pipeline").Info().Str("pipeline", entry.Pipeline).Str("raw_event_id", entry.RawEventID).Msg("pipeline dlq retry succeeded")
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (a *App) handleDeletePipelineDLQ(c fiber.Ctx) error {
+	id := c.Params("id")
+	n, err := a.outbox.DeleteDLQ(c.Context(), id)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fiber.NewError(fiber.StatusNotFound, "dlq message not found")
+	}
+	flog.Module("pipeline").Info().Str("dlq_id", id).Msg("pipeline dlq message deleted")
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (a *App) handleClearPipelineDLQ(c fiber.Ctx) error {
+	if err := a.outbox.ClearDLQ(c.Context()); err != nil {
+		return err
+	}
+	flog.Module("pipeline").Info().Msg("pipeline dlq cleared")
+	return c.JSON(fiber.Map{"ok": true})
 }

@@ -28,10 +28,13 @@ const (
 type RedisOutbox struct {
 	publisher message.Publisher
 	rdb       *redis.Client
+	dlqMaxLen int64
+	dlqTTL    time.Duration
 }
 
 // NewRedisOutbox constructs a Watermill Redis stream publisher.
-func NewRedisOutbox(rdb *redis.Client) (*RedisOutbox, error) {
+// dlqMaxLen and dlqTTL bound the pipeline DLQ stream; 0 disables that limit.
+func NewRedisOutbox(rdb *redis.Client, dlqMaxLen int64, dlqTTL time.Duration) (*RedisOutbox, error) {
 	pub, err := redisstream.NewPublisher(redisstream.PublisherConfig{
 		Client:     rdb,
 		Marshaller: redisstream.DefaultMarshallerUnmarshaller{},
@@ -39,7 +42,7 @@ func NewRedisOutbox(rdb *redis.Client) (*RedisOutbox, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &RedisOutbox{publisher: pub, rdb: rdb}, nil
+	return &RedisOutbox{publisher: pub, rdb: rdb, dlqMaxLen: dlqMaxLen, dlqTTL: dlqTTL}, nil
 }
 
 // PublishRawEvent implements event.OutboxPublisher.
@@ -53,7 +56,7 @@ func (o *RedisOutbox) PublishRawEvent(_ context.Context, re event.RawEvent) erro
 }
 
 // PublishDLQ stores a failed pipeline run for later inspection.
-func (o *RedisOutbox) PublishDLQ(_ context.Context, pipelineName, rawEventID, errMsg string) error {
+func (o *RedisOutbox) PublishDLQ(ctx context.Context, pipelineName, rawEventID, errMsg string) error {
 	raw, err := sonic.Marshal(map[string]string{
 		"pipeline":     pipelineName,
 		"raw_event_id": rawEventID,
@@ -63,7 +66,19 @@ func (o *RedisOutbox) PublishDLQ(_ context.Context, pipelineName, rawEventID, er
 		return err
 	}
 	msg := message.NewMessage(watermill.NewUUID(), raw)
-	return o.publisher.Publish(dlqTopic, msg)
+	values, err := redisstream.DefaultMarshallerUnmarshaller{}.Marshal(dlqTopic, msg)
+	if err != nil {
+		return err
+	}
+	args := &redis.XAddArgs{Stream: dlqTopic, Values: values}
+	if o.dlqMaxLen > 0 {
+		args.MaxLen = o.dlqMaxLen
+		args.Approx = true
+	}
+	if err := o.rdb.XAdd(ctx, args).Err(); err != nil {
+		return err
+	}
+	return o.trimDLQ(ctx)
 }
 
 // QueueDepth returns approximate stream length for Health.
@@ -83,6 +98,9 @@ type DLQEntry struct {
 
 // DLQDepth returns the approximate length of the pipeline DLQ stream.
 func (o *RedisOutbox) DLQDepth(ctx context.Context) (int64, error) {
+	if err := o.trimDLQ(ctx); err != nil {
+		return 0, err
+	}
 	return o.rdb.XLen(ctx, dlqTopic).Result()
 }
 
@@ -95,6 +113,9 @@ func (o *RedisOutbox) ListDLQ(ctx context.Context, beforeID string, limit int) (
 	start := "+"
 	if beforeID != "" {
 		start = "(" + beforeID
+	}
+	if err := o.trimDLQ(ctx); err != nil {
+		return nil, err
 	}
 	msgs, err := o.rdb.XRevRangeN(ctx, dlqTopic, start, "-", int64(limit)).Result()
 	if err != nil {
@@ -154,6 +175,59 @@ func streamIDTime(id string) time.Time {
 		return time.Time{}
 	}
 	return time.UnixMilli(n).UTC()
+}
+
+// GetDLQ loads one DLQ stream message by id.
+func (o *RedisOutbox) GetDLQ(ctx context.Context, id string) (DLQEntry, bool, error) {
+	if id == "" {
+		return DLQEntry{}, false, nil
+	}
+	msgs, err := o.rdb.XRange(ctx, dlqTopic, id, id).Result()
+	if err != nil {
+		return DLQEntry{}, false, err
+	}
+	if len(msgs) == 0 {
+		return DLQEntry{}, false, nil
+	}
+	entry, err := parseDLQStreamMessage(msgs[0])
+	if err != nil {
+		return DLQEntry{}, false, err
+	}
+	return entry, true, nil
+}
+
+// DeleteDLQ removes the given stream ids and returns how many were deleted.
+func (o *RedisOutbox) DeleteDLQ(ctx context.Context, ids ...string) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	return o.rdb.XDel(ctx, dlqTopic, ids...).Result()
+}
+
+// ClearDLQ removes every message in the pipeline DLQ stream.
+func (o *RedisOutbox) ClearDLQ(ctx context.Context) error {
+	return o.rdb.Del(ctx, dlqTopic).Err()
+}
+
+func (o *RedisOutbox) trimDLQ(ctx context.Context) error {
+	if o.dlqMaxLen > 0 {
+		if err := o.rdb.XTrimMaxLenApprox(ctx, dlqTopic, o.dlqMaxLen, 0).Err(); err != nil {
+			return err
+		}
+	}
+	if o.dlqTTL > 0 {
+		if err := o.rdb.XTrimMinIDApprox(ctx, dlqTopic, dlqTrimMinID(time.Now(), o.dlqTTL), 0).Err(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func dlqTrimMinID(now time.Time, ttl time.Duration) string {
+	if ttl <= 0 {
+		return ""
+	}
+	return strconv.FormatInt(now.Add(-ttl).UnixMilli(), 10)
 }
 
 // Close closes the publisher.

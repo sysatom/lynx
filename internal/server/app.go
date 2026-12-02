@@ -59,7 +59,7 @@ func New(cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("redis: %w", err)
 	}
 
-	outbox, err := NewRedisOutbox(rdb)
+	outbox, err := NewRedisOutbox(rdb, int64(cfg.Retention.PipelineDLQMaxLen), cfg.Retention.PipelineDLQTTLDuration())
 	if err != nil {
 		_ = st.Close()
 		_ = rdb.Close()

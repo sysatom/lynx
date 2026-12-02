@@ -592,9 +592,29 @@ type PipelineDLQRow struct {
 type PipelineDLQPageData struct {
 	CSRFToken  string
 	Depth      int64
+	MaxLen     int
+	TTL        string
 	Rows       []PipelineDLQRow
 	NextCursor string
 	HasMore    bool
+}
+
+// PipelineDLQRetentionLabel describes the configured stream caps for the page.
+func PipelineDLQRetentionLabel(maxLen int, ttl string) string {
+	parts := make([]string, 0, 2)
+	switch {
+	case maxLen > 0:
+		parts = append(parts, "at most "+strconv.Itoa(maxLen)+" messages")
+	default:
+		parts = append(parts, "no message-count cap")
+	}
+	switch {
+	case ttl == "" || ttl == "0":
+		parts = append(parts, "no age cap")
+	default:
+		parts = append(parts, ttl+" of age")
+	}
+	return "The stream is trimmed to " + strings.Join(parts, " and ") + ". Set retention.pipeline_dlq_maxlen or retention.pipeline_dlq_ttl to 0 to disable a limit."
 }
 
 // PipelineDLQRowsData is the HTMX fragment for additional DLQ rows.

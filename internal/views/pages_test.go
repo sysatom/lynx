@@ -641,6 +641,7 @@ func TestPipelineDLQPage_ShowsEmptyState(t *testing.T) {
 	require.Contains(t, html, "No dead letters")
 	require.Contains(t, html, "lynx.pipeline_dlq")
 	require.Contains(t, html, `href="/app/pipelines"`)
+	require.Contains(t, html, "no message-count cap")
 }
 
 func TestPipelineDLQPage_RendersEntriesAndRunsLink(t *testing.T) {
@@ -659,6 +660,10 @@ func TestPipelineDLQPage_RendersEntriesAndRunsLink(t *testing.T) {
 	require.Contains(t, html, `href="/app/pipelines/disk-full/runs"`)
 	require.Contains(t, html, "re-1")
 	require.Contains(t, html, "webhook 502")
+	require.Contains(t, html, "lynxRetryDLQ")
+	require.Contains(t, html, "lynxDeleteDLQ")
+	require.Contains(t, html, "Clear all")
+	require.Contains(t, html, "/static/js/pipelines.js")
 }
 
 func TestPipelineDLQPage_ShowsLoadMoreWithCursor(t *testing.T) {

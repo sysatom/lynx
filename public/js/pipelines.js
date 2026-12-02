@@ -545,6 +545,82 @@ function lynxMovePipelineStep(btn, direction) {
 
 // Inline on* handlers in the templ templates resolve these through window;
 // they have no caller inside this file.
+async function lynxRetryDLQ(btn) {
+  const id = btn.dataset.dlqId;
+  const name = btn.dataset.pipelineName || 'this pipeline';
+  if (
+    !window.confirm(
+      'Retry pipeline "' +
+        name +
+        '" for this RawEvent? A successful retry removes the message from the DLQ. A failed retry replaces it with the new error.',
+    )
+  ) {
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const data = await lynxPipelineRequest(
+      '/api/v1/pipeline-dlq/' + encodeURIComponent(id) + '/retry',
+      {
+        method: 'POST',
+        headers: lynxPipelineJSONHeaders(),
+        body: '{}',
+      },
+    );
+    if (data && data.ok === false && data.error) {
+      window.alert('Retry failed: ' + data.error);
+    }
+  } catch (err) {
+    btn.disabled = false;
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
+async function lynxDeleteDLQ(btn) {
+  const id = btn.dataset.dlqId;
+  if (!window.confirm('Delete this dead letter? This cannot be undone.')) {
+    return;
+  }
+  btn.disabled = true;
+  try {
+    await lynxPipelineRequest(
+      '/api/v1/pipeline-dlq/' + encodeURIComponent(id),
+      {
+        method: 'DELETE',
+        headers: lynxPipelineCSRFHeaders(),
+      },
+    );
+  } catch (err) {
+    btn.disabled = false;
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
+async function lynxClearDLQ() {
+  if (
+    !window.confirm(
+      'Delete ALL dead letters? This cannot be undone.',
+    )
+  ) {
+    return;
+  }
+  try {
+    await lynxPipelineRequest('/api/v1/pipeline-dlq/clear', {
+      method: 'POST',
+      headers: lynxPipelineJSONHeaders(),
+      body: '{}',
+    });
+  } catch (err) {
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
 Object.assign(window, {
   lynxOpenCreatePipeline,
   lynxCloseCreatePipeline,
@@ -563,6 +639,9 @@ Object.assign(window, {
   lynxMarkStepVisualEdited,
   lynxOpenVariablePicker,
   lynxCloseVariablePicker,
+  lynxRetryDLQ,
+  lynxDeleteDLQ,
+  lynxClearDLQ,
   lynxInsertVariable,
   lynxInsertCustomPayloadVariable,
   lynxFilterVariables,

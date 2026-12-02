@@ -61,6 +61,44 @@ type PipelineFailure struct {
 	Err          error
 }
 
+func templateData(re event.RawEvent) map[string]any {
+	var payload map[string]any
+	if len(re.Payload) > 0 {
+		if uerr := sonic.Unmarshal(re.Payload, &payload); uerr != nil {
+			payload = map[string]any{}
+		}
+	}
+	return map[string]any{
+		"raw_event": re,
+		"payload":   payload,
+		"type":      re.Type,
+		"source":    re.Source,
+		"title":     re.Title,
+	}
+}
+
+type pipelineRunResult struct {
+	runErr    error
+	insertErr error
+}
+
+func (r *Runner) runPipeline(ctx context.Context, def Definition, re event.RawEvent, data map[string]any) pipelineRunResult {
+	runID := re.ID + ":" + def.Name
+	status := RunStatusOK
+	errMsg := ""
+	runErr := r.runSteps(ctx, def.Steps, data)
+	if runErr != nil {
+		status = RunStatusFailed
+		errMsg = runErr.Error()
+	}
+	if r.runs != nil {
+		if ierr := r.runs.InsertRun(ctx, runID, def.Name, re.ID, string(status), errMsg); ierr != nil {
+			return pipelineRunResult{runErr: runErr, insertErr: fmt.Errorf("insert run: %w", ierr)}
+		}
+	}
+	return pipelineRunResult{runErr: runErr}
+}
+
 // HandleRawEvent runs all matching pipelines.
 // Pipeline step failures are collected for DLQ; sibling pipelines still run.
 func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleResult, error) {
@@ -68,44 +106,39 @@ func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleR
 	if err != nil {
 		return HandleResult{}, err
 	}
-	var payload map[string]any
-	if len(re.Payload) > 0 {
-		if uerr := sonic.Unmarshal(re.Payload, &payload); uerr != nil {
-			payload = map[string]any{}
-		}
-	}
-	data := map[string]any{
-		"raw_event": re,
-		"payload":   payload,
-		"type":      re.Type,
-		"source":    re.Source,
-		"title":     re.Title,
-	}
+	data := templateData(re)
 	var result HandleResult
 	for _, def := range defs {
 		if def.Trigger.Type != "" && def.Trigger.Type != re.Type {
 			continue
 		}
-		runID := re.ID + ":" + def.Name
-		status := RunStatusOK
-		errMsg := ""
-		runErr := r.runSteps(ctx, def.Steps, data)
-		if runErr != nil {
-			status = RunStatusFailed
-			errMsg = runErr.Error()
+		out := r.runPipeline(ctx, def, re, data)
+		if out.runErr != nil {
 			result.Failed = append(result.Failed, PipelineFailure{
 				PipelineName: def.Name,
 				RawEventID:   re.ID,
-				Err:          runErr,
+				Err:          out.runErr,
 			})
 		}
-		if r.runs != nil {
-			if ierr := r.runs.InsertRun(ctx, runID, def.Name, re.ID, string(status), errMsg); ierr != nil {
-				return result, fmt.Errorf("insert run: %w", ierr)
-			}
+		if out.insertErr != nil {
+			return result, out.insertErr
 		}
 	}
 	return result, nil
+}
+
+// RunDefinition runs one pipeline against a RawEvent, even if the
+// definition is disabled or the trigger would not match. Used for
+// operator-initiated DLQ retries.
+func (r *Runner) RunDefinition(ctx context.Context, def Definition, re event.RawEvent) error {
+	out := r.runPipeline(ctx, def, re, templateData(re))
+	if out.insertErr != nil {
+		if out.runErr != nil {
+			return fmt.Errorf("%w (pipeline error: %v)", out.insertErr, out.runErr)
+		}
+		return out.insertErr
+	}
+	return out.runErr
 }
 
 func (r *Runner) runSteps(ctx context.Context, steps []Step, data map[string]any) error {

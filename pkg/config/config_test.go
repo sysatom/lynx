@@ -23,6 +23,16 @@ func TestLoad_MissingFileReturnsDefaults_Behavior(t *testing.T) {
 	require.Equal(t, Default().Listen, cfg.Listen)
 	require.Equal(t, "info", cfg.Log.Level)
 	require.Equal(t, 7, cfg.Panel.DefaultDays)
+	require.Equal(t, 1000, cfg.Retention.PipelineDLQMaxLen)
+	require.Equal(t, "168h", cfg.Retention.PipelineDLQTTL)
+	require.Equal(t, 168*time.Hour, cfg.Retention.PipelineDLQTTLDuration())
+}
+
+func TestRetention_PipelineDLQTTLDuration(t *testing.T) {
+	require.Equal(t, 168*time.Hour, RetentionConfig{}.PipelineDLQTTLDuration())
+	require.Equal(t, time.Duration(0), RetentionConfig{PipelineDLQTTL: "0"}.PipelineDLQTTLDuration())
+	require.Equal(t, 24*time.Hour, RetentionConfig{PipelineDLQTTL: "24h"}.PipelineDLQTTLDuration())
+	require.Equal(t, 168*time.Hour, RetentionConfig{PipelineDLQTTL: "nope"}.PipelineDLQTTLDuration())
 }
 
 func TestLoad_PartialFileKeepsDefaultsAndExpandsEnv_Behavior(t *testing.T) {

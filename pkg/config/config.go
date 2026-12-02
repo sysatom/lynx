@@ -44,9 +44,28 @@ type SecurityConfig struct {
 	MasterKeyEnv string `json:"master_key_env" yaml:"master_key_env" mapstructure:"master_key_env"`
 }
 
-// RetentionConfig holds Event TTL. RawEvent does not expire by default.
+// RetentionConfig holds Event TTL and pipeline DLQ stream limits.
+// RawEvent does not expire by default.
 type RetentionConfig struct {
-	EventDays int `json:"event_days" yaml:"event_days" mapstructure:"event_days"`
+	EventDays         int    `json:"event_days" yaml:"event_days" mapstructure:"event_days"`
+	PipelineDLQMaxLen int    `json:"pipeline_dlq_maxlen" yaml:"pipeline_dlq_maxlen" mapstructure:"pipeline_dlq_maxlen"`
+	PipelineDLQTTL    string `json:"pipeline_dlq_ttl" yaml:"pipeline_dlq_ttl" mapstructure:"pipeline_dlq_ttl"`
+}
+
+// PipelineDLQTTLDuration parses the DLQ age cap. An empty value uses
+// the 168h default; "0" disables age trimming.
+func (c RetentionConfig) PipelineDLQTTLDuration() time.Duration {
+	if c.PipelineDLQTTL == "" {
+		return 168 * time.Hour
+	}
+	if c.PipelineDLQTTL == "0" {
+		return 0
+	}
+	d, err := time.ParseDuration(c.PipelineDLQTTL)
+	if err != nil || d < 0 {
+		return 168 * time.Hour
+	}
+	return d
 }
 
 // IngestConfig holds ingest limits.
@@ -273,7 +292,9 @@ func Default() Config {
 			MasterKeyEnv: "LYNX_MASTER_KEY",
 		},
 		Retention: RetentionConfig{
-			EventDays: 60,
+			EventDays:         60,
+			PipelineDLQMaxLen: 1000,
+			PipelineDLQTTL:    "168h",
 		},
 		Ingest: IngestConfig{
 			MaxBodyBytes:   1 << 20,

@@ -65,3 +65,36 @@ func TestRunner_PresetVariablesRenderInNotifyStep(t *testing.T) {
 		notifier.body,
 	)
 }
+
+type captureRuns struct {
+	id, pipelineID, rawEventID, status, errMsg string
+}
+
+func (c *captureRuns) InsertRun(_ context.Context, id, pipelineID, rawEventID, status, errMsg string) error {
+	c.id, c.pipelineID, c.rawEventID, c.status, c.errMsg = id, pipelineID, rawEventID, status, errMsg
+	return nil
+}
+
+func TestRunner_RunDefinition_RunsDisabledWithoutTriggerMatch(t *testing.T) {
+	notifyCfg, err := sonic.Marshal(NotifyConfig{Title: "{{ .title }}", Body: "retry"})
+	require.NoError(t, err)
+	notifier := &captureNotifier{}
+	runs := &captureRuns{}
+	def := Definition{
+		Name:    "disk-full",
+		Enabled: false,
+		Trigger: Trigger{Type: "docker.health"},
+		Steps:   []Step{{Name: "n", Action: ActionNotify, Config: notifyCfg}},
+	}
+	runner := NewRunner(fakeDefinitionStore{}, notifier, nil, runs, time.Second)
+	err = runner.RunDefinition(context.Background(), def, event.RawEvent{
+		ID: "re-9", Type: "demo.ping", Title: "hi",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "hi", notifier.title)
+	require.Equal(t, "retry", notifier.body)
+	require.Equal(t, "re-9:disk-full", runs.id)
+	require.Equal(t, "disk-full", runs.pipelineID)
+	require.Equal(t, "re-9", runs.rawEventID)
+	require.Equal(t, string(RunStatusOK), runs.status)
+}

@@ -20,6 +20,9 @@ security:
 
 retention:
   event_days: 60
+  # Pipeline DLQ Redis stream lynx.pipeline_dlq. 0 disables that limit.
+  pipeline_dlq_maxlen: 1000
+  pipeline_dlq_ttl: 168h
   # raw_events: no TTL (partition later)
 
 ingest:

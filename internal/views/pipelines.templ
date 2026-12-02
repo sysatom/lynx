@@ -509,6 +509,12 @@ templ PipelineDLQTableRow(r PipelineDLQRow) {
 				{ r.Error }
 			}
 		</td>
+		<td class="actions-col">
+			<div class="row-actions">
+				<button class="btn btn-ghost btn-sm" type="button" data-dlq-id={ r.ID } data-pipeline-name={ r.Pipeline } onclick="lynxRetryDLQ(this)">Retry</button>
+				<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-dlq-id={ r.ID } onclick="lynxDeleteDLQ(this)">Delete</button>
+			</div>
+		</td>
 	</tr>
 }
 
@@ -541,8 +547,16 @@ templ PipelineDLQLoadMore(nextURL string, hasMore bool, oob bool) {
 // PipelineDLQPage lists failed pipeline runs from the Redis DLQ stream.
 templ PipelineDLQPage(d PipelineDLQPageData) {
 	@Layout("Dead letters", d.CSRFToken, true, "pipelines") {
-		<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a></p>
-		@PageHeader("Dead letters", "Failed pipeline runs published to the Redis stream lynx.pipeline_dlq. This page only reads the stream; messages are not acknowledged or retried.")
+		<div class="page-header-row">
+			<div>
+				<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a></p>
+				@PageHeader("Dead letters", "Failed pipeline runs published to the Redis stream lynx.pipeline_dlq. Retry runs the named pipeline against the stored RawEvent. A successful retry removes the message; a failed retry replaces it with the new error.")
+				<p class="muted">{ PipelineDLQRetentionLabel(d.MaxLen, d.TTL) }</p>
+			</div>
+			if d.Depth > 0 {
+				<button class="btn btn-ghost" type="button" onclick="lynxClearDLQ()">Clear all</button>
+			}
+		</div>
 		<div class="stat-grid">
 			<div class="card stat-card">
 				<p class="stat-label">DLQ depth</p>
@@ -561,6 +575,7 @@ templ PipelineDLQPage(d PipelineDLQPageData) {
 								<th>Pipeline</th>
 								<th>RawEvent</th>
 								<th>Error</th>
+								<th class="actions-col">Actions</th>
 							</tr>
 						</thead>
 						<tbody id="pipeline-dlq-tbody">
@@ -573,5 +588,6 @@ templ PipelineDLQPage(d PipelineDLQPageData) {
 			</div>
 			@PipelineDLQLoadMore(d.NextCursor, d.HasMore, false)
 		}
+		<script src="/static/js/pipelines.js"></script>
 	}
 }

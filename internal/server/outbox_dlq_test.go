@@ -75,3 +75,9 @@ func TestStreamIDTime_ParsesMillisecondID(t *testing.T) {
 	require.True(t, streamIDTime("1733126400000-7").Equal(time.UnixMilli(1733126400000).UTC()))
 	require.True(t, streamIDTime("bad").IsZero())
 }
+
+func TestDLQTrimMinID(t *testing.T) {
+	now := time.UnixMilli(2_000_000).UTC()
+	require.Empty(t, dlqTrimMinID(now, 0))
+	require.Equal(t, "1999000", dlqTrimMinID(now, time.Second))
+}
