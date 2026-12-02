@@ -1,19 +1,24 @@
 /* Lynx web UI design system.
    Local, dependency-free CSS: the homelab panel must render on a LAN
    without CDN access. Component classes are semantic; do not reintroduce
-   runtime utility frameworks (Tailwind CDN / DaisyUI) here. */
+   runtime utility frameworks (Tailwind CDN / DaisyUI) here.
+
+   Visual intent: a compact LAN event-hub console. Hairline borders over
+   shadows, modest radii, solid header, no glass or pill chrome. Accent
+   values are custom (not a stock Tailwind palette stop). Fonts stay
+   system-local; typography is tightened for density and contrast. */
 
 :root {
-  --lynx-accent: #0f766e;
-  --lynx-accent-strong: #0b5e57;
-  --lynx-accent-soft: #e6f4f1;
-  --lynx-bg: #f4f6f6;
+  --lynx-accent: #15665f;
+  --lynx-accent-strong: #0e4d48;
+  --lynx-accent-soft: #e4eeed;
+  --lynx-bg: #eceeed;
   --lynx-surface: #ffffff;
-  --lynx-surface-2: #eef2f1;
-  --lynx-border: #dde5e3;
-  --lynx-border-strong: #c8d4d1;
-  --lynx-ink: #17211f;
-  --lynx-muted: #5f6f6b;
+  --lynx-surface-2: #e6e9e8;
+  --lynx-border: #d3d8d7;
+  --lynx-border-strong: #b7bfbd;
+  --lynx-ink: #141918;
+  --lynx-muted: #4e5a57;
   --lynx-danger: #b42318;
   --lynx-danger-soft: #fdf0ef;
   --lynx-warning: #b54708;
@@ -22,9 +27,10 @@
   --lynx-success-soft: #ecfdf3;
   --lynx-info-soft: #eff8ff;
   --lynx-info: #175cd3;
-  --lynx-radius: 12px;
-  --lynx-radius-sm: 8px;
-  --lynx-shadow: 0 1px 2px rgb(23 33 31 / 0.05), 0 1px 3px rgb(23 33 31 / 0.06);
+  --lynx-radius: 4px;
+  --lynx-radius-sm: 3px;
+  --lynx-shadow: none;
+  --lynx-shadow-dialog: 0 12px 32px rgb(20 25 24 / 0.22);
   --lynx-font: 'Segoe UI', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --lynx-mono:
     ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
@@ -32,16 +38,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --lynx-accent: #2dd4bf;
-    --lynx-accent-strong: #5eead4;
-    --lynx-accent-soft: #123a36;
-    --lynx-bg: #101614;
-    --lynx-surface: #171e1c;
-    --lynx-surface-2: #1e2725;
-    --lynx-border: #2a3532;
-    --lynx-border-strong: #3a4844;
-    --lynx-ink: #e6edeb;
-    --lynx-muted: #9db0ab;
+    --lynx-accent: #4db8ac;
+    --lynx-accent-strong: #7dcec4;
+    --lynx-accent-soft: #143734;
+    --lynx-bg: #0e1211;
+    --lynx-surface: #161c1b;
+    --lynx-surface-2: #1c2422;
+    --lynx-border: #2b3432;
+    --lynx-border-strong: #3c4744;
+    --lynx-ink: #e8eeec;
+    --lynx-muted: #8fa09c;
     --lynx-danger: #f97066;
     --lynx-danger-soft: #3a1d1a;
     --lynx-warning: #fdb022;
@@ -50,7 +56,8 @@
     --lynx-success-soft: #123527;
     --lynx-info-soft: #12283f;
     --lynx-info: #84caff;
-    --lynx-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    --lynx-shadow: none;
+    --lynx-shadow-dialog: 0 16px 40px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -69,14 +76,14 @@ body {
   background: var(--lynx-bg);
   color: var(--lynx-ink);
   font-family: var(--lynx-font);
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
 
 a {
   color: var(--lynx-accent-strong);
-  text-decoration-color: rgb(15 118 110 / 0.4);
+  text-decoration-color: rgb(21 102 95 / 0.45);
   text-underline-offset: 2px;
 }
 
@@ -104,10 +111,10 @@ a:hover {
   left: 16px;
   top: -48px;
   z-index: 20;
-  padding: 8px 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--lynx-border-strong);
   border-radius: var(--lynx-radius-sm);
   background: var(--lynx-surface);
-  box-shadow: var(--lynx-shadow);
   transition: top 0.15s ease;
 }
 
@@ -121,12 +128,12 @@ a:hover {
   width: 100%;
   max-width: 72rem;
   margin: 0 auto;
-  padding: 28px 24px 48px;
+  padding: 20px 20px 36px;
 }
 
 .container-narrow {
   max-width: 42rem;
-  padding-top: 48px;
+  padding-top: 36px;
 }
 
 /* Header */
@@ -135,25 +142,32 @@ a:hover {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: color-mix(in srgb, var(--lynx-surface) 88%, transparent);
-  backdrop-filter: blur(10px);
+  background: var(--lynx-surface);
   border-bottom: 1px solid var(--lynx-border);
+}
+
+.site-header::before {
+  content: "";
+  display: block;
+  height: 2px;
+  background: var(--lynx-accent);
 }
 
 .site-header-inner {
   display: flex;
-  align-items: center;
-  gap: 20px;
+  align-items: stretch;
+  gap: 16px;
   max-width: 72rem;
   margin: 0 auto;
-  padding: 0 24px;
-  min-height: 56px;
+  padding: 0 20px;
+  min-height: 48px;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  align-self: center;
+  gap: 8px;
   color: var(--lynx-ink);
   text-decoration: none;
   flex-shrink: 0;
@@ -163,22 +177,22 @@ a:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 3px;
   background: var(--lynx-accent);
   color: #fff;
 }
 
 .brand-mark svg {
-  width: 19px;
-  height: 19px;
+  width: 17px;
+  height: 17px;
 }
 
 .brand-mark-lg {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
 }
 
 .brand-mark-lg svg {
@@ -187,16 +201,16 @@ a:hover {
 }
 
 .brand-name {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .site-nav {
   display: flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 8px;
+  align-items: stretch;
+  gap: 0;
+  margin-left: 4px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -206,28 +220,30 @@ a:hover {
 }
 
 .nav-link {
-  padding: 6px 11px;
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border-bottom: 2px solid transparent;
   color: var(--lynx-muted);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .nav-link:hover {
-  background: var(--lynx-surface-2);
   color: var(--lynx-ink);
 }
 
 .nav-link.is-active {
-  background: var(--lynx-accent-soft);
-  color: var(--lynx-accent-strong);
+  color: var(--lynx-ink);
+  border-bottom-color: var(--lynx-accent);
   font-weight: 600;
 }
 
 .site-logout {
   margin-left: auto;
+  align-self: center;
   flex-shrink: 0;
 }
 
@@ -237,9 +253,9 @@ a:hover {
   gap: 16px;
   max-width: 72rem;
   margin: 0 auto;
-  padding: 0 24px 28px;
+  padding: 0 20px 24px;
   color: var(--lynx-muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .site-footer a {
@@ -249,21 +265,21 @@ a:hover {
 /* Page structure */
 
 .page-header {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .page-header h1 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1.25;
 }
 
 .page-header p {
-  margin: 5px 0 0;
+  margin: 4px 0 0;
   color: var(--lynx-muted);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .page-note {
@@ -292,11 +308,10 @@ a:hover {
   background: var(--lynx-surface);
   border: 1px solid var(--lynx-border);
   border-radius: var(--lynx-radius);
-  box-shadow: var(--lynx-shadow);
 }
 
 .card-body {
-  padding: 22px 24px;
+  padding: 16px 18px;
 }
 
 .card-body > :first-child {
@@ -308,24 +323,23 @@ a:hover {
 }
 
 .empty-state {
-  padding: 44px 24px;
-  border: 1.5px dashed var(--lynx-border-strong);
+  padding: 18px 18px;
+  border: 1px solid var(--lynx-border);
   border-radius: var(--lynx-radius);
   background: var(--lynx-surface);
-  text-align: center;
+  text-align: left;
 }
 
 .empty-state h2 {
-  margin: 0 0 6px;
-  font-size: 16px;
+  margin: 0 0 4px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .empty-state p {
-  margin: 0 auto;
-  max-width: 30rem;
+  margin: 0;
   color: var(--lynx-muted);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 /* Buttons */
@@ -335,15 +349,15 @@ a:hover {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 0 16px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--lynx-border-strong);
   border-radius: var(--lynx-radius-sm);
   background: var(--lynx-surface);
   color: var(--lynx-ink);
   font: inherit;
-  font-size: 14px;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -393,14 +407,14 @@ a:hover {
 }
 
 .btn-sm {
-  min-height: 32px;
-  padding: 0 12px;
-  font-size: 13px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
 }
 
 .btn-block {
   width: 100%;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 
 .button-row {
@@ -413,7 +427,7 @@ a:hover {
 /* Forms */
 
 .field {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .field-label {
@@ -425,14 +439,14 @@ a:hover {
 
 .input {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 34px;
+  padding: 6px 10px;
   border: 1px solid var(--lynx-border-strong);
   border-radius: var(--lynx-radius-sm);
   background: var(--lynx-surface);
   color: var(--lynx-ink);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 14px;
 }
 
 .input::placeholder {
@@ -521,23 +535,23 @@ a:hover {
   width: 100%;
   min-width: 640px;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .table th {
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--lynx-border);
   color: var(--lynx-muted);
-  font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
 }
 
 .table td {
-  padding: 11px 14px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--lynx-border);
   vertical-align: middle;
 }
@@ -568,7 +582,7 @@ a:hover {
 }
 
 .event-row.is-unread .event-link {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--lynx-ink);
 }
 
@@ -672,7 +686,7 @@ a:hover {
   border-color: var(--lynx-accent);
   background: var(--lynx-accent);
   color: #fff;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -691,11 +705,11 @@ a:hover {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   text-transform: capitalize;
   white-space: nowrap;
 }
@@ -740,9 +754,9 @@ a:hover {
 }
 
 .code-chip {
-  padding: 1px 6px;
+  padding: 0 5px;
   border: 1px solid var(--lynx-border);
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--lynx-surface-2);
   font-family: var(--lynx-mono);
   font-size: 12.5px;
@@ -762,7 +776,7 @@ a:hover {
   margin-bottom: 4px;
   color: var(--lynx-muted);
   font-size: 11.5px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -778,7 +792,7 @@ a:hover {
 .payload-heading {
   margin: 0 0 10px;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .payload-pre {
@@ -809,7 +823,7 @@ a:hover {
   margin: 0;
   color: var(--lynx-muted);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -849,7 +863,7 @@ a:hover {
 .chart-head h2 {
   margin: 0;
   font-size: 15.5px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .chart-head p {
@@ -873,7 +887,7 @@ a:hover {
   padding-top: 8px;
   border-bottom: 1px solid var(--lynx-border-strong);
   background: linear-gradient(to top, var(--lynx-border) 1px, transparent 1px);
-  background-size: 100% 45px;
+  background-size: 100% 44px;
 }
 
 .chart-col {
@@ -886,13 +900,9 @@ a:hover {
 
 .chart-bar {
   width: 100%;
-  border-radius: 3px 3px 0 0;
-  background: linear-gradient(
-    to top,
-    var(--lynx-accent),
-    var(--lynx-accent-strong)
-  );
-  opacity: 0.88;
+  border-radius: 0;
+  background: var(--lynx-accent);
+  opacity: 0.92;
   transition: opacity 0.1s ease;
 }
 
@@ -921,13 +931,13 @@ a:hover {
 }
 
 #stats-details {
-  scroll-margin-top: 76px;
+  scroll-margin-top: 60px;
 }
 
 .stats-details-title {
   margin: 0 0 12px;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .hbar-list {
@@ -962,8 +972,8 @@ a:hover {
 .hbar-track {
   grid-area: track;
   display: block;
-  height: 10px;
-  border-radius: 999px;
+  height: 6px;
+  border-radius: 2px;
   background: var(--lynx-surface-2);
   overflow: hidden;
 }
@@ -971,7 +981,7 @@ a:hover {
 .hbar-fill {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--lynx-accent);
 }
 
@@ -1016,7 +1026,7 @@ a:hover {
 .notice-head h2 {
   margin: 0;
   font-size: 15.5px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .notice-item p {
@@ -1052,7 +1062,7 @@ a:hover {
 .section-header-row h2 {
   margin: 0;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* Auth and setup */
@@ -1077,9 +1087,9 @@ a:hover {
 
 .auth-title {
   margin: 0 0 4px;
-  font-size: 21px;
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .auth-title + .muted {
@@ -1102,7 +1112,7 @@ a:hover {
 .setup-step h2 {
   margin: 0 0 4px;
   font-size: 16px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .setup-step h2 + .muted {
@@ -1161,7 +1171,7 @@ a:hover {
 }
 
 .page-header-row .page-header {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .page-header-row > .btn {
@@ -1170,7 +1180,7 @@ a:hover {
 }
 
 .empty-state-action {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .field-hint {
@@ -1187,32 +1197,32 @@ a:hover {
 .dialog {
   width: min(30rem, calc(100vw - 32px));
   padding: 0;
-  border: 1px solid var(--lynx-border);
+  border: 1px solid var(--lynx-border-strong);
   border-radius: var(--lynx-radius);
   background: var(--lynx-surface);
   color: var(--lynx-ink);
-  box-shadow: var(--lynx-shadow);
+  box-shadow: var(--lynx-shadow-dialog);
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 0.35);
+  background: rgb(0 0 0 / 0.45);
 }
 
 .dialog-body {
-  padding: 22px 24px;
+  padding: 16px 18px;
 }
 
 .dialog-body h2 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 .actions-col {
@@ -1256,7 +1266,7 @@ a:hover {
 .editor-header h1 {
   margin: 0;
   font-size: 24px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
@@ -1277,7 +1287,7 @@ a:hover {
 .steps-zone > h2 {
   margin: 0 0 6px;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1301,7 +1311,7 @@ a:hover {
 
 .step-add-btn {
   margin: 4px 0 2px;
-  border-radius: 999px;
+  border-radius: 3px;
   background: var(--lynx-surface);
   font-size: 12.5px;
 }
@@ -1429,7 +1439,7 @@ a:hover {
   margin: 0 0 8px;
   color: var(--lynx-muted);
   font-size: 11.5px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1505,7 +1515,7 @@ a:hover {
   }
 
   .card-body {
-    padding: 18px 16px;
+    padding: 14px 14px;
   }
 
   .field-row {
@@ -1517,7 +1527,7 @@ a:hover {
   }
 
   .page-header h1 {
-    font-size: 22px;
+    font-size: 19px;
   }
 
   .events-filter-grid {

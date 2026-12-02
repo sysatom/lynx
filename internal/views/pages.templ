@@ -23,10 +23,10 @@ templ LoginPage(csrfToken string, setupAvailable bool) {
 						<input id="totp" type="text" class="input" autocomplete="one-time-code" inputmode="numeric" required/>
 					</div>
 					<div id="login-error" class="alert alert-error" role="alert" hidden></div>
-					<button id="login-submit" class="btn btn-primary btn-block" type="submit">Continue</button>
+					<button id="login-submit" class="btn btn-primary btn-block" type="submit">Sign in</button>
 				</form>
 				if setupAvailable {
-					<p class="auth-alt">First time here? <a href="/app/setup">First-time setup</a></p>
+					<p class="auth-alt">No owner account yet? <a href="/app/setup">First-time setup</a></p>
 				}
 			</div>
 		</section>
