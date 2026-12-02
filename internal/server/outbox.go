@@ -94,32 +94,35 @@ func (d *OutboxDrainer) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-t.C:
-			if err := d.drainOnce(ctx); err != nil && ctx.Err() == nil {
+			n, err := d.drainOnce(ctx)
+			if err != nil && ctx.Err() == nil {
 				// Sampled: a failing drain retries every tick and would flood the log.
 				flog.Sampled().Error().Err(err).Msg("outbox drain")
+			} else if n > 0 {
+				flog.Module("outbox").Debug().Int("published", n).Msg("outbox drained")
 			}
 		}
 	}
 }
 
-func (d *OutboxDrainer) drainOnce(ctx context.Context) error {
+func (d *OutboxDrainer) drainOnce(ctx context.Context) (int, error) {
 	rows, err := d.store.ClaimOutboxBatch(ctx, 32)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for _, row := range rows {
 		var re event.RawEvent
 		if err := sonic.Unmarshal(row.Payload, &re); err != nil {
-			return fmt.Errorf("outbox %s: %w", row.ID, err)
+			return 0, fmt.Errorf("outbox %s: %w", row.ID, err)
 		}
 		if err := d.outbox.PublishRawEvent(ctx, re); err != nil {
-			return err
+			return 0, err
 		}
 		if err := d.store.MarkOutboxPublished(ctx, row.ID); err != nil {
-			return err
+			return 0, err
 		}
 	}
-	return nil
+	return len(rows), nil
 }
 
 // OutboxWorker consumes the Watermill stream and projects + runs pipelines.
@@ -192,6 +195,9 @@ func (w *OutboxWorker) handle(ctx context.Context, msg *message.Message) error {
 			if derr := w.outbox.PublishDLQ(ctx, f.PipelineName, f.RawEventID, errMsg); derr != nil {
 				return derr
 			}
+			// The failure detail lives in the DLQ payload; the log only
+			// points at it, since pipeline errors may echo vendor bodies.
+			flog.Module("outbox").Warn().Str("pipeline", f.PipelineName).Str("raw_event_id", f.RawEventID).Msg("pipeline run failed; sent to dlq")
 		}
 	}
 	return nil

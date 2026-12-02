@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/sysatom/lynx/pkg/flog"
 )
 
 func (a *App) routes() {
@@ -86,9 +87,13 @@ func (a *App) handleHealthz(c fiber.Ctx) error {
 
 func (a *App) handleReadyz(c fiber.Ctx) error {
 	if err := a.store.Ping(c.Context()); err != nil {
+		// Probes repeat while a dependency is down; sample so an outage
+		// stays visible without flooding the log.
+		flog.Sampled().Warn().Err(err).Str("check", "store").Msg("readyz failed")
 		return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{"ready": false, "error": err.Error()})
 	}
 	if err := a.rdb.Ping(c.Context()).Err(); err != nil {
+		flog.Sampled().Warn().Err(err).Str("check", "redis").Msg("readyz failed")
 		return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{"ready": false, "error": err.Error()})
 	}
 	return c.JSON(fiber.Map{"ready": true})

@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/flog"
 )
 
 // handleMCP serves the MCP surface via the official Go SDK's Streamable
@@ -67,6 +68,7 @@ func (a *App) mcpListEvents(ctx context.Context, _ *mcpsdk.CallToolRequest) (*mc
 	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
 	items, err := a.store.ListEvents(ctx, event.ListEventsQuery{Since: since, Until: until, Limit: 20})
 	if err != nil {
+		flog.Module("mcp").Error().Err(err).Str("tool", "list_events").Msg("mcp tool failed")
 		return mcpToolError("list events: " + err.Error()), nil
 	}
 	return mcpToolOK(map[string]any{"events": items})
@@ -75,6 +77,7 @@ func (a *App) mcpListEvents(ctx context.Context, _ *mcpsdk.CallToolRequest) (*mc
 func (a *App) mcpListPipelines(ctx context.Context, _ *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
 	items, err := a.store.ListPipelines(ctx)
 	if err != nil {
+		flog.Module("mcp").Error().Err(err).Str("tool", "list_pipelines").Msg("mcp tool failed")
 		return mcpToolError("list pipelines: " + err.Error()), nil
 	}
 	return mcpToolOK(map[string]any{"pipelines": items})
@@ -94,9 +97,11 @@ func (a *App) mcpTriggerPipelineTool(ctx context.Context, req *mcpsdk.CallToolRe
 	}
 	re, err := a.store.GetRawEvent(ctx, args.RawEventID)
 	if err != nil {
+		flog.Module("mcp").Error().Err(err).Str("tool", "trigger_pipeline").Str("raw_event_id", args.RawEventID).Msg("mcp tool failed")
 		return mcpToolError("get raw event: " + err.Error()), nil
 	}
 	if re == nil {
+		flog.Module("mcp").Warn().Str("tool", "trigger_pipeline").Str("raw_event_id", args.RawEventID).Msg("mcp raw event not found")
 		return mcpToolError("raw event not found"), nil
 	}
 	if a.runner == nil {
@@ -104,6 +109,7 @@ func (a *App) mcpTriggerPipelineTool(ctx context.Context, req *mcpsdk.CallToolRe
 	}
 	result, err := a.runner.HandleRawEvent(ctx, *re)
 	if err != nil {
+		flog.Module("mcp").Error().Err(err).Str("tool", "trigger_pipeline").Str("raw_event_id", args.RawEventID).Msg("mcp tool failed")
 		return mcpToolError("run pipelines: " + err.Error()), nil
 	}
 	failed := make([]map[string]any, 0, len(result.Failed))
@@ -115,10 +121,12 @@ func (a *App) mcpTriggerPipelineTool(ctx context.Context, req *mcpsdk.CallToolRe
 		failed = append(failed, map[string]any{"pipeline": f.PipelineName, "error": errMsg})
 		if a.outbox != nil {
 			if derr := a.outbox.PublishDLQ(ctx, f.PipelineName, f.RawEventID, errMsg); derr != nil {
+				flog.Module("mcp").Error().Err(derr).Str("tool", "trigger_pipeline").Str("pipeline", f.PipelineName).Msg("mcp publish dlq failed")
 				return mcpToolError("publish dlq: " + derr.Error()), nil
 			}
 		}
 	}
+	flog.Module("mcp").Info().Str("tool", "trigger_pipeline").Str("raw_event_id", args.RawEventID).Int("failed", len(failed)).Msg("mcp pipeline run triggered")
 	return mcpToolOK(map[string]any{"ok": true, "raw_event_id": args.RawEventID, "failed": failed})
 }
 

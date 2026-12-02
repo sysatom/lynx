@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/pkg/auth"
+	"github.com/sysatom/lynx/pkg/flog"
 )
 
 type setupBody struct {
@@ -151,6 +152,7 @@ func (a *App) handleSetup(c fiber.Ctx) error {
 	if err := a.store.CreateAPIToken(c.Context(), tid, "bootstrap", thash); err != nil {
 		return err
 	}
+	flog.Module("auth").Info().Str("user_id", user.ID).Str("token_id", tid).Msg("initial setup completed")
 	return c.JSON(fiber.Map{
 		"totp_secret":     secret,
 		"otpauth_url":     otpauthURL,
@@ -185,7 +187,8 @@ func (a *App) handleSetupVerifyTOTP(c fiber.Ctx) error {
 		return err
 	}
 	if !auth.ValidateTOTP(secret, strings.TrimSpace(body.Code)) {
-		failSetupVerification(body.VerificationID)
+		stillUsable := failSetupVerification(body.VerificationID)
+		flog.Module("auth").Warn().Str("user_id", u.ID).Bool("verification_still_usable", stillUsable).Msg("setup totp verification failed")
 		return fiber.NewError(fiber.StatusUnauthorized, "invalid totp code")
 	}
 	completeSetupVerification(body.VerificationID)
@@ -210,6 +213,7 @@ func (a *App) handleLogin(c fiber.Ctx) error {
 	ok, err := auth.VerifyPassword(body.Password, u.PasswordHash)
 	if err != nil || !ok {
 		recordLoginFailure(c)
+		flog.Module("auth").Warn().Str("ip", loginKey(c)).Msg("login failed: invalid credentials")
 		time.Sleep(200 * time.Millisecond)
 		return fiber.NewError(fiber.StatusUnauthorized, "invalid credentials")
 	}
@@ -245,14 +249,17 @@ func (a *App) handleLoginTOTP(c fiber.Ctx) error {
 	if !auth.ValidateTOTP(secret, body.Code) {
 		if !a.consumeRecovery(c, u, body.Code) {
 			recordLoginFailure(c)
+			flog.Module("auth").Warn().Str("ip", loginKey(c)).Msg("login failed: invalid totp")
 			return fiber.NewError(fiber.StatusUnauthorized, "invalid totp")
 		}
+		flog.Module("auth").Warn().Str("ip", loginKey(c)).Str("user_id", u.ID).Msg("login succeeded with recovery code; code consumed")
 	}
 	clearLoginFailures(c)
 	sid := uuid.NewString()
 	if err := a.store.CreateSession(c.Context(), sid, u.ID, time.Now().Add(12*time.Hour)); err != nil {
 		return err
 	}
+	flog.Module("auth").Info().Str("ip", loginKey(c)).Str("user_id", u.ID).Msg("login succeeded")
 	csrf := a.ensureCSRF(sid)
 	secure := c.Protocol() == "https"
 	c.Cookie(&fiber.Cookie{
@@ -383,11 +390,16 @@ func (a *App) handleCreateToken(c fiber.Ctx) error {
 	if err := a.store.CreateAPIToken(c.Context(), id, body.Name, hash); err != nil {
 		return err
 	}
+	flog.Module("auth").Info().Str("token_id", id).Str("name", body.Name).Msg("api token created")
 	return c.JSON(fiber.Map{"id": id, "token": plain})
 }
 
 func (a *App) handleDeleteToken(c fiber.Ctx) error {
-	return a.store.DeleteAPIToken(c.Context(), c.Params("id"))
+	if err := a.store.DeleteAPIToken(c.Context(), c.Params("id")); err != nil {
+		return err
+	}
+	flog.Module("auth").Info().Str("token_id", c.Params("id")).Msg("api token deleted")
+	return nil
 }
 
 var _ = rand.Reader // reserved for CSRF entropy helpers

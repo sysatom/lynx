@@ -7,6 +7,7 @@ import (
 	"github.com/sysatom/lynx/pkg/connector/miniflux"
 	"github.com/sysatom/lynx/pkg/connector/transmission"
 	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/flog"
 )
 
 // buildConnectors constructs every enabled polling connector and the
@@ -36,8 +37,13 @@ func buildConnectors(cfg config.Config) ([]connector.Connector, []event.TypeCata
 		connectors = append(connectors, c)
 	}
 	entries := event.DefaultCatalogEntries()
+	names := make([]string, 0, len(connectors))
 	for _, c := range connectors {
 		entries = append(entries, c.CatalogEntries()...)
+		names = append(names, c.Name())
+	}
+	if len(names) > 0 {
+		flog.Module("server").Info().Strs("connectors", names).Msg("polling connectors enabled")
 	}
 	return connectors, entries, nil
 }

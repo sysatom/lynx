@@ -6,6 +6,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
@@ -62,6 +63,7 @@ func (a *App) handleSavePipelineAPI(c fiber.Ctx) error {
 	if err := a.store.SavePipeline(c.Context(), def); err != nil {
 		return err
 	}
+	flog.Module("pipeline").Info().Str("pipeline", def.Name).Bool("enabled", def.Enabled).Int("steps", len(def.Steps)).Msg("pipeline saved")
 	return c.JSON(fiber.Map{"ok": true})
 }
 
@@ -90,5 +92,6 @@ func (a *App) handleSaveNotifyChannel(c fiber.Ctx) error {
 	if err := a.store.SaveNotifyChannel(c.Context(), "", body.Name, body.Kind, cfg, body.Enabled); err != nil {
 		return err
 	}
+	flog.Module("server").Info().Str("channel", body.Name).Str("kind", body.Kind).Bool("enabled", body.Enabled).Msg("notify channel saved")
 	return c.JSON(fiber.Map{"ok": true})
 }

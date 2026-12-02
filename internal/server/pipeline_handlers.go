@@ -7,6 +7,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/internal/views"
+	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
@@ -206,6 +207,7 @@ func (a *App) handleCreatePipelineAPI(c fiber.Ctx) error {
 	if err := a.store.SavePipeline(c.Context(), def); err != nil {
 		return err
 	}
+	flog.Module("pipeline").Info().Str("pipeline", def.Name).Bool("enabled", def.Enabled).Int("steps", len(def.Steps)).Msg("pipeline created")
 	return c.JSON(fiber.Map{"ok": true})
 }
 
@@ -227,6 +229,7 @@ func (a *App) handleSetPipelineEnabledAPI(c fiber.Ctx) error {
 	if err := a.store.SavePipeline(c.Context(), *def); err != nil {
 		return err
 	}
+	flog.Module("pipeline").Info().Str("pipeline", def.Name).Bool("enabled", def.Enabled).Msg("pipeline enabled changed")
 	return c.JSON(fiber.Map{"ok": true, "enabled": def.Enabled})
 }
 
@@ -238,5 +241,6 @@ func (a *App) handleDeletePipelineAPI(c fiber.Ctx) error {
 	if !deleted {
 		return fiber.NewError(fiber.StatusNotFound, "pipeline not found")
 	}
+	flog.Module("pipeline").Info().Str("pipeline", c.Params("name")).Msg("pipeline deleted")
 	return c.JSON(fiber.Map{"ok": true})
 }

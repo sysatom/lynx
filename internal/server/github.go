@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/sysatom/lynx/pkg/auth"
 	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/flog"
 	"golang.org/x/oauth2"
 	oauthgithub "golang.org/x/oauth2/github"
 )
@@ -46,6 +47,7 @@ func (a *App) handleGitHubCallback(c fiber.Ctx) error {
 	}
 	tok, err := a.githubOAuthConfig().Exchange(c.Context(), c.Query("code"))
 	if err != nil {
+		flog.Module("github").Warn().Err(err).Msg("oauth token exchange failed")
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	if len(a.master) == 0 {
@@ -65,6 +67,7 @@ func (a *App) handleGitHubCallback(c fiber.Ctx) error {
 	if err := a.store.UpsertOAuth(c.Context(), "github", access, refresh, []byte(`{}`)); err != nil {
 		return err
 	}
+	flog.Module("github").Info().Msg("oauth account linked")
 	return c.Redirect().To("/app/oauth")
 }
 
@@ -81,6 +84,7 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 		}
 		want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
 		if !hmac.Equal([]byte(want), []byte(sig)) {
+			flog.Module("github").Warn().Str("ip", c.IP()).Msg("webhook signature invalid")
 			return fiber.NewError(fiber.StatusUnauthorized, "bad signature")
 		}
 	}
@@ -92,13 +96,14 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 	typ, ext, title, ok := githubWebhookEvent(eventName, payload)
 	if !ok {
 		// Webhook events outside the mapped set are acknowledged, not ingested.
+		flog.Module("github").Debug().Str("event", eventName).Msg("webhook event not mapped; acknowledged")
 		return c.SendStatus(http.StatusNoContent)
 	}
 	raw, err := sonic.Marshal(payload)
 	if err != nil {
 		return err
 	}
-	_, err = a.events.WriteRawEvent(c.Context(), event.IngestItem{
+	res, err := a.events.WriteRawEvent(c.Context(), event.IngestItem{
 		Source:     "github",
 		ExternalID: ext,
 		Type:       typ,
@@ -108,6 +113,10 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	flog.Module("github").Info().
+		Str("event", eventName).Str("type", typ).Str("external_id", ext).
+		Str("raw_event_id", res.RawEventID).Bool("created", res.Created).
+		Msg("webhook event stored")
 	return c.SendStatus(http.StatusNoContent)
 }
 

@@ -8,7 +8,21 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	"github.com/sysatom/lynx/pkg/flog"
 )
+
+// accessLog records every request at debug level; the outcome status is
+// only final after the error handler runs, so failures are logged by
+// jsonError instead of here.
+func accessLog(c fiber.Ctx) error {
+	start := time.Now()
+	err := c.Next()
+	flog.Module("server").Debug().
+		Str("method", c.Method()).Str("path", c.Path()).Str("ip", c.IP()).
+		Int64("duration_ms", time.Since(start).Milliseconds()).
+		Msg("http request")
+	return err
+}
 
 // securityHeaders applies Host allowlisting and trusted proxy awareness.
 func (a *App) securityHeaders(c fiber.Ctx) error {
@@ -22,6 +36,7 @@ func (a *App) securityHeaders(c fiber.Ctx) error {
 			}
 		}
 		if !ok {
+			flog.Module("auth").Warn().Str("host", host).Str("ip", c.IP()).Msg("host not allowed")
 			return fiber.NewError(fiber.StatusBadRequest, "host not allowed")
 		}
 	}
@@ -91,6 +106,7 @@ func (a *App) requireCSRF(c fiber.Ctx) error {
 		got = c.FormValue("csrf_token")
 	}
 	if got == "" || got != want {
+		flog.Module("auth").Warn().Str("method", c.Method()).Str("path", c.Path()).Str("ip", loginKey(c)).Msg("csrf token invalid")
 		return fiber.NewError(fiber.StatusForbidden, "csrf token invalid")
 	}
 	return c.Next()
@@ -138,6 +154,7 @@ func recordLoginFailure(c fiber.Ctx) {
 	if ent.Fails >= 5 {
 		ent.LockedUntil = time.Now().Add(5 * time.Minute)
 		ent.Fails = 0
+		flog.Module("auth").Warn().Str("ip", key).Msg("login locked after repeated failures")
 	}
 }
 

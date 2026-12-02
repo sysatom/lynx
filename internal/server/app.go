@@ -123,6 +123,7 @@ func New(cfg config.Config) (*App, error) {
 		ProxyHeader:  fiber.HeaderXForwardedFor,
 	})
 	a.fiber.Use(recover.New())
+	a.fiber.Use(accessLog)
 	a.fiber.Use(a.securityHeaders)
 	a.routes()
 	return a, nil
@@ -158,18 +159,29 @@ func (a *App) PollConnectors(ctx context.Context) error {
 
 // Shutdown stops background work and closes resources.
 func (a *App) Shutdown() {
+	flog.Module("server").Info().Msg("lynx shutting down")
 	if a.cancel != nil {
 		a.cancel()
 	}
 	if a.worker != nil {
-		_ = a.worker.Close()
+		if err := a.worker.Close(); err != nil {
+			flog.Module("server").Error().Err(err).Msg("close outbox worker")
+		}
 	}
 	if a.outbox != nil {
-		_ = a.outbox.Close()
+		if err := a.outbox.Close(); err != nil {
+			flog.Module("server").Error().Err(err).Msg("close outbox")
+		}
 	}
-	_ = a.fiber.Shutdown()
-	_ = a.store.Close()
-	_ = a.rdb.Close()
+	if err := a.fiber.Shutdown(); err != nil {
+		flog.Module("server").Error().Err(err).Msg("shutdown http server")
+	}
+	if err := a.store.Close(); err != nil {
+		flog.Module("server").Error().Err(err).Msg("close store")
+	}
+	if err := a.rdb.Close(); err != nil {
+		flog.Module("server").Error().Err(err).Msg("close redis")
+	}
 }
 
 func (a *App) retentionLoop(ctx context.Context) {
@@ -193,10 +205,21 @@ func (a *App) retentionLoop(ctx context.Context) {
 	}
 }
 
+// jsonError is the single log point for handler errors: handlers return
+// errors instead of logging them, so server errors land here once.
 func jsonError(c fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
 	if e, ok := err.(*fiber.Error); ok {
 		code = e.Code
+	}
+	if code >= fiber.StatusInternalServerError {
+		flog.Module("server").Error().Err(err).
+			Str("method", c.Method()).Str("path", c.Path()).Int("status", code).
+			Msg("http handler error")
+	} else {
+		flog.Module("server").Debug().Err(err).
+			Str("method", c.Method()).Str("path", c.Path()).Int("status", code).
+			Msg("http handler rejected")
 	}
 	return c.Status(code).JSON(fiber.Map{"error": err.Error()})
 }
