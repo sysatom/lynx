@@ -198,50 +198,6 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 	return c.SendStatus(http.StatusNoContent)
 }
 
-// githubWebhookEvent maps a webhook delivery to a three-segment type
-// and a native external ID, so a future GitHub poll deduplicates
-// against webhook deliveries of the same fact.
-func githubWebhookEvent(eventName string, payload map[string]any) (typ, ext, title string, ok bool) {
-	switch eventName {
-	case "issues":
-		action, _ := payload["action"].(string)
-		switch action {
-		case "opened", "closed", "reopened":
-		default:
-			return "", "", "", false
-		}
-		issue, _ := payload["issue"].(map[string]any)
-		id := githubID(issue["id"])
-		if id == "" {
-			return "", "", "", false
-		}
-		title, _ = issue["title"].(string)
-		return "github.issue." + action, fmt.Sprintf("issue:%s:%s", id, action), title, true
-	case "push":
-		repo, _ := payload["repository"].(map[string]any)
-		id := githubID(repo["id"])
-		after, _ := payload["after"].(string)
-		if id == "" || after == "" {
-			return "", "", "", false
-		}
-		ref, _ := payload["ref"].(string)
-		return "github.repo.pushed", fmt.Sprintf("push:%s:%s", id, after), "Push to " + ref, true
-	default:
-		return "", "", "", false
-	}
-}
-
-func githubID(v any) string {
-	switch id := v.(type) {
-	case float64:
-		return fmt.Sprintf("%d", int64(id))
-	case string:
-		return id
-	default:
-		return ""
-	}
-}
-
 type githubIdentity struct {
 	Login      string
 	Name       string

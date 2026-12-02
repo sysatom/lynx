@@ -33,7 +33,8 @@ that treated those outcomes as `failed` need to match the new types.
 
 ## Out of scope
 
-- GitHub remains webhook-only (`issue.opened|closed|reopened`, `repo.pushed`).
-  Other webhook events stay acknowledged and not ingested, as documented.
+- GitHub remains webhook-only. The mapped type set was later completed
+  in `2026-12-03-github-webhook-event-mapping.md`; unmapped deliveries
+  are still acknowledged and not ingested.
 - No new pollers, no GitHub polling, no field-level diffs, no fabricated
   edges on first sight.

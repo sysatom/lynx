@@ -188,12 +188,71 @@ must be renamed):
   Docker actions outside this finite set are not ingested. Severity:
   `died` warning, `oom_killed` error.
 - `github.issue` -> `github.issue.opened|closed|reopened` from the
-  webhook `action`; other issue actions are acknowledged, not
-  ingested. ExternalID `issue:<issue.id>:<action>`.
+  webhook `action`, plus `github.issue.deleted`. Other issue actions
+  are acknowledged, not ingested. ExternalID `issue:<issue.id>:<action>`.
 - `github.push` -> `github.repo.pushed`, ExternalID
   `push:<repository.id>:<after>`.
-- Webhook deliveries of any other event type (for example `ping`) are
-  acknowledged with 204 and not ingested.
+
+The GitHub webhook (`POST /api/v1/oauth/github/webhook`) is not a
+poller. It maps `X-GitHub-Event` and payload fields into the types
+below and writes a RawEvent; anything outside this set is acknowledged
+with 204 and not ingested. OccurredAt is the ingest time (the handler
+does not set it from the payload).
+
+| Type | GitHub event / action | ExternalID | Key payload fields |
+|------|-----------------------|------------|--------------------|
+| `github.issue.opened` | `issues` / `opened` | `issue:<issue.id>:opened` | `issue.id`, `issue.title` |
+| `github.issue.closed` | `issues` / `closed` | `issue:<issue.id>:closed` | `issue.id`, `issue.title` |
+| `github.issue.reopened` | `issues` / `reopened` | `issue:<issue.id>:reopened` | `issue.id`, `issue.title` |
+| `github.issue.deleted` | `issues` / `deleted` | `issue:<issue.id>:deleted` | `issue.id`, `issue.title` |
+| `github.repo.pushed` | `push` | `push:<repository.id>:<after>` | `repository.id`, `after`, `ref` |
+| `github.pull_request.opened` | `pull_request` / `opened` | `pull:<pull_request.id>:opened` | `pull_request.id`, `title` |
+| `github.pull_request.closed` | `pull_request` / `closed` when `merged` is false | `pull:<pull_request.id>:closed` | `pull_request.id`, `title`, `merged` |
+| `github.pull_request.merged` | `pull_request` / `closed` when `merged` is true | `pull:<pull_request.id>:merged` | `pull_request.merged`, `merged_at` |
+| `github.pull_request.reopened` | `pull_request` / `reopened` | `pull:<pull_request.id>:reopened` | `pull_request.id`, `title` |
+| `github.pull_request.approved` | `pull_request_review` / `submitted` and `review.state` is `approved` | `review:<review.id>:approved` | `review.id`, `review.state`, `pull_request.title` |
+| `github.pull_request.changes_requested` | `pull_request_review` / `submitted` and `review.state` is `changes_requested` | `review:<review.id>:changes_requested` | same |
+| `github.release.published` | `release` / `published` | `release:<release.id>:published` | `release.id`, `name` or `tag_name` |
+| `github.release.unpublished` | `release` / `unpublished` | `release:<release.id>:unpublished` | same |
+| `github.release.deleted` | `release` / `deleted` | `release:<release.id>:deleted` | same |
+| `github.branch.created` | `create` / `ref_type=branch` | `create:<repository.id>:branch:<ref>` | `ref`, `ref_type`, `repository.id` |
+| `github.tag.created` | `create` / `ref_type=tag` | `create:<repository.id>:tag:<ref>` | same |
+| `github.branch.deleted` | `delete` / `ref_type=branch` | `delete:<repository.id>:branch:<ref>` | same |
+| `github.tag.deleted` | `delete` / `ref_type=tag` | `delete:<repository.id>:tag:<ref>` | same |
+| `github.repo.forked` | `fork` | `fork:<forkee.id>` | `forkee.id`, `forkee.full_name` |
+| `github.repo.created` | `repository` / `created` | `repo:<repository.id>:created` | `repository.id`, `full_name` |
+| `github.repo.deleted` | `repository` / `deleted` | `repo:<repository.id>:deleted` | same |
+| `github.repo.archived` | `repository` / `archived` | `repo:<repository.id>:archived` | same |
+| `github.repo.unarchived` | `repository` / `unarchived` | `repo:<repository.id>:unarchived` | same |
+| `github.repo.publicized` | `repository` / `publicized`, or the `public` event | `repo:<repository.id>:publicized` | same |
+| `github.repo.privatized` | `repository` / `privatized` | `repo:<repository.id>:privatized` | same |
+| `github.repo.renamed` | `repository` / `renamed` | `repo:<repository.id>:renamed` | same |
+| `github.repo.transferred` | `repository` / `transferred` | `repo:<repository.id>:transferred` | same |
+| `github.discussion.created` | `discussion` / `created` | `discussion:<discussion.id>:created` | `discussion.id`, `title` |
+| `github.discussion.closed` | `discussion` / `closed` | `discussion:<discussion.id>:closed` | same |
+| `github.discussion.reopened` | `discussion` / `reopened` | `discussion:<discussion.id>:reopened` | same |
+| `github.discussion.deleted` | `discussion` / `deleted` | `discussion:<discussion.id>:deleted` | same |
+| `github.discussion.answered` | `discussion` / `answered` | `discussion:<discussion.id>:answered` | same |
+
+The `public` event and `repository`/`publicized` share a type and
+ExternalID so a double delivery of the same visibility change
+dedupes. GitHub has no `pull_request` action named `merged`; a merge
+is `action=closed` with `pull_request.merged=true`. Release
+`published` covers both stable and pre-release publication.
+
+Webhook deliveries that are not in the table are acknowledged with
+204 and not ingested. That includes handshake and hook metadata
+(`ping`, `meta`, `installation*`, `github_app_authorization`);
+field-level or high-volume issue/PR actions (`labeled`, `assigned`,
+`edited`, `synchronize`, `review_requested`, `ready_for_review`,
+…); comment-only or dismissed reviews, and comment events
+(`issue_comment`, `commit_comment`, `discussion_comment`,
+`pull_request_review_comment`); release `created` (overlaps
+`published` and fires for drafts), `edited`, `prereleased`, and
+`released`; `star` and `watch`; CI (`workflow_*`, `check_*`,
+`status`); security and package alerts (`dependabot_alert`,
+`code_scanning_alert`, `secret_scanning_alert`, `package`, …); and
+org/admin, project, milestone, label, wiki, and deployment events.
 
 ## Persistence
 

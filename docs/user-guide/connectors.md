@@ -42,7 +42,7 @@ edits. The full mapping (source fact, ExternalID, timestamp) is in
 | Uptime Kuma | `uptimekuma.monitor.went_down`, `uptimekuma.monitor.recovered`, `uptimekuma.monitor.entered_maintenance`, `uptimekuma.monitor.left_maintenance` |
 | NetAlertX | `netalertx.device.connected`, `netalertx.device.disconnected` |
 | Wakapi | `wakapi.day.summarized` |
-| GitHub (webhook, not a poller) | `github.issue.opened`, `github.issue.closed`, `github.issue.reopened`, `github.repo.pushed` |
+| GitHub (webhook, not a poller) | `github.issue.opened`, `github.issue.closed`, `github.issue.reopened`, `github.issue.deleted`, `github.repo.pushed`, `github.pull_request.opened`, `github.pull_request.closed`, `github.pull_request.merged`, `github.pull_request.reopened`, `github.pull_request.approved`, `github.pull_request.changes_requested`, `github.release.published`, `github.release.unpublished`, `github.release.deleted`, `github.branch.created`, `github.branch.deleted`, `github.tag.created`, `github.tag.deleted`, `github.repo.forked`, `github.repo.created`, `github.repo.deleted`, `github.repo.archived`, `github.repo.unarchived`, `github.repo.publicized`, `github.repo.privatized`, `github.repo.renamed`, `github.repo.transferred`, `github.discussion.created`, `github.discussion.closed`, `github.discussion.reopened`, `github.discussion.deleted`, `github.discussion.answered` |
 
 ## GitHub
 
@@ -58,3 +58,16 @@ GitHub's user API (`read:user`) so the panel can show that identity.
 The token is never displayed or logged. Panel sign-in stays password
 and TOTP. Repository events still come from webhooks, not from polling
 with that token.
+
+The webhook maps discrete repository facts: issue and discussion
+lifecycle (including deletion), push, pull request
+opened/closed/merged/reopened, approved or changes-requested
+reviews, published/unpublished/deleted releases, branch and tag
+create/delete, forks, and repository
+created/deleted/archived/unarchived/visibility/renamed/transferred.
+GitHub deliveries outside that set — handshake events such as
+`ping`, labels and edits, PR synchronizes, comment-only reviews,
+comments, stars, CI checks, and security or package alert streams —
+are acknowledged with HTTP 204 and are not stored. The field-level
+mapping is in
+[`docs/architecture/connectors.md`](../architecture/connectors.md).
