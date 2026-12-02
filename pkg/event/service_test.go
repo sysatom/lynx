@@ -12,10 +12,9 @@ import (
 
 // json.RawMessage is allowed; tests do not Marshal/Unmarshal via encoding/json.
 
-
 type memRaw struct {
-	mu   sync.Mutex
-	byID map[string]RawEvent
+	mu    sync.Mutex
+	byID  map[string]RawEvent
 	byKey map[string]string
 }
 
@@ -53,9 +52,9 @@ func (m *memRaw) CountRawEvents(context.Context) (int64, error) {
 }
 
 type memEvents struct {
-	mu     sync.Mutex
-	byID   map[string]Event
-	byRaw  map[string]string
+	mu    sync.Mutex
+	byID  map[string]Event
+	byRaw map[string]string
 }
 
 func newMemEvents() *memEvents {

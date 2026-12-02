@@ -113,7 +113,9 @@ async function lynxTogglePipeline(btn) {
 
 async function lynxDeletePipeline(btn) {
   const name = btn.dataset.pipelineName;
-  if (!window.confirm('Delete pipeline "' + name + '"? This cannot be undone.')) {
+  if (
+    !window.confirm('Delete pipeline "' + name + '"? This cannot be undone.')
+  ) {
     return;
   }
   btn.disabled = true;
@@ -243,9 +245,7 @@ function lynxCollectPipeline() {
 
 function lynxCurrentDefinition() {
   if (lynxPipelineCodeMode) {
-    const parsed = JSON.parse(
-      document.getElementById('pipeline-code').value,
-    );
+    const parsed = JSON.parse(document.getElementById('pipeline-code').value);
     const name = lynxPipelineEditor().dataset.pipelineName;
     if (parsed.name && parsed.name !== name) {
       throw new Error(
@@ -321,7 +321,9 @@ async function lynxSavePipeline() {
   badge.className = definition.enabled
     ? 'badge badge-success'
     : 'badge badge-muted';
-  lynxShowPipelineSaved('Saved. Matching RawEvents will now run this definition.');
+  lynxShowPipelineSaved(
+    'Saved. Matching RawEvents will now run this definition.',
+  );
 }
 
 function lynxDownloadPipeline() {
@@ -358,7 +360,9 @@ async function lynxImportPipeline(input) {
     return;
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    lynxShowPipelineError('Import failed: the file must contain a pipeline definition object.');
+    lynxShowPipelineError(
+      'Import failed: the file must contain a pipeline definition object.',
+    );
     return;
   }
   document.getElementById('pipeline-code').value = JSON.stringify(
