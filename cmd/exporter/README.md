@@ -4,7 +4,7 @@ Exporters are standalone CLIs under `cmd/exporter/<name>` that map external data
 
 ## Contract
 
-1. Use `pkg/exporter.Client` with base URL + ingest API token (env `LYNX_URL`, `LYNX_TOKEN`).
+1. Use `pkg/exporter.Client` with base URL + ingest API token (env `LYNX_URL`, `LYNX_TOKEN`). Log level comes from env `LYNX_LOG_LEVEL` (default `info`); exporters have no config file.
 2. Map each external record to `event.IngestItem` with stable `(source, external_id)`.
 3. Prefer catalog-friendly `type` values; set `title` when known.
 4. Do not write the database directly.

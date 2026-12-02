@@ -85,6 +85,33 @@ templ HealthPage(d HealthPageData) {
 		<div class="alert alert-warning">
 			Do not port-forward Lynx to the public Internet without a TLS reverse proxy. Exporter status is inferred from ingest heartbeats, not local config.
 		</div>
+		<h2>Recent errors</h2>
+		if len(d.RecentErrors) == 0 {
+			@EmptyState("No recent errors", "Errors recorded by the server log appear here.")
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>Time</th>
+								<th>Error</th>
+								<th>Caller</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, e := range d.RecentErrors {
+								<tr>
+									<td class="event-time"><time datetime={ FormatDateTimeAttr(e.Time) }>{ FormatDateTime(e.Time) }</time></td>
+									<td>{ e.Message }</td>
+									<td><code class="code-chip">{ e.Caller }</code></td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		}
 		<p><a class="btn btn-ghost btn-sm" href="/healthz">/healthz JSON</a></p>
 	}
 }

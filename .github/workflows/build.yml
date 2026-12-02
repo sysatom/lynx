@@ -74,12 +74,10 @@ jobs:
       - name: Go mod download
         run: go mod download
 
-      # The harness starts ephemeral PostgreSQL/Redis containers via
-      # Docker and fails (not skips) when Docker is unavailable.
+      # The Ginkgo harness starts ephemeral PostgreSQL/Redis containers
+      # via testcontainers and fails when Docker is unavailable.
       - name: BDD specs
-        env:
-          LYNX_BDD: "1"
-        run: go test ./tests/specs/... -count=1 -v -timeout 10m
+        run: go tool task test:specs:ci
 
   build:
     runs-on: ubuntu-latest

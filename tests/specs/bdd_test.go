@@ -1,12 +1,13 @@
-// BDD harness: with LYNX_BDD=1, specs run black-box HTTP against a real
-// Lynx server backed by real PostgreSQL and Redis. Without it every spec
-// skips, keeping `go test ./...` green on machines without Docker.
+//go:build integration
+
+// BDD harness: specs run black-box HTTP against a real Lynx server backed
+// by real PostgreSQL and Redis.
 //
 // Two stack modes:
 //   - LYNX_BDD_BASE_URL set: use that already-running server (it must be
 //     backed by a fresh, empty database; setup runs against it).
 //   - otherwise: start ephemeral postgres:16-alpine / redis:7-alpine
-//     containers via the docker CLI and boot the server in-process.
+//     containers via testcontainers and boot the server in-process.
 package specs
 
 import (
@@ -23,16 +24,18 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"os"
-	"os/exec"
 	"strings"
-	"testing"
 	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
-	"github.com/stretchr/testify/require"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 	"github.com/sysatom/lynx/internal/server"
 	"github.com/sysatom/lynx/pkg/config"
+	"github.com/testcontainers/testcontainers-go"
+	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 const bddPassword = "lynx-bdd-password-1"
@@ -43,7 +46,8 @@ type bddEnv struct {
 	baseURL        string
 	client         *http.Client
 	app            *server.App
-	containers     []string
+	pgContainer    *tcpostgres.PostgresContainer
+	redisContainer testcontainers.Container
 	password       string
 	totpSecret     string
 	verificationID string
@@ -54,31 +58,6 @@ type bddEnv struct {
 type session struct {
 	client *http.Client
 	csrf   string
-}
-
-// TestMain boots the shared BDD stack once when LYNX_BDD=1.
-func TestMain(m *testing.M) {
-	if os.Getenv("LYNX_BDD") != "1" {
-		os.Exit(m.Run())
-	}
-	e, err := startBDDEnv()
-	if err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "BDD setup failed: %v\n", err)
-		os.Exit(1)
-	}
-	shared = e
-	code := m.Run()
-	e.close()
-	os.Exit(code)
-}
-
-func requireBDD(t *testing.T) *bddEnv {
-	t.Helper()
-	if os.Getenv("LYNX_BDD") != "1" {
-		t.Skip("SkipUnlessIntegration: set LYNX_BDD=1 to run (requires Docker, or LYNX_BDD_BASE_URL for a running stack)")
-	}
-	require.NotNil(t, shared, "BDD environment was not initialised")
-	return shared
 }
 
 func startBDDEnv() (*bddEnv, error) {
@@ -97,25 +76,59 @@ func startBDDEnv() (*bddEnv, error) {
 		return e, nil
 	}
 
-	if _, err := exec.LookPath("docker"); err != nil {
-		return nil, fmt.Errorf("docker CLI not found and LYNX_BDD_BASE_URL is unset: %w", err)
+	ctx := context.Background()
+	pgImage := os.Getenv("POSTGRES_IMAGE")
+	if pgImage == "" {
+		pgImage = "postgres:16-alpine"
 	}
-	suffix := fmt.Sprintf("%d-%s", os.Getpid(), uuid.NewString()[:8])
-	pgName := "lynx-bdd-pg-" + suffix
-	redisName := "lynx-bdd-redis-" + suffix
-	e.containers = []string{pgName, redisName}
+	pgC, err := tcpostgres.Run(ctx, pgImage,
+		tcpostgres.WithDatabase("lynx"),
+		tcpostgres.WithUsername("lynx"),
+		tcpostgres.WithPassword("lynx"),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").
+				WithStartupTimeout(60*time.Second),
+		),
+	)
+	if err != nil {
+		e.close()
+		return nil, fmt.Errorf("start postgres container: %w", err)
+	}
+	e.pgContainer = pgC
+	dsn, err := pgC.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		e.close()
+		return nil, fmt.Errorf("postgres connection string: %w", err)
+	}
 
-	pgPort, err := startContainer(pgName, "postgres:16-alpine",
-		[]string{"POSTGRES_USER=lynx", "POSTGRES_PASSWORD=lynx", "POSTGRES_DB=lynx"}, "5432")
+	redisImage := os.Getenv("REDIS_IMAGE")
+	if redisImage == "" {
+		redisImage = "redis:7-alpine"
+	}
+	redisC, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
+		ContainerRequest: testcontainers.ContainerRequest{
+			Image:        redisImage,
+			ExposedPorts: []string{"6379/tcp"},
+			WaitingFor:   wait.ForListeningPort("6379/tcp"),
+		},
+		Started: true,
+	})
 	if err != nil {
 		e.close()
-		return nil, err
+		return nil, fmt.Errorf("start redis container: %w", err)
 	}
-	redisPort, err := startContainer(redisName, "redis:7-alpine", nil, "6379")
+	e.redisContainer = redisC
+	redisHost, err := redisC.Host(ctx)
 	if err != nil {
 		e.close()
-		return nil, err
+		return nil, fmt.Errorf("redis host: %w", err)
 	}
+	redisPort, err := redisC.MappedPort(ctx, "6379")
+	if err != nil {
+		e.close()
+		return nil, fmt.Errorf("redis port: %w", err)
+	}
+	redisAddr := fmt.Sprintf("%s:%s", redisHost, strings.TrimSuffix(redisPort.Port(), "/tcp"))
 
 	if err := os.Setenv("LYNX_BDD_MASTER_KEY", "lynx-bdd-master-key-0123456789abcdef"); err != nil {
 		e.close()
@@ -130,8 +143,8 @@ func startBDDEnv() (*bddEnv, error) {
 
 	cfg := config.Default()
 	cfg.Listen = listen
-	cfg.Postgres.DSN = fmt.Sprintf("postgres://lynx:lynx@127.0.0.1:%s/lynx?sslmode=disable", pgPort)
-	cfg.Redis.Addr = "127.0.0.1:" + redisPort
+	cfg.Postgres.DSN = dsn
+	cfg.Redis.Addr = redisAddr
 	cfg.Security.MasterKeyEnv = "LYNX_BDD_MASTER_KEY"
 	cfg.MCP.Enabled = true
 	cfg.Action.HTTPAllowCIDRs = []string{"127.0.0.0/8"}
@@ -169,32 +182,13 @@ func (e *bddEnv) close() {
 	if e.app != nil {
 		e.app.Shutdown()
 	}
-	for _, name := range e.containers {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		_ = exec.CommandContext(ctx, "docker", "rm", "-f", name).Run()
-		cancel()
+	ctx := context.Background()
+	if e.redisContainer != nil {
+		_ = e.redisContainer.Terminate(ctx)
 	}
-}
-
-func startContainer(name, image string, envs []string, containerPort string) (string, error) {
-	args := []string{"run", "-d", "--rm", "--name", name}
-	for _, env := range envs {
-		args = append(args, "-e", env)
+	if e.pgContainer != nil {
+		_ = e.pgContainer.Terminate(ctx)
 	}
-	args = append(args, "-p", "127.0.0.1::"+containerPort, image)
-	if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil { //nolint:gosec // fixed docker CLI invocation; name/image are test constants.
-		return "", fmt.Errorf("docker run %s: %w: %s", image, err, strings.TrimSpace(string(out)))
-	}
-	out, err := exec.Command("docker", "port", name, containerPort+"/tcp").CombinedOutput() //nolint:gosec // fixed docker CLI invocation.
-	if err != nil {
-		return "", fmt.Errorf("docker port %s: %w: %s", name, err, strings.TrimSpace(string(out)))
-	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	hostPort := lines[0][strings.LastIndex(lines[0], ":")+1:]
-	if hostPort == "" {
-		return "", fmt.Errorf("docker port %s: unexpected output %q", name, string(out))
-	}
-	return hostPort, nil
 }
 
 func freeLoopbackAddr() (string, error) {
@@ -286,26 +280,23 @@ func request(client *http.Client, method, url, bearer, csrf string, body []byte)
 	return resp.StatusCode, data, nil
 }
 
-func (e *bddEnv) do(t *testing.T, client *http.Client, method, path, bearer, csrf string, body []byte) (int, []byte) {
-	t.Helper()
+func (e *bddEnv) do(client *http.Client, method, path, bearer, csrf string, body []byte) (int, []byte) {
 	if client == nil {
 		client = e.client
 	}
 	status, resp, err := request(client, method, e.baseURL+path, bearer, csrf, body)
-	require.NoError(t, err)
+	Expect(err).NotTo(HaveOccurred())
 	return status, resp
 }
 
-func marshal(t *testing.T, v any) []byte {
-	t.Helper()
+func marshal(v any) []byte {
 	body, err := sonic.Marshal(v)
-	require.NoError(t, err)
+	Expect(err).NotTo(HaveOccurred())
 	return body
 }
 
-func unmarshal(t *testing.T, body []byte, v any) {
-	t.Helper()
-	require.NoError(t, sonic.Unmarshal(body, v), "body: %s", string(body))
+func unmarshal(body []byte, v any) {
+	Expect(sonic.Unmarshal(body, v)).To(Succeed(), "body: %s", string(body))
 }
 
 // sonicUnmarshal is the non-fatal decode used inside polling conditions.
@@ -324,21 +315,20 @@ type loginAttempt struct {
 	pendingID string
 }
 
-func (e *bddEnv) startLogin(t *testing.T) loginAttempt {
-	t.Helper()
+func (e *bddEnv) startLogin() loginAttempt {
 	jar, err := cookiejar.New(nil)
-	require.NoError(t, err)
+	Expect(err).NotTo(HaveOccurred())
 	client := &http.Client{Timeout: 5 * time.Second, Jar: jar}
-	status, body := e.do(t, client, http.MethodPost, "/api/v1/login", "", "",
-		marshal(t, map[string]string{"password": e.password}))
-	require.Equal(t, http.StatusOK, status, "body: %s", string(body))
+	status, body := e.do(client, http.MethodPost, "/api/v1/login", "", "",
+		marshal(map[string]string{"password": e.password}))
+	Expect(status).To(Equal(http.StatusOK), "body: %s", string(body))
 	var out struct {
 		PendingID    string `json:"pending_id"`
 		TOTPRequired bool   `json:"totp_required"`
 	}
-	unmarshal(t, body, &out)
-	require.NotEmpty(t, out.PendingID)
-	require.True(t, out.TOTPRequired)
+	unmarshal(body, &out)
+	Expect(out.PendingID).NotTo(BeEmpty())
+	Expect(out.TOTPRequired).To(BeTrue())
 	return loginAttempt{client: client, pendingID: out.PendingID}
 }
 
@@ -350,24 +340,22 @@ func (e *bddEnv) tryCompleteLogin(attempt loginAttempt, code string) (int, []byt
 	return request(attempt.client, http.MethodPost, e.baseURL+"/api/v1/login/totp", "", "", body)
 }
 
-func (e *bddEnv) completeLogin(t *testing.T, attempt loginAttempt, code string) *session {
-	t.Helper()
+func (e *bddEnv) completeLogin(attempt loginAttempt, code string) *session {
 	status, body, err := e.tryCompleteLogin(attempt, code)
-	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, status, "body: %s", string(body))
+	Expect(err).NotTo(HaveOccurred())
+	Expect(status).To(Equal(http.StatusOK), "body: %s", string(body))
 	var out struct {
 		CSRFToken string `json:"csrf_token"`
 	}
-	unmarshal(t, body, &out)
-	require.NotEmpty(t, out.CSRFToken)
+	unmarshal(body, &out)
+	Expect(out.CSRFToken).NotTo(BeEmpty())
 	return &session{client: attempt.client, csrf: out.CSRFToken}
 }
 
 // login performs the full password + current-TOTP login and returns a
 // cookie-bearing session client with its CSRF token.
-func (e *bddEnv) login(t *testing.T) *session {
-	t.Helper()
-	return e.completeLogin(t, e.startLogin(t), currentTOTP(t, e.totpSecret))
+func (e *bddEnv) login() *session {
+	return e.completeLogin(e.startLogin(), currentTOTP(e.totpSecret))
 }
 
 // totpCode computes the RFC 6238 code independently of pkg/auth so the
@@ -390,21 +378,19 @@ func totpCode(secret string, at time.Time) (string, error) {
 	return fmt.Sprintf("%06d", val%1000000), nil
 }
 
-func currentTOTP(t *testing.T, secret string) string {
-	t.Helper()
+func currentTOTP(secret string) string {
 	code, err := totpCode(secret, time.Now())
-	require.NoError(t, err)
+	Expect(err).NotTo(HaveOccurred())
 	return code
 }
 
 // wrongTOTP returns a 6-digit code that is invalid in every window the
 // server accepts (now-1, now, now+1).
-func wrongTOTP(t *testing.T, secret string) string {
-	t.Helper()
+func wrongTOTP(secret string) string {
 	valid := map[string]bool{}
 	for _, w := range []time.Duration{-30 * time.Second, 0, 30 * time.Second} {
 		code, err := totpCode(secret, time.Now().Add(w))
-		require.NoError(t, err)
+		Expect(err).NotTo(HaveOccurred())
 		valid[code] = true
 	}
 	for i := range 1000000 {
@@ -413,7 +399,7 @@ func wrongTOTP(t *testing.T, secret string) string {
 			return code
 		}
 	}
-	t.Fatal("no invalid TOTP code exists")
+	Fail("no invalid TOTP code exists")
 	return ""
 }
 
@@ -515,14 +501,13 @@ func stringValue(row map[string]any, key string) string {
 }
 
 // ingest posts one batch with the given bearer token and requires success.
-func (e *bddEnv) ingest(t *testing.T, items []map[string]any) []ingestResult {
-	t.Helper()
-	status, body := e.do(t, nil, http.MethodPost, "/api/v1/ingest/events", e.ingestToken, "",
-		marshal(t, map[string]any{"events": items}))
-	require.Equal(t, http.StatusOK, status, "body: %s", string(body))
+func (e *bddEnv) ingest(items []map[string]any) []ingestResult {
+	status, body := e.do(nil, http.MethodPost, "/api/v1/ingest/events", e.ingestToken, "",
+		marshal(map[string]any{"events": items}))
+	Expect(status).To(Equal(http.StatusOK), "body: %s", string(body))
 	var out ingestResponse
-	unmarshal(t, body, &out)
-	require.Len(t, out.Results, len(items))
+	unmarshal(body, &out)
+	Expect(out.Results).To(HaveLen(len(items)))
 	return out.Results
 }
 

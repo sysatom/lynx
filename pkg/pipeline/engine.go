@@ -4,22 +4,21 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"net/http"
-	"strings"
 	"text/template"
 	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/sysatom/lynx/pkg/action"
 	"github.com/sysatom/lynx/pkg/event"
+	"resty.dev/v3"
 )
 
 // Runner executes matching pipelines for a RawEvent.
 type Runner struct {
 	defs   DefinitionStore
 	notify Notifier
-	http   *http.Client
+	http   *resty.Client
 	policy *action.HTTPPolicy
 	runs   RunStore
 }
@@ -44,7 +43,7 @@ func NewRunner(defs DefinitionStore, notify Notifier, policy *action.HTTPPolicy,
 	return &Runner{
 		defs:   defs,
 		notify: notify,
-		http:   &http.Client{Timeout: timeout},
+		http:   resty.New().SetTimeout(timeout),
 		policy: policy,
 		runs:   runs,
 	}
@@ -168,31 +167,18 @@ func (r *Runner) runHTTPRequest(ctx context.Context, step Step, data map[string]
 	if err != nil {
 		return fmt.Errorf("step %s body: %w", step.Name, err)
 	}
-	var bodyReader io.Reader = http.NoBody
+	req := r.http.R().
+		SetContext(ctx).
+		SetHeaders(cfg.Headers)
 	if body != "" {
-		bodyReader = strings.NewReader(body)
+		req.SetBody(body)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, urlStr, bodyReader)
+	resp, err := req.Execute(method, urlStr)
 	if err != nil {
 		return fmt.Errorf("step %s: %w", step.Name, err)
 	}
-	for k, v := range cfg.Headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := r.http.Do(req)
-	if err != nil {
-		return fmt.Errorf("step %s: %w", step.Name, err)
-	}
-	_, copyErr := io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-	closeErr := resp.Body.Close()
-	if copyErr != nil {
-		return fmt.Errorf("step %s: read body: %w", step.Name, copyErr)
-	}
-	if closeErr != nil {
-		return fmt.Errorf("step %s: close body: %w", step.Name, closeErr)
-	}
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("step %s: status %d", step.Name, resp.StatusCode)
+	if resp.StatusCode() >= 300 {
+		return fmt.Errorf("step %s: status %d", step.Name, resp.StatusCode())
 	}
 	return nil
 }

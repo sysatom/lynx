@@ -2,13 +2,10 @@
 package notify
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/smtp"
 	"strings"
 	"sync"
@@ -16,6 +13,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
+	"resty.dev/v3"
 )
 
 // ChannelKind identifies a delivery mechanism.
@@ -49,7 +47,7 @@ type ListChannelsFunc func(ctx context.Context) ([]Channel, error)
 type Service struct {
 	inapp    InAppStore
 	list     ListChannelsFunc
-	client   *http.Client
+	client   *resty.Client
 	mu       sync.Mutex
 	lastSent map[string]time.Time
 	minGap   time.Duration
@@ -60,7 +58,7 @@ func NewService(inapp InAppStore, list ListChannelsFunc) *Service {
 	return &Service{
 		inapp:    inapp,
 		list:     list,
-		client:   &http.Client{Timeout: 10 * time.Second},
+		client:   resty.New().SetTimeout(10 * time.Second),
 		lastSent: map[string]time.Time{},
 		minGap:   2 * time.Second,
 	}
@@ -115,12 +113,8 @@ func (s *Service) deliver(ctx context.Context, ch Channel, title, body string) e
 		if err != nil {
 			return err
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.URL, bytes.NewReader(payload))
-		if err != nil {
-			return err
-		}
-		req.Header.Set("Content-Type", "application/json")
-		return s.doHTTP(req, "webhook")
+		return s.post(ctx, "webhook", cfg.URL,
+			map[string]string{"Content-Type": "application/json"}, payload)
 	case KindNtfy:
 		var cfg struct {
 			URL   string `json:"url"`
@@ -130,12 +124,7 @@ func (s *Service) deliver(ctx context.Context, ch Channel, title, body string) e
 			return fmt.Errorf("ntfy config: %w", err)
 		}
 		endpoint := strings.TrimRight(cfg.URL, "/") + "/" + cfg.Topic
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
-		if err != nil {
-			return err
-		}
-		req.Header.Set("Title", title)
-		return s.doHTTP(req, "ntfy")
+		return s.post(ctx, "ntfy", endpoint, map[string]string{"Title": title}, body)
 	case KindEmail:
 		var cfg struct {
 			SMTP     string `json:"smtp"`
@@ -159,21 +148,19 @@ func (s *Service) deliver(ctx context.Context, ch Channel, title, body string) e
 	}
 }
 
-func (s *Service) doHTTP(req *http.Request, kind string) error {
-	resp, err := s.client.Do(req)
+// post sends one delivery request; any 3xx+ status is a delivery failure.
+// No retries: a retried webhook would duplicate the notification.
+func (s *Service) post(ctx context.Context, kind, url string, headers map[string]string, body any) error {
+	resp, err := s.client.R().
+		SetContext(ctx).
+		SetHeaders(headers).
+		SetBody(body).
+		Post(url)
 	if err != nil {
 		return err
 	}
-	_, copyErr := io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-	closeErr := resp.Body.Close()
-	if copyErr != nil {
-		return fmt.Errorf("%s: read body: %w", kind, copyErr)
-	}
-	if closeErr != nil {
-		return fmt.Errorf("%s: close body: %w", kind, closeErr)
-	}
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("%s status %d", kind, resp.StatusCode)
+	if resp.StatusCode() >= 300 {
+		return fmt.Errorf("%s status %d", kind, resp.StatusCode())
 	}
 	return nil
 }

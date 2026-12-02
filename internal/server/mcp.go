@@ -1,108 +1,142 @@
 package server
 
 import (
+	"context"
+	"net/http"
 	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/adaptor"
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/sysatom/lynx/pkg/event"
 )
 
-var mcpTools = []fiber.Map{
-	{"name": "list_events", "description": "List recent Events"},
-	{"name": "list_pipelines", "description": "List pipelines"},
-	{"name": "trigger_pipeline", "description": "Load a RawEvent by id and run matching pipelines", "params": []string{"raw_event_id"}},
-}
-
-// Minimal JSON-RPC-ish MCP surface for external agents.
+// handleMCP serves the MCP surface via the official Go SDK's Streamable
+// HTTP transport (stateless), behind the ingest-token-or-session middleware.
+// The SDK handles initialize / tools/list / tools/call JSON-RPC; Lynx only
+// registers its three tools.
 func (a *App) handleMCP(c fiber.Ctx) error {
-	if c.Method() == fiber.MethodGet {
-		return c.JSON(fiber.Map{
-			"name":    "lynx",
-			"version": "0.1.0",
-			"tools":   mcpTools,
-		})
+	switch c.Method() {
+	case http.MethodGet, http.MethodDelete:
+		return fiber.NewError(fiber.StatusMethodNotAllowed, "MCP Streamable HTTP requires POST")
 	}
-	var req struct {
-		Method string         `json:"method"`
-		Params map[string]any `json:"params"`
-	}
-	if err := sonic.Unmarshal(c.Body(), &req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid json")
-	}
-	switch req.Method {
-	case "tools/list":
-		return c.JSON(fiber.Map{"tools": mcpTools})
-	case "tools/call":
-		name, _ := req.Params["name"].(string)
-		switch name {
-		case "list_events":
-			until := time.Now().UTC()
-			since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
-			items, err := a.store.ListEvents(c.Context(), event.ListEventsQuery{Since: since, Until: until, Limit: 20})
-			if err != nil {
-				return err
-			}
-			return c.JSON(fiber.Map{"content": items})
-		case "list_pipelines":
-			items, err := a.store.ListPipelines(c.Context())
-			if err != nil {
-				return err
-			}
-			return c.JSON(fiber.Map{"content": items})
-		case "trigger_pipeline":
-			return a.mcpTriggerPipeline(c, req.Params)
-		default:
-			return fiber.NewError(fiber.StatusBadRequest, "unknown tool")
-		}
-	default:
-		return fiber.NewError(fiber.StatusBadRequest, "unknown method")
-	}
+	handler := mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server {
+		return a.newMCPServer()
+	}, &mcpsdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
+	return adaptor.HTTPHandler(handler)(c)
 }
 
-func (a *App) mcpTriggerPipeline(c fiber.Ctx, params map[string]any) error {
-	id := mcpStringParam(params, "raw_event_id")
-	if id == "" {
-		return fiber.NewError(fiber.StatusBadRequest, "raw_event_id required")
-	}
-	re, err := a.store.GetRawEvent(c.Context(), id)
+func (a *App) newMCPServer() *mcpsdk.Server {
+	srv := mcpsdk.NewServer(&mcpsdk.Implementation{
+		Name:    "lynx",
+		Version: "0.1.0",
+	}, &mcpsdk.ServerOptions{
+		Instructions: "Lynx event hub. Tools list projected Events and pipelines, and re-run pipelines for a stored RawEvent.",
+	})
+	srv.AddTool(&mcpsdk.Tool{
+		Name:        "list_events",
+		Description: "List recent Events",
+		InputSchema: mcpEmptyInputSchema(),
+	}, a.mcpListEvents)
+	srv.AddTool(&mcpsdk.Tool{
+		Name:        "list_pipelines",
+		Description: "List pipelines",
+		InputSchema: mcpEmptyInputSchema(),
+	}, a.mcpListPipelines)
+	srv.AddTool(&mcpsdk.Tool{
+		Name:        "trigger_pipeline",
+		Description: "Load a RawEvent by id and run matching pipelines",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"raw_event_id": map[string]any{"type": "string", "description": "RawEvent id"},
+			},
+			"required": []string{"raw_event_id"},
+		},
+	}, a.mcpTriggerPipelineTool)
+	return srv
+}
+
+func mcpEmptyInputSchema() map[string]any {
+	return map[string]any{"type": "object", "properties": map[string]any{}}
+}
+
+func (a *App) mcpListEvents(ctx context.Context, _ *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
+	until := time.Now().UTC()
+	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
+	items, err := a.store.ListEvents(ctx, event.ListEventsQuery{Since: since, Until: until, Limit: 20})
 	if err != nil {
-		return err
+		return mcpToolError("list events: " + err.Error()), nil
+	}
+	return mcpToolOK(map[string]any{"events": items})
+}
+
+func (a *App) mcpListPipelines(ctx context.Context, _ *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
+	items, err := a.store.ListPipelines(ctx)
+	if err != nil {
+		return mcpToolError("list pipelines: " + err.Error()), nil
+	}
+	return mcpToolOK(map[string]any{"pipelines": items})
+}
+
+func (a *App) mcpTriggerPipelineTool(ctx context.Context, req *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
+	var args struct {
+		RawEventID string `json:"raw_event_id"`
+	}
+	if req != nil && req.Params != nil && len(req.Params.Arguments) > 0 {
+		if err := sonic.Unmarshal(req.Params.Arguments, &args); err != nil {
+			return mcpToolError("arguments must be a JSON object"), nil
+		}
+	}
+	if args.RawEventID == "" {
+		return mcpToolError("raw_event_id required"), nil
+	}
+	re, err := a.store.GetRawEvent(ctx, args.RawEventID)
+	if err != nil {
+		return mcpToolError("get raw event: " + err.Error()), nil
 	}
 	if re == nil {
-		return fiber.NewError(fiber.StatusNotFound, "raw event not found")
+		return mcpToolError("raw event not found"), nil
 	}
 	if a.runner == nil {
-		return fiber.NewError(fiber.StatusInternalServerError, "pipeline runner unavailable")
+		return mcpToolError("pipeline runner unavailable"), nil
 	}
-	result, err := a.runner.HandleRawEvent(c.Context(), *re)
+	result, err := a.runner.HandleRawEvent(ctx, *re)
 	if err != nil {
-		return err
+		return mcpToolError("run pipelines: " + err.Error()), nil
 	}
-	failed := make([]fiber.Map, 0, len(result.Failed))
+	failed := make([]map[string]any, 0, len(result.Failed))
 	for _, f := range result.Failed {
 		errMsg := ""
 		if f.Err != nil {
 			errMsg = f.Err.Error()
 		}
-		failed = append(failed, fiber.Map{"pipeline": f.PipelineName, "error": errMsg})
+		failed = append(failed, map[string]any{"pipeline": f.PipelineName, "error": errMsg})
 		if a.outbox != nil {
-			if derr := a.outbox.PublishDLQ(c.Context(), f.PipelineName, f.RawEventID, errMsg); derr != nil {
-				return derr
+			if derr := a.outbox.PublishDLQ(ctx, f.PipelineName, f.RawEventID, errMsg); derr != nil {
+				return mcpToolError("publish dlq: " + derr.Error()), nil
 			}
 		}
 	}
-	return c.JSON(fiber.Map{"ok": true, "raw_event_id": id, "failed": failed})
+	return mcpToolOK(map[string]any{"ok": true, "raw_event_id": args.RawEventID, "failed": failed})
 }
 
-func mcpStringParam(params map[string]any, key string) string {
-	if v, ok := params[key].(string); ok && v != "" {
-		return v
+// mcpToolOK marshals payload as both the text content and structured content.
+func mcpToolOK(payload map[string]any) (*mcpsdk.CallToolResult, error) {
+	raw, err := sonic.Marshal(payload)
+	if err != nil {
+		return mcpToolError("marshal result: " + err.Error()), nil
 	}
-	args, _ := params["arguments"].(map[string]any)
-	if args == nil {
-		return ""
+	return &mcpsdk.CallToolResult{
+		Content:           []mcpsdk.Content{&mcpsdk.TextContent{Text: string(raw)}},
+		StructuredContent: payload,
+	}, nil
+}
+
+func mcpToolError(msg string) *mcpsdk.CallToolResult {
+	return &mcpsdk.CallToolResult{
+		Content: []mcpsdk.Content{&mcpsdk.TextContent{Text: msg}},
+		IsError: true,
 	}
-	v, _ := args[key].(string)
-	return v
 }

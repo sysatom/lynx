@@ -122,6 +122,19 @@ func TestHealthPage_RendersCounters(t *testing.T) {
 	require.Contains(t, html, ">2<")
 	require.Contains(t, html, ">10<")
 	require.Contains(t, html, ">9<")
+	require.Contains(t, html, "No recent errors")
+}
+
+func TestHealthPage_RendersRecentErrors(t *testing.T) {
+	var buf bytes.Buffer
+	page := HealthPage(HealthPageData{RecentErrors: []HealthErrorRow{
+		{Time: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), Message: "outbox drain failed", Caller: "outbox.go:99"},
+	}})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "Recent errors")
+	require.Contains(t, html, "outbox drain failed")
+	require.Contains(t, html, "outbox.go:99")
 }
 
 func TestPipelinesPage_ShowsEmptyStateWhenNoPipelines(t *testing.T) {

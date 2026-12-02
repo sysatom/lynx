@@ -43,3 +43,14 @@ github:
 
 mcp:
   enabled: false
+
+log:
+  level: "info" # debug, info, warn, error, fatal, panic
+  caller: false
+  stack_trace: false
+  json_output: false
+  file_log: false
+  file_log_path: ""
+  # module_level: { server: "debug", outbox: "warn" }
+  # sampling: { burst: 100, period: 1 }
+  # rotation: { max_size: 100, max_age: 7, max_backups: 3, compress: true }

@@ -2,30 +2,29 @@
 package exporter
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"io"
-	"net/http"
 	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/sysatom/lynx/pkg/event"
+	"resty.dev/v3"
 )
 
 // Client posts ingest items to a lynx server.
 type Client struct {
-	BaseURL    string
-	Token      string
-	HTTPClient *http.Client
+	BaseURL string
+	Token   string
+
+	rc *resty.Client
 }
 
 // NewClient constructs an ingest client.
 func NewClient(baseURL, token string) *Client {
 	return &Client{
-		BaseURL:    baseURL,
-		Token:      token,
-		HTTPClient: &http.Client{Timeout: 30 * time.Second},
+		BaseURL: baseURL,
+		Token:   token,
+		rc:      resty.New().SetTimeout(30 * time.Second),
 	}
 }
 
@@ -43,20 +42,18 @@ func (c *Client) Ingest(ctx context.Context, items ...event.IngestItem) ([]event
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+"/api/v1/ingest/events", bytes.NewReader(body))
+	resp, err := c.rc.R().
+		SetContext(ctx).
+		SetHeader("Authorization", "Bearer "+c.Token).
+		SetHeader("Content-Type", "application/json").
+		SetBody(body).
+		Post(c.BaseURL + "/api/v1/ingest/events")
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.HTTPClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("ingest status %d: %s", resp.StatusCode, string(raw))
+	raw := resp.Bytes()
+	if resp.StatusCode() >= 300 {
+		return nil, fmt.Errorf("ingest status %d: %s", resp.StatusCode(), string(raw))
 	}
 	var out ingestResponse
 	if err := sonic.Unmarshal(raw, &out); err != nil {

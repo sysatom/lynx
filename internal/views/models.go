@@ -151,12 +151,20 @@ type NotificationsPageData struct {
 	Rows      []NotificationRow
 }
 
+// HealthErrorRow is one recent error-log entry shown on the health page.
+type HealthErrorRow struct {
+	Time    time.Time
+	Message string
+	Caller  string
+}
+
 // HealthPageData is the health page model.
 type HealthPageData struct {
-	CSRFToken   string
-	OutboxDepth int64
-	RawEvents   int64
-	Events      int64
+	CSRFToken    string
+	OutboxDepth  int64
+	RawEvents    int64
+	Events       int64
+	RecentErrors []HealthErrorRow
 }
 
 // TokenRow is safe API token metadata for display.

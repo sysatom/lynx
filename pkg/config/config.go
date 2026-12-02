@@ -1,84 +1,113 @@
-// Package config loads lynx.yaml runtime configuration.
+// Package config loads lynx.yaml runtime configuration via Viper.
 package config
 
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
-	"github.com/goccy/go-yaml"
+	"github.com/spf13/viper"
 )
 
 // Config is the root runtime configuration.
 type Config struct {
-	Listen         string         `yaml:"listen"`
-	TrustedProxies []string       `yaml:"trusted_proxies"`
-	AllowedHosts   []string       `yaml:"allowed_hosts"`
-	Postgres       PostgresConfig `yaml:"postgres"`
-	Redis          RedisConfig    `yaml:"redis"`
-	Security       SecurityConfig `yaml:"security"`
-	Retention      RetentionConfig `yaml:"retention"`
-	Ingest         IngestConfig   `yaml:"ingest"`
-	Panel          PanelConfig    `yaml:"panel"`
-	Action         ActionConfig   `yaml:"action"`
-	GitHub         GitHubConfig   `yaml:"github"`
-	MCP            MCPConfig      `yaml:"mcp"`
+	Listen         string          `json:"listen" yaml:"listen" mapstructure:"listen"`
+	TrustedProxies []string        `json:"trusted_proxies" yaml:"trusted_proxies" mapstructure:"trusted_proxies"`
+	AllowedHosts   []string        `json:"allowed_hosts" yaml:"allowed_hosts" mapstructure:"allowed_hosts"`
+	Postgres       PostgresConfig  `json:"postgres" yaml:"postgres" mapstructure:"postgres"`
+	Redis          RedisConfig     `json:"redis" yaml:"redis" mapstructure:"redis"`
+	Security       SecurityConfig  `json:"security" yaml:"security" mapstructure:"security"`
+	Retention      RetentionConfig `json:"retention" yaml:"retention" mapstructure:"retention"`
+	Ingest         IngestConfig    `json:"ingest" yaml:"ingest" mapstructure:"ingest"`
+	Panel          PanelConfig     `json:"panel" yaml:"panel" mapstructure:"panel"`
+	Action         ActionConfig    `json:"action" yaml:"action" mapstructure:"action"`
+	GitHub         GitHubConfig    `json:"github" yaml:"github" mapstructure:"github"`
+	MCP            MCPConfig       `json:"mcp" yaml:"mcp" mapstructure:"mcp"`
+	Log            LogConfig       `json:"log" yaml:"log" mapstructure:"log"`
 }
 
 // PostgresConfig holds database DSN settings.
 type PostgresConfig struct {
-	DSN string `yaml:"dsn"`
+	DSN string `json:"dsn" yaml:"dsn" mapstructure:"dsn"`
 }
 
 // RedisConfig holds Redis connection settings.
 type RedisConfig struct {
-	Addr     string `yaml:"addr"`
-	Password string `yaml:"password"`
-	DB       int    `yaml:"db"`
+	Addr     string `json:"addr" yaml:"addr" mapstructure:"addr"`
+	Password string `json:"password" yaml:"password" mapstructure:"password"`
+	DB       int    `json:"db" yaml:"db" mapstructure:"db"`
 }
 
 // SecurityConfig holds auth and crypto settings.
 type SecurityConfig struct {
-	MasterKeyEnv string `yaml:"master_key_env"`
+	MasterKeyEnv string `json:"master_key_env" yaml:"master_key_env" mapstructure:"master_key_env"`
 }
 
 // RetentionConfig holds Event TTL. RawEvent does not expire by default.
 type RetentionConfig struct {
-	EventDays int `yaml:"event_days"`
+	EventDays int `json:"event_days" yaml:"event_days" mapstructure:"event_days"`
 }
 
 // IngestConfig holds ingest limits.
 type IngestConfig struct {
-	MaxBodyBytes   int64   `yaml:"max_body_bytes"`
-	MaxBatch       int     `yaml:"max_batch"`
-	RatePerMinute  float64 `yaml:"rate_per_minute"`
-	MaxPayloadJSON int     `yaml:"max_payload_json"`
+	MaxBodyBytes   int64   `json:"max_body_bytes" yaml:"max_body_bytes" mapstructure:"max_body_bytes"`
+	MaxBatch       int     `json:"max_batch" yaml:"max_batch" mapstructure:"max_batch"`
+	RatePerMinute  float64 `json:"rate_per_minute" yaml:"rate_per_minute" mapstructure:"rate_per_minute"`
+	MaxPayloadJSON int     `json:"max_payload_json" yaml:"max_payload_json" mapstructure:"max_payload_json"`
 }
 
 // PanelConfig holds UI list defaults.
 type PanelConfig struct {
-	DefaultDays int `yaml:"default_days"`
+	DefaultDays int `json:"default_days" yaml:"default_days" mapstructure:"default_days"`
 }
 
 // ActionConfig holds http_request SSRF policy.
 type ActionConfig struct {
-	HTTPAllowCIDRs []string `yaml:"http_allow_cidrs"`
-	HTTPAllowHosts []string `yaml:"http_allow_hosts"`
-	HTTPTimeout    string   `yaml:"http_timeout"`
+	HTTPAllowCIDRs []string `json:"http_allow_cidrs" yaml:"http_allow_cidrs" mapstructure:"http_allow_cidrs"`
+	HTTPAllowHosts []string `json:"http_allow_hosts" yaml:"http_allow_hosts" mapstructure:"http_allow_hosts"`
+	HTTPTimeout    string   `json:"http_timeout" yaml:"http_timeout" mapstructure:"http_timeout"`
 }
 
 // GitHubConfig holds OAuth app settings (M3).
 type GitHubConfig struct {
-	Enabled      bool   `yaml:"enabled"`
-	ClientID     string `yaml:"client_id"`
-	ClientSecret string `yaml:"client_secret"`
-	WebhookSecret string `yaml:"webhook_secret"`
-	RedirectURL  string `yaml:"redirect_url"`
+	Enabled       bool   `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+	ClientID      string `json:"client_id" yaml:"client_id" mapstructure:"client_id"`
+	ClientSecret  string `json:"client_secret" yaml:"client_secret" mapstructure:"client_secret"`
+	WebhookSecret string `json:"webhook_secret" yaml:"webhook_secret" mapstructure:"webhook_secret"`
+	RedirectURL   string `json:"redirect_url" yaml:"redirect_url" mapstructure:"redirect_url"`
 }
 
 // MCPConfig toggles the MCP surface.
 type MCPConfig struct {
-	Enabled bool `yaml:"enabled"`
+	Enabled bool `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+}
+
+// LogConfig holds structured logging settings consumed by pkg/flog.
+type LogConfig struct {
+	Level       string            `json:"level" yaml:"level" mapstructure:"level"`
+	Caller      bool              `json:"caller" yaml:"caller" mapstructure:"caller"`
+	StackTrace  bool              `json:"stack_trace" yaml:"stack_trace" mapstructure:"stack_trace"`
+	JSONOutput  bool              `json:"json_output" yaml:"json_output" mapstructure:"json_output"`
+	FileLog     bool              `json:"file_log" yaml:"file_log" mapstructure:"file_log"`
+	FileLogPath string            `json:"file_log_path" yaml:"file_log_path" mapstructure:"file_log_path"`
+	ModuleLevel map[string]string `json:"module_level" yaml:"module_level" mapstructure:"module_level"`
+	Sampling    *LogSampling      `json:"sampling" yaml:"sampling" mapstructure:"sampling"`
+	Rotation    *LogRotation      `json:"rotation" yaml:"rotation" mapstructure:"rotation"`
+}
+
+// LogSampling configures burst sampling for high-frequency log points.
+type LogSampling struct {
+	Burst  int `json:"burst" yaml:"burst" mapstructure:"burst"`
+	Period int `json:"period" yaml:"period" mapstructure:"period"` // seconds
+}
+
+// LogRotation configures log file rotation using lumberjack.
+type LogRotation struct {
+	MaxSize    int  `json:"max_size" yaml:"max_size" mapstructure:"max_size"`
+	MaxAge     int  `json:"max_age" yaml:"max_age" mapstructure:"max_age"`
+	MaxBackups int  `json:"max_backups" yaml:"max_backups" mapstructure:"max_backups"`
+	Compress   bool `json:"compress" yaml:"compress" mapstructure:"compress"`
 }
 
 // Default returns sane LAN defaults.
@@ -109,32 +138,60 @@ func Default() Config {
 		Action: ActionConfig{
 			HTTPTimeout: "10s",
 		},
+		Log: LogConfig{
+			Level: "info",
+		},
 	}
 }
 
-// Load reads path or returns Default if missing.
+// Load reads path via Viper (with ${VAR} env expansion in the file) or
+// returns Default if the file is missing.
 func Load(path string) (Config, error) {
 	cfg := Default()
-	data, err := os.ReadFile(path) //nolint:gosec // path is operator-provided config
-	if err != nil {
+	if path == "" {
+		return cfg.normalize(), nil
+	}
+	v := viper.New()
+	v.SetConfigFile(path)
+	if err := v.ReadInConfig(); err != nil {
 		if os.IsNotExist(err) {
-			return cfg, nil
+			return cfg.normalize(), nil
 		}
 		return cfg, fmt.Errorf("read config: %w", err)
 	}
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
+	if err := expandConfigFileEnv(v, path); err != nil {
+		return cfg, fmt.Errorf("expand config env: %w", err)
+	}
+	if err := v.Unmarshal(&cfg); err != nil {
 		return cfg, fmt.Errorf("parse config: %w", err)
 	}
-	if cfg.Retention.EventDays <= 0 {
-		cfg.Retention.EventDays = 60
+	return cfg.normalize(), nil
+}
+
+// expandConfigFileEnv re-reads the config file with ${VAR} / $VAR substituted
+// from the process environment so secrets need not be committed in plaintext.
+func expandConfigFileEnv(v *viper.Viper, path string) error {
+	raw, err := os.ReadFile(path) //nolint:gosec // path is operator-provided config
+	if err != nil {
+		return err
 	}
-	if cfg.Panel.DefaultDays <= 0 {
-		cfg.Panel.DefaultDays = 7
+	return v.ReadConfig(strings.NewReader(os.ExpandEnv(string(raw))))
+}
+
+func (c Config) normalize() Config {
+	if c.Retention.EventDays <= 0 {
+		c.Retention.EventDays = 60
 	}
-	if cfg.Panel.DefaultDays > cfg.Retention.EventDays {
-		cfg.Panel.DefaultDays = cfg.Retention.EventDays
+	if c.Panel.DefaultDays <= 0 {
+		c.Panel.DefaultDays = 7
 	}
-	return cfg, nil
+	if c.Panel.DefaultDays > c.Retention.EventDays {
+		c.Panel.DefaultDays = c.Retention.EventDays
+	}
+	if c.Log.Level == "" {
+		c.Log.Level = "info"
+	}
+	return c
 }
 
 // HTTPTimeoutDuration parses action HTTP timeout.

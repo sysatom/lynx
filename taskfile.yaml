@@ -87,6 +87,16 @@ tasks:
     cmds:
       - go tool gotestsum --format testname -- -short -count=1 ./...
 
+  test:specs:
+    desc: Run Ginkgo BDD acceptance tests (requires Docker)
+    cmds:
+      - go tool ginkgo -v --fail-fast --tags integration ./tests/specs/...
+
+  test:specs:ci:
+    desc: Run BDD tests for CI with JUnit output
+    cmds:
+      - go tool ginkgo --fail-fast --junit-report=specs-report.xml --tags integration ./tests/specs/...
+
   ent:
     desc: Generate Ent code (use Go 1.26 if entc fails on Go 1.27)
     cmds:

@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
 	"time"
 
 	"github.com/ThreeDotsLabs/watermill"
@@ -13,6 +12,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
@@ -33,7 +33,7 @@ func NewRedisOutbox(rdb *redis.Client) (*RedisOutbox, error) {
 	pub, err := redisstream.NewPublisher(redisstream.PublisherConfig{
 		Client:     rdb,
 		Marshaller: redisstream.DefaultMarshallerUnmarshaller{},
-	}, watermill.NopLogger{})
+	}, flog.WatermillLogger)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,8 @@ func (d *OutboxDrainer) Run(ctx context.Context) error {
 			return ctx.Err()
 		case <-t.C:
 			if err := d.drainOnce(ctx); err != nil && ctx.Err() == nil {
-				log.Printf("outbox drain: %v", err)
+				// Sampled: a failing drain retries every tick and would flood the log.
+				flog.Sampled().Error().Err(err).Msg("outbox drain")
 			}
 		}
 	}
@@ -136,7 +137,7 @@ func NewOutboxWorker(rdb *redis.Client, events *event.Service, runner *pipeline.
 		Unmarshaller:  redisstream.DefaultMarshallerUnmarshaller{},
 		ConsumerGroup: "lynx",
 		Consumer:      "worker-1",
-	}, watermill.NopLogger{})
+	}, flog.WatermillLogger)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +159,7 @@ func (w *OutboxWorker) Run(ctx context.Context) error {
 				return nil
 			}
 			if err := w.handle(ctx, msg); err != nil {
-				log.Printf("outbox handle: %v", err)
+				flog.Module("outbox").Error().Err(err).Msg("outbox handle")
 				msg.Nack()
 				continue
 			}

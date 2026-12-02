@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/internal/views"
 	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/flog"
 )
 
 const eventsPageLimit = 50
@@ -216,11 +217,18 @@ func (a *App) handleHealthPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	errRows := make([]views.HealthErrorRow, 0)
+	for _, entry := range flog.RecentErrors() {
+		errRows = append(errRows, views.HealthErrorRow{
+			Time: entry.Time, Message: entry.Message, Caller: entry.Caller,
+		})
+	}
 	return a.render(c, views.HealthPage(views.HealthPageData{
-		CSRFToken:   csrfFromLocals(c),
-		OutboxDepth: depth,
-		RawEvents:   rawN,
-		Events:      evN,
+		CSRFToken:    csrfFromLocals(c),
+		OutboxDepth:  depth,
+		RawEvents:    rawN,
+		Events:       evN,
+		RecentErrors: errRows,
 	}))
 }
 

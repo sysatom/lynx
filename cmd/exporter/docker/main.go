@@ -10,7 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"sync/atomic"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/exporter"
+	"github.com/sysatom/lynx/pkg/flog"
 	_ "go.uber.org/automaxprocs"
 	"go.uber.org/fx"
 )
@@ -37,13 +37,14 @@ type dockerEvent struct {
 }
 
 func main() {
+	flog.Init(flog.Config{Level: os.Getenv("LYNX_LOG_LEVEL")})
 	app := fx.New(
-		fx.NopLogger,
+		fx.WithLogger(flog.NewFxLogger),
 		fx.Provide(newClient),
 		fx.Invoke(runExporter),
 	)
 	if err := app.Err(); err != nil {
-		log.Fatal(err)
+		flog.Fatal("%v", err)
 	}
 	app.Run()
 }
@@ -67,14 +68,14 @@ func runExporter(lc fx.Lifecycle, cli *exporter.Client, shutdowner fx.Shutdowner
 					return
 				}
 				if err != nil {
-					log.Println(err)
+					flog.Err(err)
 					if err := shutdowner.Shutdown(fx.ExitCode(1)); err != nil {
-						log.Printf("shutdown: %v", err)
+						flog.ErrFields(err, "shutdown", nil)
 					}
 					return
 				}
 				if err := shutdowner.Shutdown(); err != nil {
-					log.Printf("shutdown: %v", err)
+					flog.ErrFields(err, "shutdown", nil)
 				}
 			}()
 			return nil
@@ -99,7 +100,7 @@ func run(ctx context.Context, cli *exporter.Client) error {
 		if ctx.Err() != nil {
 			return nil
 		}
-		log.Printf("docker api unavailable (%v); falling back to stdin JSON lines", err)
+		flog.Warn("docker api unavailable (%v); falling back to stdin JSON lines", err)
 		if err := runStdin(ctx, cli); err != nil {
 			return fmt.Errorf("stdin: %w", err)
 		}
@@ -108,7 +109,7 @@ func run(ctx context.Context, cli *exporter.Client) error {
 }
 
 func runStdin(ctx context.Context, cli *exporter.Client) error {
-	log.Println("lynx-exporter-docker reading docker events JSON from stdin")
+	flog.Info("lynx-exporter-docker reading docker events JSON from stdin")
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 	for sc.Scan() {
@@ -123,11 +124,11 @@ func runStdin(ctx context.Context, cli *exporter.Client) error {
 		}
 		var msg dockerEvent
 		if err := sonic.Unmarshal(line, &msg); err != nil {
-			log.Printf("skip: %v", err)
+			flog.ErrFields(err, "skip docker event", nil)
 			continue
 		}
 		if err := ingestDocker(ctx, cli, msg); err != nil {
-			log.Printf("ingest: %v", err)
+			flog.ErrFields(err, "ingest docker event", nil)
 		}
 	}
 	return sc.Err()

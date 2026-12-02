@@ -1,11 +1,13 @@
+//go:build integration
+
 package specs
 
 import (
 	"net/http"
-	"testing"
 	"time"
 
-	"github.com/stretchr/testify/require"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 )
 
 type healthJSON struct {
@@ -13,102 +15,103 @@ type healthJSON struct {
 	Events    int64 `json:"events"`
 }
 
-func (e *bddEnv) health(t *testing.T) healthJSON {
-	t.Helper()
-	status, body := e.do(t, nil, http.MethodGet, "/healthz", "", "", nil)
-	require.Equal(t, http.StatusOK, status, "body: %s", string(body))
+func (e *bddEnv) health() healthJSON {
+	status, body := e.do(nil, http.MethodGet, "/healthz", "", "", nil)
+	Expect(status).To(Equal(http.StatusOK), "body: %s", string(body))
 	var out healthJSON
-	unmarshal(t, body, &out)
+	unmarshal(body, &out)
 	return out
 }
 
-// TestIngest_ProjectsEvent_Behavior verifies the ingest -> Event path:
-// a token-authenticated batch persists RawEvents, the asynchronous outbox
-// worker projects each new RawEvent to a 1:1 Event, and re-ingesting the
-// same (source, external_id) is idempotent.
-func TestIngest_ProjectsEvent_Behavior(t *testing.T) {
-	e := requireBDD(t)
-	sess := e.login(t)
-	before := e.health(t)
+var _ = Describe("Ingest: RawEvent persistence and Event projection", func() {
+	It("persists RawEvents idempotently and projects each to a 1:1 Event", func() {
+		e := shared
+		sess := e.login()
+		before := e.health()
 
-	suffix := uniqueSuffix()
-	source := "bdd-" + suffix
-	eventType := "bdd.projection." + suffix
-	title := "BDD projection " + suffix
+		suffix := uniqueSuffix()
+		source := "bdd-" + suffix
+		eventType := "bdd.projection." + suffix
+		title := "BDD projection " + suffix
 
-	// Ingest requires a valid bearer token.
-	status, _ := e.do(t, nil, http.MethodPost, "/api/v1/ingest/events", "", "",
-		marshal(t, map[string]any{"events": []map[string]any{ingestItem(source, "ext-1", eventType, title, map[string]any{"message": "hello"})}}))
-	require.Equal(t, http.StatusUnauthorized, status)
-	status, _ = e.do(t, nil, http.MethodPost, "/api/v1/ingest/events", "not-a-real-token", "",
-		marshal(t, map[string]any{"events": []map[string]any{ingestItem(source, "ext-1", eventType, title, map[string]any{"message": "hello"})}}))
-	require.Equal(t, http.StatusUnauthorized, status)
+		// Ingest requires a valid bearer token.
+		status, _ := e.do(nil, http.MethodPost, "/api/v1/ingest/events", "", "",
+			marshal(map[string]any{"events": []map[string]any{ingestItem(source, "ext-1", eventType, title, map[string]any{"message": "hello"})}}))
+		Expect(status).To(Equal(http.StatusUnauthorized))
+		status, _ = e.do(nil, http.MethodPost, "/api/v1/ingest/events", "not-a-real-token", "",
+			marshal(map[string]any{"events": []map[string]any{ingestItem(source, "ext-1", eventType, title, map[string]any{"message": "hello"})}}))
+		Expect(status).To(Equal(http.StatusUnauthorized))
 
-	// Malformed and invalid batches are rejected before anything persists.
-	status, _ = e.do(t, nil, http.MethodPost, "/api/v1/ingest/events", e.ingestToken, "", []byte(`{"events": [`))
-	require.Equal(t, http.StatusBadRequest, status)
-	status, _ = e.do(t, nil, http.MethodPost, "/api/v1/ingest/events", e.ingestToken, "",
-		marshal(t, map[string]any{"events": []map[string]any{}}))
-	require.Equal(t, http.StatusBadRequest, status)
-	status, _ = e.do(t, nil, http.MethodPost, "/api/v1/ingest/events", e.ingestToken, "",
-		marshal(t, map[string]any{"events": []map[string]any{ingestItem(source, "", eventType, title, map[string]any{})}}))
-	require.Equal(t, http.StatusBadRequest, status, "missing external_id must be rejected")
+		// Malformed and invalid batches are rejected before anything persists.
+		status, _ = e.do(nil, http.MethodPost, "/api/v1/ingest/events", e.ingestToken, "", []byte(`{"events": [`))
+		Expect(status).To(Equal(http.StatusBadRequest))
+		status, _ = e.do(nil, http.MethodPost, "/api/v1/ingest/events", e.ingestToken, "",
+			marshal(map[string]any{"events": []map[string]any{}}))
+		Expect(status).To(Equal(http.StatusBadRequest))
+		status, _ = e.do(nil, http.MethodPost, "/api/v1/ingest/events", e.ingestToken, "",
+			marshal(map[string]any{"events": []map[string]any{ingestItem(source, "", eventType, title, map[string]any{})}}))
+		Expect(status).To(Equal(http.StatusBadRequest), "missing external_id must be rejected")
 
-	// A two-item batch: one with an explicit title, one relying on the
-	// Catalog default for demo.ping.
-	results := e.ingest(t, []map[string]any{
-		ingestItem(source, "ext-1", eventType, title, map[string]any{"message": "hello", "marker": suffix}),
-		ingestItem(source, "ext-2", "demo.ping", "", map[string]any{}),
-	})
-	require.True(t, results[0].Created)
-	require.True(t, results[1].Created)
-	require.NotEmpty(t, results[0].RawEventID)
-	require.NotEmpty(t, results[1].RawEventID)
-	require.NotEqual(t, results[0].RawEventID, results[1].RawEventID)
+		// A two-item batch: one with an explicit title, one relying on the
+		// Catalog default for demo.ping.
+		results := e.ingest([]map[string]any{
+			ingestItem(source, "ext-1", eventType, title, map[string]any{"message": "hello", "marker": suffix}),
+			ingestItem(source, "ext-2", "demo.ping", "", map[string]any{}),
+		})
+		Expect(results[0].Created).To(BeTrue())
+		Expect(results[1].Created).To(BeTrue())
+		Expect(results[0].RawEventID).NotTo(BeEmpty())
+		Expect(results[1].RawEventID).NotTo(BeEmpty())
+		Expect(results[0].RawEventID).NotTo(Equal(results[1].RawEventID))
 
-	// Re-ingesting the same (source, external_id) returns the original
-	// RawEvent without creating a duplicate.
-	duplicate := e.ingest(t, []map[string]any{
-		ingestItem(source, "ext-1", eventType, title, map[string]any{"message": "hello", "marker": suffix}),
-	})
-	require.False(t, duplicate[0].Created)
-	require.Equal(t, results[0].RawEventID, duplicate[0].RawEventID)
-	require.Equal(t, before.RawEvents+2, e.health(t).RawEvents,
-		"exactly the two unique RawEvents persist; the duplicate adds none")
+		// Re-ingesting the same (source, external_id) returns the original
+		// RawEvent without creating a duplicate.
+		duplicate := e.ingest([]map[string]any{
+			ingestItem(source, "ext-1", eventType, title, map[string]any{"message": "hello", "marker": suffix}),
+		})
+		Expect(duplicate[0].Created).To(BeFalse())
+		Expect(duplicate[0].RawEventID).To(Equal(results[0].RawEventID))
+		Expect(e.health().RawEvents).To(Equal(before.RawEvents+2),
+			"exactly the two unique RawEvents persist; the duplicate adds none")
 
-	// The outbox worker projects each RawEvent to an Event asynchronously.
-	var projected, catalogued EventJSON
-	require.Eventually(t, func() bool {
-		var ok bool
-		projected, ok = e.findEvent(sess.client, results[0].RawEventID)
-		return ok
-	}, 15*time.Second, 200*time.Millisecond, "ingested RawEvent is projected to an Event")
-	require.Equal(t, eventType, projected.Type)
-	require.Equal(t, title, projected.Title, "explicit ingest title wins over the Catalog template")
-	require.Equal(t, "info", projected.Severity)
-	require.Equal(t, "unread", projected.Status)
+		// The outbox worker projects each RawEvent to an Event asynchronously.
+		var projected EventJSON
+		Eventually(func() bool {
+			var ok bool
+			projected, ok = e.findEvent(sess.client, results[0].RawEventID)
+			return ok
+		}).WithTimeout(15*time.Second).WithPolling(200*time.Millisecond).
+			Should(BeTrue(), "ingested RawEvent is projected to an Event")
+		Expect(projected.Type).To(Equal(eventType))
+		Expect(projected.Title).To(Equal(title), "explicit ingest title wins over the Catalog template")
+		Expect(projected.Severity).To(Equal("info"))
+		Expect(projected.Status).To(Equal("unread"))
 
-	require.Eventually(t, func() bool {
-		var ok bool
-		catalogued, ok = e.findEvent(sess.client, results[1].RawEventID)
-		return ok
-	}, 15*time.Second, 200*time.Millisecond, "catalogued RawEvent is projected to an Event")
-	require.Equal(t, "demo.ping", catalogued.Type)
-	require.Equal(t, "Ping", catalogued.Title, "Catalog title template applies when ingest sends no title")
+		var catalogued EventJSON
+		Eventually(func() bool {
+			var ok bool
+			catalogued, ok = e.findEvent(sess.client, results[1].RawEventID)
+			return ok
+		}).WithTimeout(15*time.Second).WithPolling(200*time.Millisecond).
+			Should(BeTrue(), "catalogued RawEvent is projected to an Event")
+		Expect(catalogued.Type).To(Equal("demo.ping"))
+		Expect(catalogued.Title).To(Equal("Ping"), "Catalog title template applies when ingest sends no title")
 
-	// Projection stays 1:1 even though ext-1 was ingested twice, and the
-	// projected Events are counted by /healthz.
-	require.Eventually(t, func() bool {
-		events, err := e.listEvents(sess.client)
-		if err != nil {
-			return false
-		}
-		count := 0
-		for _, ev := range events {
-			if ev.RawEventID == results[0].RawEventID {
-				count++
+		// Projection stays 1:1 even though ext-1 was ingested twice, and the
+		// projected Events are counted by /healthz.
+		Eventually(func() bool {
+			events, err := e.listEvents(sess.client)
+			if err != nil {
+				return false
 			}
-		}
-		return count == 1 && e.health(t).Events >= before.Events+2
-	}, 15*time.Second, 200*time.Millisecond, "exactly one Event per RawEvent, counted by /healthz")
-}
+			count := 0
+			for _, ev := range events {
+				if ev.RawEventID == results[0].RawEventID {
+					count++
+				}
+			}
+			return count == 1 && e.health().Events >= before.Events+2
+		}).WithTimeout(15*time.Second).WithPolling(200*time.Millisecond).
+			Should(BeTrue(), "exactly one Event per RawEvent, counted by /healthz")
+	})
+})

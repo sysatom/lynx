@@ -4,7 +4,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -16,24 +15,25 @@ import (
 	"github.com/sysatom/lynx/pkg/action"
 	"github.com/sysatom/lynx/pkg/config"
 	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/notify"
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
 // App is the running server.
 type App struct {
-	cfg      config.Config
-	fiber    *fiber.App
-	rdb      *redis.Client
-	store    *store.Store
-	events   *event.Service
-	outbox   *RedisOutbox
-	drainer  *OutboxDrainer
-	worker   *OutboxWorker
-	runner   *pipeline.Runner
-	notify   *notify.Service
-	master   []byte
-	cancel   context.CancelFunc
+	cfg     config.Config
+	fiber   *fiber.App
+	rdb     *redis.Client
+	store   *store.Store
+	events  *event.Service
+	outbox  *RedisOutbox
+	drainer *OutboxDrainer
+	worker  *OutboxWorker
+	runner  *pipeline.Runner
+	notify  *notify.Service
+	master  []byte
+	cancel  context.CancelFunc
 }
 
 // New constructs the application.
@@ -126,16 +126,16 @@ func (a *App) Listen() error {
 	a.cancel = cancel
 	go func() {
 		if err := a.drainer.Run(ctx); err != nil && ctx.Err() == nil {
-			log.Printf("outbox drainer: %v", err)
+			flog.Module("outbox").Error().Err(err).Msg("outbox drainer")
 		}
 	}()
 	go func() {
 		if err := a.worker.Run(ctx); err != nil && ctx.Err() == nil {
-			log.Printf("outbox worker: %v", err)
+			flog.Module("outbox").Error().Err(err).Msg("outbox worker")
 		}
 	}()
 	go a.retentionLoop(ctx)
-	log.Printf("lynx listening on %s (LAN; do not expose to the public Internet without a TLS reverse proxy)", a.cfg.Listen)
+	flog.Module("server").Info().Msgf("lynx listening on %s (LAN; do not expose to the public Internet without a TLS reverse proxy)", a.cfg.Listen)
 	return a.fiber.Listen(a.cfg.Listen)
 }
 
@@ -166,11 +166,11 @@ func (a *App) retentionLoop(ctx context.Context) {
 			cutoff := time.Now().UTC().AddDate(0, 0, -a.cfg.Retention.EventDays)
 			n, err := a.store.DeleteEventsOlderThan(ctx, cutoff)
 			if err != nil {
-				log.Printf("retention: %v", err)
+				flog.Module("server").Error().Err(err).Msg("retention")
 				continue
 			}
 			if n > 0 {
-				log.Printf("retention: deleted %d events older than %s", n, cutoff.Format(time.RFC3339))
+				flog.Module("server").Info().Msgf("retention: deleted %d events older than %s", n, cutoff.Format(time.RFC3339))
 			}
 		}
 	}
