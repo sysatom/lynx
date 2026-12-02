@@ -28,12 +28,24 @@ func NewCatalog(entries []TypeCatalogEntry) *Catalog {
 
 // DefaultCatalog returns built-in types for bootstrapping.
 func DefaultCatalog() *Catalog {
-	return NewCatalog([]TypeCatalogEntry{
+	return NewCatalog(DefaultCatalogEntries())
+}
+
+// DefaultCatalogEntries returns the built-in type entries. Connector
+// packages contribute their own entries, which the server aggregates
+// with these via NewCatalog.
+func DefaultCatalogEntries() []TypeCatalogEntry {
+	return []TypeCatalogEntry{
 		{Type: "demo.ping", Icon: "ping", TitleTemplate: "Ping", Severity: SeverityInfo},
-		{Type: "docker.container", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityInfo},
-		{Type: "github.issue", Icon: "github", TitleTemplate: "Issue #{{.Number}}: {{.Title}}", Severity: SeverityInfo},
-		{Type: "github.push", Icon: "github", TitleTemplate: "Push to {{.Ref}}", Severity: SeverityInfo},
-	})
+		{Type: "docker.container.created", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityInfo},
+		{Type: "docker.container.started", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityInfo},
+		{Type: "docker.container.died", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityWarning},
+		{Type: "docker.container.oom_killed", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityError},
+		{Type: "github.issue.opened", Icon: "github", TitleTemplate: "Issue opened", Severity: SeverityInfo},
+		{Type: "github.issue.closed", Icon: "github", TitleTemplate: "Issue closed", Severity: SeverityInfo},
+		{Type: "github.issue.reopened", Icon: "github", TitleTemplate: "Issue reopened", Severity: SeverityInfo},
+		{Type: "github.repo.pushed", Icon: "github", TitleTemplate: "Pushed", Severity: SeverityInfo},
+	}
 }
 
 // Lookup returns the entry for type, or a generic fallback.

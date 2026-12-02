@@ -34,12 +34,37 @@ action:
   http_allow_hosts: []
   http_timeout: "10s"
 
-github:
-  enabled: false
-  client_id: ""
-  client_secret: ""
-  webhook_secret: ""
-  redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"
+connectors:
+  # GitHub is the webhook exception: OAuth + webhook, no polling.
+  github:
+    enabled: false
+    client_id: ""
+    client_secret: ""
+    webhook_secret: ""
+    redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"
+  # Polling connectors. Credentials may use ${VAR} expansion.
+  # interval/backfill are durations; empty interval uses the connector
+  # default (floored at 30s), empty backfill means the first poll only
+  # establishes a silent baseline.
+  miniflux:
+    enabled: false
+    endpoint: "http://miniflux:8080"
+    api_key: "${LYNX_MINIFLUX_API_KEY}"
+    interval: "5m"
+    backfill: ""
+  transmission:
+    enabled: false
+    endpoint: "http://nas:9091"
+    username: ""
+    password: "${LYNX_TRANSMISSION_PASSWORD}"
+    interval: "1m"
+    backfill: ""
+  memos:
+    enabled: false
+    endpoint: "http://memos:5230"
+    token: "${LYNX_MEMOS_TOKEN}"
+    interval: "5m"
+    backfill: ""
 
 mcp:
   enabled: false

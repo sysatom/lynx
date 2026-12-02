@@ -8,12 +8,13 @@ Lynx is LAN-first. For GitHub OAuth callback and webhooks, expose only the neede
 Set in `lynx.yaml`:
 
 ```yaml
-github:
-  enabled: true
-  client_id: "..."
-  client_secret: "..."
-  webhook_secret: "..."
-  redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"
+connectors:
+  github:
+    enabled: true
+    client_id: "..."
+    client_secret: "..."
+    webhook_secret: "..."
+    redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"
 
 trusted_proxies: ["10.0.0.0/8"]
 allowed_hosts: ["lynx.example.com"]

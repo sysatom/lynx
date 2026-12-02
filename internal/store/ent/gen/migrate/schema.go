@@ -23,6 +23,22 @@ var (
 		Columns:    APITokensColumns,
 		PrimaryKey: []*schema.Column{APITokensColumns[0]},
 	}
+	// ConnectorStatesColumns holds the columns for the "connector_states" table.
+	ConnectorStatesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "cursor", Type: field.TypeBytes, Nullable: true},
+		{Name: "last_poll_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_success_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "consecutive_failures", Type: field.TypeInt, Default: 0},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ConnectorStatesTable holds the schema information for the "connector_states" table.
+	ConnectorStatesTable = &schema.Table{
+		Name:       "connector_states",
+		Columns:    ConnectorStatesColumns,
+		PrimaryKey: []*schema.Column{ConnectorStatesColumns[0]},
+	}
 	// EventsColumns holds the columns for the "events" table.
 	EventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -290,6 +306,7 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APITokensTable,
+		ConnectorStatesTable,
 		EventsTable,
 		EventRollupsTable,
 		IngestHeartbeatsTable,
@@ -308,6 +325,9 @@ var (
 func init() {
 	APITokensTable.Annotation = &entsql.Annotation{
 		Table: "api_tokens",
+	}
+	ConnectorStatesTable.Annotation = &entsql.Annotation{
+		Table: "connector_states",
 	}
 	EventsTable.Annotation = &entsql.Annotation{
 		Table: "events",

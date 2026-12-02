@@ -33,6 +33,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/sysatom/lynx/internal/server"
 	"github.com/sysatom/lynx/pkg/config"
+	"github.com/sysatom/lynx/pkg/connector/miniflux/minifluxtest"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -53,6 +54,7 @@ type bddEnv struct {
 	verificationID string
 	ingestToken    string
 	recoveryCodes  []string
+	miniflux       *minifluxtest.Fake
 }
 
 type session struct {
@@ -141,10 +143,18 @@ func startBDDEnv() (*bddEnv, error) {
 	}
 	e.baseURL = "http://" + listen
 
+	e.miniflux = minifluxtest.New("bdd-miniflux-token", []minifluxtest.Entry{
+		{ID: 9001, Title: "BDD baseline entry", PublishedAt: time.Now().UTC().Format(time.RFC3339)},
+	})
+
 	cfg := config.Default()
 	cfg.Listen = listen
 	cfg.Postgres.DSN = dsn
 	cfg.Redis.Addr = redisAddr
+	cfg.Connectors.Miniflux.Enabled = true
+	cfg.Connectors.Miniflux.Endpoint = e.miniflux.URL()
+	cfg.Connectors.Miniflux.APIKey = "bdd-miniflux-token"
+	cfg.Connectors.Miniflux.Interval = "30s"
 	cfg.Security.MasterKeyEnv = "LYNX_BDD_MASTER_KEY"
 	cfg.MCP.Enabled = true
 	cfg.Action.HTTPAllowCIDRs = []string{"127.0.0.0/8"}
@@ -181,6 +191,9 @@ func startBDDEnv() (*bddEnv, error) {
 func (e *bddEnv) close() {
 	if e.app != nil {
 		e.app.Shutdown()
+	}
+	if e.miniflux != nil {
+		e.miniflux.Close()
 	}
 	ctx := context.Background()
 	if e.redisContainer != nil {

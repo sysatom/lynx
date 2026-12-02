@@ -14,6 +14,8 @@ type Tx struct {
 	config
 	// APIToken is the client for interacting with the APIToken builders.
 	APIToken *APITokenClient
+	// ConnectorState is the client for interacting with the ConnectorState builders.
+	ConnectorState *ConnectorStateClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
 	// EventRollup is the client for interacting with the EventRollup builders.
@@ -170,6 +172,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.APIToken = NewAPITokenClient(tx.config)
+	tx.ConnectorState = NewConnectorStateClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.EventRollup = NewEventRollupClient(tx.config)
 	tx.IngestHeartbeat = NewIngestHeartbeatClient(tx.config)

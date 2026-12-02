@@ -18,9 +18,9 @@ import (
 
 func (a *App) githubOAuthConfig() *oauth2.Config {
 	return &oauth2.Config{
-		ClientID:     a.cfg.GitHub.ClientID,
-		ClientSecret: a.cfg.GitHub.ClientSecret,
-		RedirectURL:  a.cfg.GitHub.RedirectURL,
+		ClientID:     a.cfg.Connectors.GitHub.ClientID,
+		ClientSecret: a.cfg.Connectors.GitHub.ClientSecret,
+		RedirectURL:  a.cfg.Connectors.GitHub.RedirectURL,
 		// Webhooks deliver repo events; OAuth only needs identity.
 		Scopes:   []string{"read:user"},
 		Endpoint: oauthgithub.Endpoint,
@@ -28,7 +28,7 @@ func (a *App) githubOAuthConfig() *oauth2.Config {
 }
 
 func (a *App) handleGitHubStart(c fiber.Ctx) error {
-	if !a.cfg.GitHub.Enabled {
+	if !a.cfg.Connectors.GitHub.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "github disabled")
 	}
 	state := uuid.NewString()
@@ -38,7 +38,7 @@ func (a *App) handleGitHubStart(c fiber.Ctx) error {
 }
 
 func (a *App) handleGitHubCallback(c fiber.Ctx) error {
-	if !a.cfg.GitHub.Enabled {
+	if !a.cfg.Connectors.GitHub.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "github disabled")
 	}
 	if c.Query("state") != c.Cookies("lynx_oauth_state") {
@@ -69,13 +69,13 @@ func (a *App) handleGitHubCallback(c fiber.Ctx) error {
 }
 
 func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
-	if !a.cfg.GitHub.Enabled {
+	if !a.cfg.Connectors.GitHub.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "github disabled")
 	}
 	sig := c.Get("X-Hub-Signature-256")
 	body := c.Body()
-	if a.cfg.GitHub.WebhookSecret != "" {
-		mac := hmac.New(sha256.New, []byte(a.cfg.GitHub.WebhookSecret))
+	if a.cfg.Connectors.GitHub.WebhookSecret != "" {
+		mac := hmac.New(sha256.New, []byte(a.cfg.Connectors.GitHub.WebhookSecret))
 		if _, err := mac.Write(body); err != nil {
 			return err
 		}
@@ -89,18 +89,14 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 	if err := sonic.Unmarshal(body, &payload); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid json")
 	}
-	ext := fmt.Sprintf("%s:%s", eventName, c.Get("X-GitHub-Delivery"))
+	typ, ext, title, ok := githubWebhookEvent(eventName, payload)
+	if !ok {
+		// Webhook events outside the mapped set are acknowledged, not ingested.
+		return c.SendStatus(http.StatusNoContent)
+	}
 	raw, err := sonic.Marshal(payload)
 	if err != nil {
 		return err
-	}
-	title := eventName
-	if issue, ok := payload["issue"].(map[string]any); ok {
-		title = fmt.Sprintf("%v", issue["title"])
-	}
-	typ := "github.push"
-	if eventName == "issues" {
-		typ = "github.issue"
 	}
 	_, err = a.events.WriteRawEvent(c.Context(), event.IngestItem{
 		Source:     "github",
@@ -113,4 +109,48 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 		return err
 	}
 	return c.SendStatus(http.StatusNoContent)
+}
+
+// githubWebhookEvent maps a webhook delivery to a three-segment type
+// and a native external ID, so a future GitHub poll deduplicates
+// against webhook deliveries of the same fact.
+func githubWebhookEvent(eventName string, payload map[string]any) (typ, ext, title string, ok bool) {
+	switch eventName {
+	case "issues":
+		action, _ := payload["action"].(string)
+		switch action {
+		case "opened", "closed", "reopened":
+		default:
+			return "", "", "", false
+		}
+		issue, _ := payload["issue"].(map[string]any)
+		id := githubID(issue["id"])
+		if id == "" {
+			return "", "", "", false
+		}
+		title, _ = issue["title"].(string)
+		return "github.issue." + action, fmt.Sprintf("issue:%s:%s", id, action), title, true
+	case "push":
+		repo, _ := payload["repository"].(map[string]any)
+		id := githubID(repo["id"])
+		after, _ := payload["after"].(string)
+		if id == "" || after == "" {
+			return "", "", "", false
+		}
+		ref, _ := payload["ref"].(string)
+		return "github.repo.pushed", fmt.Sprintf("push:%s:%s", id, after), "Push to " + ref, true
+	default:
+		return "", "", "", false
+	}
+}
+
+func githubID(v any) string {
+	switch id := v.(type) {
+	case float64:
+		return fmt.Sprintf("%d", int64(id))
+	case string:
+		return id
+	default:
+		return ""
+	}
 }

@@ -9,12 +9,20 @@ Canonical domain terms (English in code; Chinese allowed in UI copy):
 | `Pipeline` | Event-triggered step sequence |
 | `Action` | Closed set: `notify`, `http_request` (no separate `webhook` action) |
 | `Exporter` | External CLI that POSTs ingest |
+| `Connector` | Built-in server-side poller turning a vendor API into RawEvents ([connectors](connectors.md)) |
 | `Ingest` | Authenticated write path into RawEvent |
 | `Catalog` | Event type → default icon, title template, severity |
 | `Notification` | Delivered notice; not an Event |
 | `Severity` | Catalog/Event field used by stats (`info`, `warning`, `error`, `critical`) |
 
 Forbidden synonyms: `DataEvent`, `InboxItem` (as event), `Message` (as event).
+
+## Event types
+
+Three segments: `<source>.<entity>.<event>` with a past-tense event
+(`miniflux.entry.created`, `transmission.torrent.completed`,
+`github.issue.opened`). Outcomes that need their own Catalog severity
+or Pipeline trigger are distinct types, not payload fields.
 
 ## Packages
 

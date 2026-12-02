@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/sysatom/lynx/internal/store/ent/gen/apitoken"
+	"github.com/sysatom/lynx/internal/store/ent/gen/connectorstate"
 	"github.com/sysatom/lynx/internal/store/ent/gen/event"
 	"github.com/sysatom/lynx/internal/store/ent/gen/eventrollup"
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
@@ -37,6 +38,7 @@ const (
 
 	// Node types.
 	TypeAPIToken        = "APIToken"
+	TypeConnectorState  = "ConnectorState"
 	TypeEvent           = "Event"
 	TypeEventRollup     = "EventRollup"
 	TypeIngestHeartbeat = "IngestHeartbeat"
@@ -565,6 +567,704 @@ func (m *APITokenMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *APITokenMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown APIToken edge %s", name)
+}
+
+// ConnectorStateMutation represents an operation that mutates the ConnectorState nodes in the graph.
+type ConnectorStateMutation struct {
+	config
+	op                      Op
+	typ                     string
+	id                      *string
+	cursor                  *[]byte
+	last_poll_at            *time.Time
+	last_success_at         *time.Time
+	last_error              *string
+	consecutive_failures    *int
+	addconsecutive_failures *int
+	updated_at              *time.Time
+	clearedFields           map[string]struct{}
+	done                    bool
+	oldValue                func(context.Context) (*ConnectorState, error)
+	predicates              []predicate.ConnectorState
+}
+
+var _ ent.Mutation = (*ConnectorStateMutation)(nil)
+
+// connectorstateOption allows management of the mutation configuration using functional options.
+type connectorstateOption func(*ConnectorStateMutation)
+
+// newConnectorStateMutation creates new mutation for the ConnectorState entity.
+func newConnectorStateMutation(c config, op Op, opts ...connectorstateOption) *ConnectorStateMutation {
+	m := &ConnectorStateMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeConnectorState,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withConnectorStateID sets the ID field of the mutation.
+func withConnectorStateID(id string) connectorstateOption {
+	return func(m *ConnectorStateMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ConnectorState
+		)
+		m.oldValue = func(ctx context.Context) (*ConnectorState, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ConnectorState.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withConnectorState sets the old ConnectorState of the mutation.
+func withConnectorState(node *ConnectorState) connectorstateOption {
+	return func(m *ConnectorStateMutation) {
+		m.oldValue = func(context.Context) (*ConnectorState, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ConnectorStateMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ConnectorStateMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("gen: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ConnectorState entities.
+func (m *ConnectorStateMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ConnectorStateMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ConnectorStateMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ConnectorState.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCursor sets the "cursor" field.
+func (m *ConnectorStateMutation) SetCursor(b []byte) {
+	m.cursor = &b
+}
+
+// Cursor returns the value of the "cursor" field in the mutation.
+func (m *ConnectorStateMutation) Cursor() (r []byte, exists bool) {
+	v := m.cursor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCursor returns the old "cursor" field's value of the ConnectorState entity.
+// If the ConnectorState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConnectorStateMutation) OldCursor(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCursor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCursor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCursor: %w", err)
+	}
+	return oldValue.Cursor, nil
+}
+
+// ClearCursor clears the value of the "cursor" field.
+func (m *ConnectorStateMutation) ClearCursor() {
+	m.cursor = nil
+	m.clearedFields[connectorstate.FieldCursor] = struct{}{}
+}
+
+// CursorCleared returns if the "cursor" field was cleared in this mutation.
+func (m *ConnectorStateMutation) CursorCleared() bool {
+	_, ok := m.clearedFields[connectorstate.FieldCursor]
+	return ok
+}
+
+// ResetCursor resets all changes to the "cursor" field.
+func (m *ConnectorStateMutation) ResetCursor() {
+	m.cursor = nil
+	delete(m.clearedFields, connectorstate.FieldCursor)
+}
+
+// SetLastPollAt sets the "last_poll_at" field.
+func (m *ConnectorStateMutation) SetLastPollAt(t time.Time) {
+	m.last_poll_at = &t
+}
+
+// LastPollAt returns the value of the "last_poll_at" field in the mutation.
+func (m *ConnectorStateMutation) LastPollAt() (r time.Time, exists bool) {
+	v := m.last_poll_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastPollAt returns the old "last_poll_at" field's value of the ConnectorState entity.
+// If the ConnectorState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConnectorStateMutation) OldLastPollAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastPollAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastPollAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastPollAt: %w", err)
+	}
+	return oldValue.LastPollAt, nil
+}
+
+// ClearLastPollAt clears the value of the "last_poll_at" field.
+func (m *ConnectorStateMutation) ClearLastPollAt() {
+	m.last_poll_at = nil
+	m.clearedFields[connectorstate.FieldLastPollAt] = struct{}{}
+}
+
+// LastPollAtCleared returns if the "last_poll_at" field was cleared in this mutation.
+func (m *ConnectorStateMutation) LastPollAtCleared() bool {
+	_, ok := m.clearedFields[connectorstate.FieldLastPollAt]
+	return ok
+}
+
+// ResetLastPollAt resets all changes to the "last_poll_at" field.
+func (m *ConnectorStateMutation) ResetLastPollAt() {
+	m.last_poll_at = nil
+	delete(m.clearedFields, connectorstate.FieldLastPollAt)
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (m *ConnectorStateMutation) SetLastSuccessAt(t time.Time) {
+	m.last_success_at = &t
+}
+
+// LastSuccessAt returns the value of the "last_success_at" field in the mutation.
+func (m *ConnectorStateMutation) LastSuccessAt() (r time.Time, exists bool) {
+	v := m.last_success_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSuccessAt returns the old "last_success_at" field's value of the ConnectorState entity.
+// If the ConnectorState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConnectorStateMutation) OldLastSuccessAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSuccessAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSuccessAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSuccessAt: %w", err)
+	}
+	return oldValue.LastSuccessAt, nil
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (m *ConnectorStateMutation) ClearLastSuccessAt() {
+	m.last_success_at = nil
+	m.clearedFields[connectorstate.FieldLastSuccessAt] = struct{}{}
+}
+
+// LastSuccessAtCleared returns if the "last_success_at" field was cleared in this mutation.
+func (m *ConnectorStateMutation) LastSuccessAtCleared() bool {
+	_, ok := m.clearedFields[connectorstate.FieldLastSuccessAt]
+	return ok
+}
+
+// ResetLastSuccessAt resets all changes to the "last_success_at" field.
+func (m *ConnectorStateMutation) ResetLastSuccessAt() {
+	m.last_success_at = nil
+	delete(m.clearedFields, connectorstate.FieldLastSuccessAt)
+}
+
+// SetLastError sets the "last_error" field.
+func (m *ConnectorStateMutation) SetLastError(s string) {
+	m.last_error = &s
+}
+
+// LastError returns the value of the "last_error" field in the mutation.
+func (m *ConnectorStateMutation) LastError() (r string, exists bool) {
+	v := m.last_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastError returns the old "last_error" field's value of the ConnectorState entity.
+// If the ConnectorState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConnectorStateMutation) OldLastError(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastError: %w", err)
+	}
+	return oldValue.LastError, nil
+}
+
+// ResetLastError resets all changes to the "last_error" field.
+func (m *ConnectorStateMutation) ResetLastError() {
+	m.last_error = nil
+}
+
+// SetConsecutiveFailures sets the "consecutive_failures" field.
+func (m *ConnectorStateMutation) SetConsecutiveFailures(i int) {
+	m.consecutive_failures = &i
+	m.addconsecutive_failures = nil
+}
+
+// ConsecutiveFailures returns the value of the "consecutive_failures" field in the mutation.
+func (m *ConnectorStateMutation) ConsecutiveFailures() (r int, exists bool) {
+	v := m.consecutive_failures
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConsecutiveFailures returns the old "consecutive_failures" field's value of the ConnectorState entity.
+// If the ConnectorState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConnectorStateMutation) OldConsecutiveFailures(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConsecutiveFailures is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConsecutiveFailures requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConsecutiveFailures: %w", err)
+	}
+	return oldValue.ConsecutiveFailures, nil
+}
+
+// AddConsecutiveFailures adds i to the "consecutive_failures" field.
+func (m *ConnectorStateMutation) AddConsecutiveFailures(i int) {
+	if m.addconsecutive_failures != nil {
+		*m.addconsecutive_failures += i
+	} else {
+		m.addconsecutive_failures = &i
+	}
+}
+
+// AddedConsecutiveFailures returns the value that was added to the "consecutive_failures" field in this mutation.
+func (m *ConnectorStateMutation) AddedConsecutiveFailures() (r int, exists bool) {
+	v := m.addconsecutive_failures
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetConsecutiveFailures resets all changes to the "consecutive_failures" field.
+func (m *ConnectorStateMutation) ResetConsecutiveFailures() {
+	m.consecutive_failures = nil
+	m.addconsecutive_failures = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *ConnectorStateMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *ConnectorStateMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the ConnectorState entity.
+// If the ConnectorState object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConnectorStateMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *ConnectorStateMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the ConnectorStateMutation builder.
+func (m *ConnectorStateMutation) Where(ps ...predicate.ConnectorState) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ConnectorStateMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ConnectorStateMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ConnectorState, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ConnectorStateMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ConnectorStateMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ConnectorState).
+func (m *ConnectorStateMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ConnectorStateMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.cursor != nil {
+		fields = append(fields, connectorstate.FieldCursor)
+	}
+	if m.last_poll_at != nil {
+		fields = append(fields, connectorstate.FieldLastPollAt)
+	}
+	if m.last_success_at != nil {
+		fields = append(fields, connectorstate.FieldLastSuccessAt)
+	}
+	if m.last_error != nil {
+		fields = append(fields, connectorstate.FieldLastError)
+	}
+	if m.consecutive_failures != nil {
+		fields = append(fields, connectorstate.FieldConsecutiveFailures)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, connectorstate.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ConnectorStateMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case connectorstate.FieldCursor:
+		return m.Cursor()
+	case connectorstate.FieldLastPollAt:
+		return m.LastPollAt()
+	case connectorstate.FieldLastSuccessAt:
+		return m.LastSuccessAt()
+	case connectorstate.FieldLastError:
+		return m.LastError()
+	case connectorstate.FieldConsecutiveFailures:
+		return m.ConsecutiveFailures()
+	case connectorstate.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ConnectorStateMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case connectorstate.FieldCursor:
+		return m.OldCursor(ctx)
+	case connectorstate.FieldLastPollAt:
+		return m.OldLastPollAt(ctx)
+	case connectorstate.FieldLastSuccessAt:
+		return m.OldLastSuccessAt(ctx)
+	case connectorstate.FieldLastError:
+		return m.OldLastError(ctx)
+	case connectorstate.FieldConsecutiveFailures:
+		return m.OldConsecutiveFailures(ctx)
+	case connectorstate.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ConnectorState field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ConnectorStateMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case connectorstate.FieldCursor:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCursor(v)
+		return nil
+	case connectorstate.FieldLastPollAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastPollAt(v)
+		return nil
+	case connectorstate.FieldLastSuccessAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSuccessAt(v)
+		return nil
+	case connectorstate.FieldLastError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastError(v)
+		return nil
+	case connectorstate.FieldConsecutiveFailures:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConsecutiveFailures(v)
+		return nil
+	case connectorstate.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ConnectorState field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ConnectorStateMutation) AddedFields() []string {
+	var fields []string
+	if m.addconsecutive_failures != nil {
+		fields = append(fields, connectorstate.FieldConsecutiveFailures)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ConnectorStateMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case connectorstate.FieldConsecutiveFailures:
+		return m.AddedConsecutiveFailures()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ConnectorStateMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case connectorstate.FieldConsecutiveFailures:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddConsecutiveFailures(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ConnectorState numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ConnectorStateMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(connectorstate.FieldCursor) {
+		fields = append(fields, connectorstate.FieldCursor)
+	}
+	if m.FieldCleared(connectorstate.FieldLastPollAt) {
+		fields = append(fields, connectorstate.FieldLastPollAt)
+	}
+	if m.FieldCleared(connectorstate.FieldLastSuccessAt) {
+		fields = append(fields, connectorstate.FieldLastSuccessAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ConnectorStateMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ConnectorStateMutation) ClearField(name string) error {
+	switch name {
+	case connectorstate.FieldCursor:
+		m.ClearCursor()
+		return nil
+	case connectorstate.FieldLastPollAt:
+		m.ClearLastPollAt()
+		return nil
+	case connectorstate.FieldLastSuccessAt:
+		m.ClearLastSuccessAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ConnectorState nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ConnectorStateMutation) ResetField(name string) error {
+	switch name {
+	case connectorstate.FieldCursor:
+		m.ResetCursor()
+		return nil
+	case connectorstate.FieldLastPollAt:
+		m.ResetLastPollAt()
+		return nil
+	case connectorstate.FieldLastSuccessAt:
+		m.ResetLastSuccessAt()
+		return nil
+	case connectorstate.FieldLastError:
+		m.ResetLastError()
+		return nil
+	case connectorstate.FieldConsecutiveFailures:
+		m.ResetConsecutiveFailures()
+		return nil
+	case connectorstate.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ConnectorState field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ConnectorStateMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ConnectorStateMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ConnectorStateMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ConnectorStateMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ConnectorStateMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ConnectorStateMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ConnectorStateMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ConnectorState unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ConnectorStateMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ConnectorState edge %s", name)
 }
 
 // EventMutation represents an operation that mutates the Event nodes in the graph.

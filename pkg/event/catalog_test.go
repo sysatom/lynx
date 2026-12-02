@@ -14,7 +14,7 @@ func TestCatalog_RenderTitle_PrefersIngestTitle(t *testing.T) {
 
 func TestCatalog_RenderTitle_UsesTemplate(t *testing.T) {
 	c := DefaultCatalog()
-	got := c.RenderTitle("docker.container", "", map[string]any{
+	got := c.RenderTitle("docker.container.started", "", map[string]any{
 		"Action": "start",
 		"Name":   "nginx",
 	})

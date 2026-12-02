@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -157,16 +158,39 @@ func ingestDocker(ctx context.Context, cli *exporter.Client, msg dockerEvent) er
 	if ts == 0 {
 		ts = msg.Time * int64(time.Second)
 	}
+	eventType, ok := dockerEventType(action)
+	if !ok {
+		// Actions outside the finite mapped set are not ingested.
+		return nil
+	}
 	occurred := time.Unix(0, ts).UTC()
 	ext := fmt.Sprintf("%s:%s:%d", id, action, ts)
 	_, err = cli.Ingest(ctx, event.IngestItem{
 		Source:     "docker",
 		ExternalID: ext,
-		Type:       "docker.container",
+		Type:       eventType,
 		Payload:    payload,
 		OccurredAt: &occurred,
 	})
 	return err
+}
+
+// dockerEventType maps a Docker action to a three-segment event type
+// with a past-tense final segment. Actions outside the finite mapped
+// set report ok == false and are skipped by the caller.
+func dockerEventType(action string) (string, bool) {
+	switch strings.ToLower(action) {
+	case "create":
+		return "docker.container.created", true
+	case "start":
+		return "docker.container.started", true
+	case "die":
+		return "docker.container.died", true
+	case "oom":
+		return "docker.container.oom_killed", true
+	default:
+		return "", false
+	}
 }
 
 func env(k, def string) string {

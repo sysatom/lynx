@@ -15,6 +15,7 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"github.com/sysatom/lynx/internal/store/ent/gen/apitoken"
+	"github.com/sysatom/lynx/internal/store/ent/gen/connectorstate"
 	"github.com/sysatom/lynx/internal/store/ent/gen/event"
 	"github.com/sysatom/lynx/internal/store/ent/gen/eventrollup"
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
@@ -36,6 +37,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// APIToken is the client for interacting with the APIToken builders.
 	APIToken *APITokenClient
+	// ConnectorState is the client for interacting with the ConnectorState builders.
+	ConnectorState *ConnectorStateClient
 	// Event is the client for interacting with the Event builders.
 	Event *EventClient
 	// EventRollup is the client for interacting with the EventRollup builders.
@@ -72,6 +75,7 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.APIToken = NewAPITokenClient(c.config)
+	c.ConnectorState = NewConnectorStateClient(c.config)
 	c.Event = NewEventClient(c.config)
 	c.EventRollup = NewEventRollupClient(c.config)
 	c.IngestHeartbeat = NewIngestHeartbeatClient(c.config)
@@ -177,6 +181,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:             ctx,
 		config:          cfg,
 		APIToken:        NewAPITokenClient(cfg),
+		ConnectorState:  NewConnectorStateClient(cfg),
 		Event:           NewEventClient(cfg),
 		EventRollup:     NewEventRollupClient(cfg),
 		IngestHeartbeat: NewIngestHeartbeatClient(cfg),
@@ -209,6 +214,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:             ctx,
 		config:          cfg,
 		APIToken:        NewAPITokenClient(cfg),
+		ConnectorState:  NewConnectorStateClient(cfg),
 		Event:           NewEventClient(cfg),
 		EventRollup:     NewEventRollupClient(cfg),
 		IngestHeartbeat: NewIngestHeartbeatClient(cfg),
@@ -250,9 +256,9 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIToken, c.Event, c.EventRollup, c.IngestHeartbeat, c.Notification,
-		c.NotifyChannel, c.OAuthConnection, c.OutboxMessage, c.Pipeline, c.PipelineRun,
-		c.RawEvent, c.Session, c.User,
+		c.APIToken, c.ConnectorState, c.Event, c.EventRollup, c.IngestHeartbeat,
+		c.Notification, c.NotifyChannel, c.OAuthConnection, c.OutboxMessage,
+		c.Pipeline, c.PipelineRun, c.RawEvent, c.Session, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -262,9 +268,9 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIToken, c.Event, c.EventRollup, c.IngestHeartbeat, c.Notification,
-		c.NotifyChannel, c.OAuthConnection, c.OutboxMessage, c.Pipeline, c.PipelineRun,
-		c.RawEvent, c.Session, c.User,
+		c.APIToken, c.ConnectorState, c.Event, c.EventRollup, c.IngestHeartbeat,
+		c.Notification, c.NotifyChannel, c.OAuthConnection, c.OutboxMessage,
+		c.Pipeline, c.PipelineRun, c.RawEvent, c.Session, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -275,6 +281,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *APITokenMutation:
 		return c.APIToken.mutate(ctx, m)
+	case *ConnectorStateMutation:
+		return c.ConnectorState.mutate(ctx, m)
 	case *EventMutation:
 		return c.Event.mutate(ctx, m)
 	case *EventRollupMutation:
@@ -434,6 +442,139 @@ func (c *APITokenClient) mutate(ctx context.Context, m *APITokenMutation) (Value
 		return (&APITokenDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("gen: unknown APIToken mutation op: %q", m.Op())
+	}
+}
+
+// ConnectorStateClient is a client for the ConnectorState schema.
+type ConnectorStateClient struct {
+	config
+}
+
+// NewConnectorStateClient returns a client for the ConnectorState from the given config.
+func NewConnectorStateClient(c config) *ConnectorStateClient {
+	return &ConnectorStateClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `connectorstate.Hooks(f(g(h())))`.
+func (c *ConnectorStateClient) Use(hooks ...Hook) {
+	c.hooks.ConnectorState = append(c.hooks.ConnectorState, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `connectorstate.Intercept(f(g(h())))`.
+func (c *ConnectorStateClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ConnectorState = append(c.inters.ConnectorState, interceptors...)
+}
+
+// Create returns a builder for creating a ConnectorState entity.
+func (c *ConnectorStateClient) Create() *ConnectorStateCreate {
+	mutation := newConnectorStateMutation(c.config, OpCreate)
+	return &ConnectorStateCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ConnectorState entities.
+func (c *ConnectorStateClient) CreateBulk(builders ...*ConnectorStateCreate) *ConnectorStateCreateBulk {
+	return &ConnectorStateCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ConnectorStateClient) MapCreateBulk(slice any, setFunc func(*ConnectorStateCreate, int)) *ConnectorStateCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ConnectorStateCreateBulk{err: fmt.Errorf("calling to ConnectorStateClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ConnectorStateCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ConnectorStateCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ConnectorState.
+func (c *ConnectorStateClient) Update() *ConnectorStateUpdate {
+	mutation := newConnectorStateMutation(c.config, OpUpdate)
+	return &ConnectorStateUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ConnectorStateClient) UpdateOne(_m *ConnectorState) *ConnectorStateUpdateOne {
+	mutation := newConnectorStateMutation(c.config, OpUpdateOne, withConnectorState(_m))
+	return &ConnectorStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ConnectorStateClient) UpdateOneID(id string) *ConnectorStateUpdateOne {
+	mutation := newConnectorStateMutation(c.config, OpUpdateOne, withConnectorStateID(id))
+	return &ConnectorStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ConnectorState.
+func (c *ConnectorStateClient) Delete() *ConnectorStateDelete {
+	mutation := newConnectorStateMutation(c.config, OpDelete)
+	return &ConnectorStateDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ConnectorStateClient) DeleteOne(_m *ConnectorState) *ConnectorStateDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ConnectorStateClient) DeleteOneID(id string) *ConnectorStateDeleteOne {
+	builder := c.Delete().Where(connectorstate.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ConnectorStateDeleteOne{builder}
+}
+
+// Query returns a query builder for ConnectorState.
+func (c *ConnectorStateClient) Query() *ConnectorStateQuery {
+	return &ConnectorStateQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeConnectorState},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ConnectorState entity by its id.
+func (c *ConnectorStateClient) Get(ctx context.Context, id string) (*ConnectorState, error) {
+	return c.Query().Where(connectorstate.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ConnectorStateClient) GetX(ctx context.Context, id string) *ConnectorState {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ConnectorStateClient) Hooks() []Hook {
+	return c.hooks.ConnectorState
+}
+
+// Interceptors returns the client interceptors.
+func (c *ConnectorStateClient) Interceptors() []Interceptor {
+	return c.inters.ConnectorState
+}
+
+func (c *ConnectorStateClient) mutate(ctx context.Context, m *ConnectorStateMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ConnectorStateCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ConnectorStateUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ConnectorStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ConnectorStateDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("gen: unknown ConnectorState mutation op: %q", m.Op())
 	}
 }
 
@@ -2036,13 +2177,13 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIToken, Event, EventRollup, IngestHeartbeat, Notification, NotifyChannel,
-		OAuthConnection, OutboxMessage, Pipeline, PipelineRun, RawEvent, Session,
-		User []ent.Hook
+		APIToken, ConnectorState, Event, EventRollup, IngestHeartbeat, Notification,
+		NotifyChannel, OAuthConnection, OutboxMessage, Pipeline, PipelineRun, RawEvent,
+		Session, User []ent.Hook
 	}
 	inters struct {
-		APIToken, Event, EventRollup, IngestHeartbeat, Notification, NotifyChannel,
-		OAuthConnection, OutboxMessage, Pipeline, PipelineRun, RawEvent, Session,
-		User []ent.Interceptor
+		APIToken, ConnectorState, Event, EventRollup, IngestHeartbeat, Notification,
+		NotifyChannel, OAuthConnection, OutboxMessage, Pipeline, PipelineRun, RawEvent,
+		Session, User []ent.Interceptor
 	}
 )

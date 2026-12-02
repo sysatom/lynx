@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/sysatom/lynx/internal/store/ent/gen/apitoken"
+	"github.com/sysatom/lynx/internal/store/ent/gen/connectorstate"
 	"github.com/sysatom/lynx/internal/store/ent/gen/event"
 	"github.com/sysatom/lynx/internal/store/ent/gen/eventrollup"
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
@@ -43,6 +44,26 @@ func init() {
 	apitokenDescID := apitokenFields[0].Descriptor()
 	// apitoken.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	apitoken.IDValidator = apitokenDescID.Validators[0].(func(string) error)
+	connectorstateFields := schema.ConnectorState{}.Fields()
+	_ = connectorstateFields
+	// connectorstateDescLastError is the schema descriptor for last_error field.
+	connectorstateDescLastError := connectorstateFields[4].Descriptor()
+	// connectorstate.DefaultLastError holds the default value on creation for the last_error field.
+	connectorstate.DefaultLastError = connectorstateDescLastError.Default.(string)
+	// connectorstateDescConsecutiveFailures is the schema descriptor for consecutive_failures field.
+	connectorstateDescConsecutiveFailures := connectorstateFields[5].Descriptor()
+	// connectorstate.DefaultConsecutiveFailures holds the default value on creation for the consecutive_failures field.
+	connectorstate.DefaultConsecutiveFailures = connectorstateDescConsecutiveFailures.Default.(int)
+	// connectorstateDescUpdatedAt is the schema descriptor for updated_at field.
+	connectorstateDescUpdatedAt := connectorstateFields[6].Descriptor()
+	// connectorstate.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	connectorstate.DefaultUpdatedAt = connectorstateDescUpdatedAt.Default.(func() time.Time)
+	// connectorstate.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	connectorstate.UpdateDefaultUpdatedAt = connectorstateDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// connectorstateDescID is the schema descriptor for id field.
+	connectorstateDescID := connectorstateFields[0].Descriptor()
+	// connectorstate.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	connectorstate.IDValidator = connectorstateDescID.Validators[0].(func(string) error)
 	eventFields := schema.Event{}.Fields()
 	_ = eventFields
 	// eventDescRawEventID is the schema descriptor for raw_event_id field.

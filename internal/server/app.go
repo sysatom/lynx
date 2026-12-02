@@ -14,6 +14,7 @@ import (
 	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/pkg/action"
 	"github.com/sysatom/lynx/pkg/config"
+	"github.com/sysatom/lynx/pkg/connector"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/notify"
@@ -34,6 +35,7 @@ type App struct {
 	notify  *notify.Service
 	master  []byte
 	cancel  context.CancelFunc
+	connRun *connector.Runner
 }
 
 // New constructs the application.
@@ -41,6 +43,11 @@ func New(cfg config.Config) (*App, error) {
 	st, err := store.Open(context.Background(), cfg.Postgres.DSN)
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
+	}
+	pollers, catalogEntries, err := buildConnectors(cfg)
+	if err != nil {
+		_ = st.Close()
+		return nil, fmt.Errorf("connectors: %w", err)
 	}
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     cfg.Redis.Addr,
@@ -59,7 +66,7 @@ func New(cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("outbox: %w", err)
 	}
 	// Transactional PG outbox is the write-path durability; Redis publish is drained asynchronously.
-	ev := event.NewService(st, st, nil, event.DefaultCatalog(), cfg.Ingest.MaxPayloadJSON)
+	ev := event.NewService(st, st, nil, event.NewCatalog(catalogEntries), cfg.Ingest.MaxPayloadJSON)
 	ev.SetStats(st)
 
 	policy, err := action.NewHTTPPolicy(cfg.Action.HTTPAllowCIDRs, cfg.Action.HTTPAllowHosts)
@@ -107,6 +114,7 @@ func New(cfg config.Config) (*App, error) {
 		runner:  runner,
 		notify:  n,
 		master:  master,
+		connRun: connector.NewRunner(st, ev, pollers...),
 	}
 	a.fiber = fiber.New(fiber.Config{
 		AppName:      "lynx",
@@ -134,9 +142,18 @@ func (a *App) Listen() error {
 			flog.Module("outbox").Error().Err(err).Msg("outbox worker")
 		}
 	}()
+	go a.connRun.Run(ctx)
 	go a.retentionLoop(ctx)
 	flog.Module("server").Info().Msgf("lynx listening on %s (LAN; do not expose to the public Internet without a TLS reverse proxy)", a.cfg.Listen)
 	return a.fiber.Listen(a.cfg.Listen)
+}
+
+// PollConnectors runs one poll cycle of every enabled connector.
+func (a *App) PollConnectors(ctx context.Context) error {
+	if a.connRun == nil {
+		return nil
+	}
+	return a.connRun.PollAll(ctx)
 }
 
 // Shutdown stops background work and closes resources.

@@ -21,6 +21,18 @@ func (f APITokenFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.APITokenMutation", m)
 }
 
+// The ConnectorStateFunc type is an adapter to allow the use of ordinary
+// function as ConnectorState mutator.
+type ConnectorStateFunc func(context.Context, *gen.ConnectorStateMutation) (gen.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ConnectorStateFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, error) {
+	if mv, ok := m.(*gen.ConnectorStateMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.ConnectorStateMutation", m)
+}
+
 // The EventFunc type is an adapter to allow the use of ordinary
 // function as Event mutator.
 type EventFunc func(context.Context, *gen.EventMutation) (gen.Value, error)

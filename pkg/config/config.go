@@ -12,19 +12,19 @@ import (
 
 // Config is the root runtime configuration.
 type Config struct {
-	Listen         string          `json:"listen" yaml:"listen" mapstructure:"listen"`
-	TrustedProxies []string        `json:"trusted_proxies" yaml:"trusted_proxies" mapstructure:"trusted_proxies"`
-	AllowedHosts   []string        `json:"allowed_hosts" yaml:"allowed_hosts" mapstructure:"allowed_hosts"`
-	Postgres       PostgresConfig  `json:"postgres" yaml:"postgres" mapstructure:"postgres"`
-	Redis          RedisConfig     `json:"redis" yaml:"redis" mapstructure:"redis"`
-	Security       SecurityConfig  `json:"security" yaml:"security" mapstructure:"security"`
-	Retention      RetentionConfig `json:"retention" yaml:"retention" mapstructure:"retention"`
-	Ingest         IngestConfig    `json:"ingest" yaml:"ingest" mapstructure:"ingest"`
-	Panel          PanelConfig     `json:"panel" yaml:"panel" mapstructure:"panel"`
-	Action         ActionConfig    `json:"action" yaml:"action" mapstructure:"action"`
-	GitHub         GitHubConfig    `json:"github" yaml:"github" mapstructure:"github"`
-	MCP            MCPConfig       `json:"mcp" yaml:"mcp" mapstructure:"mcp"`
-	Log            LogConfig       `json:"log" yaml:"log" mapstructure:"log"`
+	Listen         string           `json:"listen" yaml:"listen" mapstructure:"listen"`
+	TrustedProxies []string         `json:"trusted_proxies" yaml:"trusted_proxies" mapstructure:"trusted_proxies"`
+	AllowedHosts   []string         `json:"allowed_hosts" yaml:"allowed_hosts" mapstructure:"allowed_hosts"`
+	Postgres       PostgresConfig   `json:"postgres" yaml:"postgres" mapstructure:"postgres"`
+	Redis          RedisConfig      `json:"redis" yaml:"redis" mapstructure:"redis"`
+	Security       SecurityConfig   `json:"security" yaml:"security" mapstructure:"security"`
+	Retention      RetentionConfig  `json:"retention" yaml:"retention" mapstructure:"retention"`
+	Ingest         IngestConfig     `json:"ingest" yaml:"ingest" mapstructure:"ingest"`
+	Panel          PanelConfig      `json:"panel" yaml:"panel" mapstructure:"panel"`
+	Action         ActionConfig     `json:"action" yaml:"action" mapstructure:"action"`
+	Connectors     ConnectorsConfig `json:"connectors" yaml:"connectors" mapstructure:"connectors"`
+	MCP            MCPConfig        `json:"mcp" yaml:"mcp" mapstructure:"mcp"`
+	Log            LogConfig        `json:"log" yaml:"log" mapstructure:"log"`
 }
 
 // PostgresConfig holds database DSN settings.
@@ -69,13 +69,74 @@ type ActionConfig struct {
 	HTTPTimeout    string   `json:"http_timeout" yaml:"http_timeout" mapstructure:"http_timeout"`
 }
 
-// GitHubConfig holds OAuth app settings (M3).
+// ConnectorsConfig holds every built-in connector's settings.
+type ConnectorsConfig struct {
+	GitHub       GitHubConfig       `json:"github" yaml:"github" mapstructure:"github"`
+	Miniflux     MinifluxConfig     `json:"miniflux" yaml:"miniflux" mapstructure:"miniflux"`
+	Transmission TransmissionConfig `json:"transmission" yaml:"transmission" mapstructure:"transmission"`
+	Memos        MemosConfig        `json:"memos" yaml:"memos" mapstructure:"memos"`
+}
+
+// ConnectorConfig holds the fields every polling connector shares.
+type ConnectorConfig struct {
+	Enabled  bool   `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+	Endpoint string `json:"endpoint" yaml:"endpoint" mapstructure:"endpoint"`
+	Interval string `json:"interval" yaml:"interval" mapstructure:"interval"`
+	Backfill string `json:"backfill" yaml:"backfill" mapstructure:"backfill"`
+}
+
+// MinConnectorInterval is the smallest polling interval a connector may use.
+const MinConnectorInterval = 30 * time.Second
+
+// IntervalDuration parses Interval, falling back to def and clamping to
+// MinConnectorInterval so a typo cannot hammer a vendor API.
+func (c ConnectorConfig) IntervalDuration(def time.Duration) time.Duration {
+	d, err := time.ParseDuration(c.Interval)
+	if err != nil || d <= 0 {
+		d = def
+	}
+	if d < MinConnectorInterval {
+		return MinConnectorInterval
+	}
+	return d
+}
+
+// BackfillDuration parses Backfill; empty or invalid means no backfill.
+func (c ConnectorConfig) BackfillDuration() time.Duration {
+	d, err := time.ParseDuration(c.Backfill)
+	if err != nil || d < 0 {
+		return 0
+	}
+	return d
+}
+
+// GitHubConfig holds OAuth app settings (M3). GitHub is the webhook
+// exception among connectors: it does not poll.
 type GitHubConfig struct {
 	Enabled       bool   `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
 	ClientID      string `json:"client_id" yaml:"client_id" mapstructure:"client_id"`
 	ClientSecret  string `json:"client_secret" yaml:"client_secret" mapstructure:"client_secret"`
 	WebhookSecret string `json:"webhook_secret" yaml:"webhook_secret" mapstructure:"webhook_secret"`
 	RedirectURL   string `json:"redirect_url" yaml:"redirect_url" mapstructure:"redirect_url"`
+}
+
+// MinifluxConfig holds Miniflux connector settings.
+type MinifluxConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	APIKey          string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
+}
+
+// TransmissionConfig holds Transmission RPC connector settings.
+type TransmissionConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Username        string `json:"username" yaml:"username" mapstructure:"username"`
+	Password        string `json:"password" yaml:"password" mapstructure:"password"`
+}
+
+// MemosConfig holds Memos connector settings.
+type MemosConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
 }
 
 // MCPConfig toggles the MCP surface.

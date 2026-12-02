@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -41,6 +42,42 @@ log:
 	require.Equal(t, Default().Redis.Addr, cfg.Redis.Addr)
 	require.Equal(t, Default().Ingest.MaxBatch, cfg.Ingest.MaxBatch)
 	require.Equal(t, 60, cfg.Retention.EventDays)
+}
+
+func TestLoad_ConnectorsConfig_Behavior(t *testing.T) {
+	path := writeConfig(t, `
+connectors:
+  github:
+    enabled: true
+    client_id: "gh-id"
+  miniflux:
+    enabled: true
+    endpoint: "http://miniflux:8080"
+    api_key: "mf-key"
+    interval: "2m"
+    backfill: "24h"
+  transmission:
+    enabled: true
+    endpoint: "http://nas:9091"
+    username: "admin"
+  memos:
+    enabled: true
+    endpoint: "http://memos:5230"
+    token: "mm-token"
+`)
+	cfg, err := Load(path)
+	require.NoError(t, err)
+	require.True(t, cfg.Connectors.GitHub.Enabled)
+	require.Equal(t, "gh-id", cfg.Connectors.GitHub.ClientID)
+	require.True(t, cfg.Connectors.Miniflux.Enabled)
+	require.Equal(t, "mf-key", cfg.Connectors.Miniflux.APIKey)
+	require.Equal(t, "http://miniflux:8080", cfg.Connectors.Miniflux.Endpoint)
+	require.Equal(t, 2*time.Minute, cfg.Connectors.Miniflux.IntervalDuration(time.Minute))
+	require.Equal(t, 24*time.Hour, cfg.Connectors.Miniflux.BackfillDuration())
+	require.Equal(t, "admin", cfg.Connectors.Transmission.Username)
+	require.Equal(t, "mm-token", cfg.Connectors.Memos.Token)
+	// Intervals below the floor are clamped.
+	require.Equal(t, MinConnectorInterval, ConnectorConfig{Interval: "1s"}.IntervalDuration(time.Minute))
 }
 
 func TestLoad_NormalizeClampsPanelDays_Behavior(t *testing.T) {
