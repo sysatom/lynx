@@ -28,8 +28,6 @@ type RawEvent struct {
 	Payload map[string]interface{} `json:"payload,omitempty"`
 	// Title holds the value of the "title" field.
 	Title string `json:"title,omitempty"`
-	// Icon holds the value of the "icon" field.
-	Icon string `json:"icon,omitempty"`
 	// OccurredAt holds the value of the "occurred_at" field.
 	OccurredAt time.Time `json:"occurred_at,omitempty"`
 	// ReceivedAt holds the value of the "received_at" field.
@@ -44,7 +42,7 @@ func (*RawEvent) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case rawevent.FieldPayload:
 			values[i] = new([]byte)
-		case rawevent.FieldID, rawevent.FieldSource, rawevent.FieldExternalID, rawevent.FieldType, rawevent.FieldTitle, rawevent.FieldIcon:
+		case rawevent.FieldID, rawevent.FieldSource, rawevent.FieldExternalID, rawevent.FieldType, rawevent.FieldTitle:
 			values[i] = new(sql.NullString)
 		case rawevent.FieldOccurredAt, rawevent.FieldReceivedAt:
 			values[i] = new(sql.NullTime)
@@ -100,12 +98,6 @@ func (_m *RawEvent) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field title", values[i])
 			} else if value.Valid {
 				_m.Title = value.String
-			}
-		case rawevent.FieldIcon:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field icon", values[i])
-			} else if value.Valid {
-				_m.Icon = value.String
 			}
 		case rawevent.FieldOccurredAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -169,9 +161,6 @@ func (_m *RawEvent) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("title=")
 	builder.WriteString(_m.Title)
-	builder.WriteString(", ")
-	builder.WriteString("icon=")
-	builder.WriteString(_m.Icon)
 	builder.WriteString(", ")
 	builder.WriteString("occurred_at=")
 	builder.WriteString(_m.OccurredAt.Format(time.ANSIC))

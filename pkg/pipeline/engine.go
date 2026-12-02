@@ -74,6 +74,7 @@ func templateData(re event.RawEvent) map[string]any {
 		"type":      re.Type,
 		"source":    re.Source,
 		"title":     re.Title,
+		"icon":      event.IconForSource(re.Source),
 		"vars":      map[string]any{},
 	}
 }

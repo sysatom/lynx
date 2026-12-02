@@ -133,3 +133,29 @@ func TestService_WriteRawEvent_Idempotent(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(1), n)
 }
+
+func TestService_ProjectEvent_UsesSourceIcon(t *testing.T) {
+	raw := newMemRaw()
+	events := newMemEvents()
+	svc := NewService(raw, events, nil, DefaultCatalog(), 0)
+	_, err := svc.WriteRawEvent(context.Background(), IngestItem{
+		Source: "docker", ExternalID: "ext-1", Type: "docker.container.started",
+		Payload: json.RawMessage(`{"Action":"start","Name":"nginx"}`),
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), mustCountEvents(t, events))
+	var ev Event
+	for _, item := range events.byID {
+		ev = item
+	}
+	require.Equal(t, "docker", ev.Source)
+	require.Equal(t, IconDocker, ev.Icon)
+	require.Equal(t, "Container start: nginx", ev.Title)
+}
+
+func mustCountEvents(t *testing.T, events *memEvents) int64 {
+	t.Helper()
+	n, err := events.CountEvents(context.Background())
+	require.NoError(t, err)
+	return n
+}

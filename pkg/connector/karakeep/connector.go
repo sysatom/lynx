@@ -49,7 +49,7 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Karakeep event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeBookmarkCreated, Icon: "karakeep", Severity: event.SeverityInfo},
+		{Type: TypeBookmarkCreated, Severity: event.SeverityInfo},
 	}
 }
 

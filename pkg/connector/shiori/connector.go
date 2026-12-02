@@ -52,7 +52,7 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Shiori event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeBookmarkCreated, Icon: "shiori", Severity: event.SeverityInfo},
+		{Type: TypeBookmarkCreated, Severity: event.SeverityInfo},
 	}
 }
 

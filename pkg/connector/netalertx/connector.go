@@ -51,8 +51,8 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the NetAlertX event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeDeviceConnected, Icon: "netalertx", Severity: event.SeverityInfo},
-		{Type: TypeDeviceDisconnected, Icon: "netalertx", Severity: event.SeverityWarning},
+		{Type: TypeDeviceConnected, Severity: event.SeverityInfo},
+		{Type: TypeDeviceDisconnected, Severity: event.SeverityWarning},
 	}
 }
 

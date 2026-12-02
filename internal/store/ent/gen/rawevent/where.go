@@ -84,11 +84,6 @@ func Title(v string) predicate.RawEvent {
 	return predicate.RawEvent(sql.FieldEQ(FieldTitle, v))
 }
 
-// Icon applies equality check predicate on the "icon" field. It's identical to IconEQ.
-func Icon(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldEQ(FieldIcon, v))
-}
-
 // OccurredAt applies equality check predicate on the "occurred_at" field. It's identical to OccurredAtEQ.
 func OccurredAt(v time.Time) predicate.RawEvent {
 	return predicate.RawEvent(sql.FieldEQ(FieldOccurredAt, v))
@@ -357,71 +352,6 @@ func TitleEqualFold(v string) predicate.RawEvent {
 // TitleContainsFold applies the ContainsFold predicate on the "title" field.
 func TitleContainsFold(v string) predicate.RawEvent {
 	return predicate.RawEvent(sql.FieldContainsFold(FieldTitle, v))
-}
-
-// IconEQ applies the EQ predicate on the "icon" field.
-func IconEQ(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldEQ(FieldIcon, v))
-}
-
-// IconNEQ applies the NEQ predicate on the "icon" field.
-func IconNEQ(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldNEQ(FieldIcon, v))
-}
-
-// IconIn applies the In predicate on the "icon" field.
-func IconIn(vs ...string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldIn(FieldIcon, vs...))
-}
-
-// IconNotIn applies the NotIn predicate on the "icon" field.
-func IconNotIn(vs ...string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldNotIn(FieldIcon, vs...))
-}
-
-// IconGT applies the GT predicate on the "icon" field.
-func IconGT(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldGT(FieldIcon, v))
-}
-
-// IconGTE applies the GTE predicate on the "icon" field.
-func IconGTE(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldGTE(FieldIcon, v))
-}
-
-// IconLT applies the LT predicate on the "icon" field.
-func IconLT(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldLT(FieldIcon, v))
-}
-
-// IconLTE applies the LTE predicate on the "icon" field.
-func IconLTE(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldLTE(FieldIcon, v))
-}
-
-// IconContains applies the Contains predicate on the "icon" field.
-func IconContains(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldContains(FieldIcon, v))
-}
-
-// IconHasPrefix applies the HasPrefix predicate on the "icon" field.
-func IconHasPrefix(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldHasPrefix(FieldIcon, v))
-}
-
-// IconHasSuffix applies the HasSuffix predicate on the "icon" field.
-func IconHasSuffix(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldHasSuffix(FieldIcon, v))
-}
-
-// IconEqualFold applies the EqualFold predicate on the "icon" field.
-func IconEqualFold(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldEqualFold(FieldIcon, v))
-}
-
-// IconContainsFold applies the ContainsFold predicate on the "icon" field.
-func IconContainsFold(v string) predicate.RawEvent {
-	return predicate.RawEvent(sql.FieldContainsFold(FieldIcon, v))
 }
 
 // OccurredAtEQ applies the EQ predicate on the "occurred_at" field.

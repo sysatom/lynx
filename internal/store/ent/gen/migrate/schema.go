@@ -44,7 +44,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "raw_event_id", Type: field.TypeString, Unique: true},
 		{Name: "type", Type: field.TypeString},
-		{Name: "icon", Type: field.TypeString},
+		{Name: "source", Type: field.TypeString},
 		{Name: "title", Type: field.TypeString},
 		{Name: "severity", Type: field.TypeString},
 		{Name: "status", Type: field.TypeString},
@@ -241,7 +241,6 @@ var (
 		{Name: "type", Type: field.TypeString},
 		{Name: "payload", Type: field.TypeJSON},
 		{Name: "title", Type: field.TypeString, Default: ""},
-		{Name: "icon", Type: field.TypeString, Default: ""},
 		{Name: "occurred_at", Type: field.TypeTime},
 		{Name: "received_at", Type: field.TypeTime},
 	}
@@ -259,12 +258,12 @@ var (
 			{
 				Name:    "rawevent_occurred_at",
 				Unique:  false,
-				Columns: []*schema.Column{RawEventsColumns[7]},
+				Columns: []*schema.Column{RawEventsColumns[6]},
 			},
 			{
 				Name:    "rawevent_type_occurred_at",
 				Unique:  false,
-				Columns: []*schema.Column{RawEventsColumns[3], RawEventsColumns[7]},
+				Columns: []*schema.Column{RawEventsColumns[3], RawEventsColumns[6]},
 			},
 		},
 	}

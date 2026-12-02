@@ -51,7 +51,7 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Memos event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeMemoCreated, Icon: "memos", Severity: event.SeverityInfo},
+		{Type: TypeMemoCreated, Severity: event.SeverityInfo},
 	}
 }
 

@@ -48,7 +48,6 @@ func (s *Store) InsertRawEventBatch(ctx context.Context, events []domevent.RawEv
 				SetType(re.Type).
 				SetPayload(payloadMap(re.Payload)).
 				SetTitle(re.Title).
-				SetIcon(re.Icon).
 				SetOccurredAt(re.OccurredAt).
 				SetReceivedAt(re.ReceivedAt).
 				OnConflictColumns(rawevent.FieldSource, rawevent.FieldExternalID).
@@ -88,7 +87,7 @@ func (s *Store) InsertRawEventBatch(ctx context.Context, events []domevent.RawEv
 func toDomainRaw(row *gen.RawEvent) domevent.RawEvent {
 	return domevent.RawEvent{
 		ID: row.ID, Source: row.Source, ExternalID: row.ExternalID, Type: row.Type,
-		Payload: payloadRaw(row.Payload), Title: row.Title, Icon: row.Icon,
+		Payload: payloadRaw(row.Payload), Title: row.Title,
 		OccurredAt: row.OccurredAt, ReceivedAt: row.ReceivedAt,
 	}
 }
@@ -118,7 +117,7 @@ func (s *Store) InsertEvent(ctx context.Context, ev domevent.Event) error {
 		SetID(ev.ID).
 		SetRawEventID(ev.RawEventID).
 		SetType(ev.Type).
-		SetIcon(ev.Icon).
+		SetSource(ev.Source).
 		SetTitle(ev.Title).
 		SetSeverity(string(ev.Severity)).
 		SetStatus(string(ev.Status)).
@@ -134,7 +133,8 @@ func (s *Store) InsertEvent(ctx context.Context, ev domevent.Event) error {
 
 func toDomainEvent(row *gen.Event) domevent.Event {
 	return domevent.Event{
-		ID: row.ID, RawEventID: row.RawEventID, Type: row.Type, Icon: row.Icon, Title: row.Title,
+		ID: row.ID, RawEventID: row.RawEventID, Type: row.Type, Source: row.Source,
+		Icon: domevent.IconForSource(row.Source), Title: row.Title,
 		Severity: domevent.Severity(row.Severity), Status: domevent.EventStatus(row.Status),
 		OccurredAt: row.OccurredAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}

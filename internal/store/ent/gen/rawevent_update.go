@@ -90,20 +90,6 @@ func (_u *RawEventUpdate) SetNillableTitle(v *string) *RawEventUpdate {
 	return _u
 }
 
-// SetIcon sets the "icon" field.
-func (_u *RawEventUpdate) SetIcon(v string) *RawEventUpdate {
-	_u.mutation.SetIcon(v)
-	return _u
-}
-
-// SetNillableIcon sets the "icon" field if the given value is not nil.
-func (_u *RawEventUpdate) SetNillableIcon(v *string) *RawEventUpdate {
-	if v != nil {
-		_u.SetIcon(*v)
-	}
-	return _u
-}
-
 // SetOccurredAt sets the "occurred_at" field.
 func (_u *RawEventUpdate) SetOccurredAt(v time.Time) *RawEventUpdate {
 	_u.mutation.SetOccurredAt(v)
@@ -211,9 +197,6 @@ func (_u *RawEventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(rawevent.FieldTitle, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Icon(); ok {
-		_spec.SetField(rawevent.FieldIcon, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.OccurredAt(); ok {
 		_spec.SetField(rawevent.FieldOccurredAt, field.TypeTime, value)
 	}
@@ -298,20 +281,6 @@ func (_u *RawEventUpdateOne) SetTitle(v string) *RawEventUpdateOne {
 func (_u *RawEventUpdateOne) SetNillableTitle(v *string) *RawEventUpdateOne {
 	if v != nil {
 		_u.SetTitle(*v)
-	}
-	return _u
-}
-
-// SetIcon sets the "icon" field.
-func (_u *RawEventUpdateOne) SetIcon(v string) *RawEventUpdateOne {
-	_u.mutation.SetIcon(v)
-	return _u
-}
-
-// SetNillableIcon sets the "icon" field if the given value is not nil.
-func (_u *RawEventUpdateOne) SetNillableIcon(v *string) *RawEventUpdateOne {
-	if v != nil {
-		_u.SetIcon(*v)
 	}
 	return _u
 }
@@ -452,9 +421,6 @@ func (_u *RawEventUpdateOne) sqlSave(ctx context.Context) (_node *RawEvent, err 
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(rawevent.FieldTitle, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.Icon(); ok {
-		_spec.SetField(rawevent.FieldIcon, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.OccurredAt(); ok {
 		_spec.SetField(rawevent.FieldOccurredAt, field.TypeTime, value)

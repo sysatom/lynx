@@ -24,7 +24,6 @@ func (RawEvent) Fields() []ent.Field {
 		field.String("type").NotEmpty(),
 		field.JSON("payload", map[string]any{}).Default(map[string]any{}),
 		field.String("title").Default(""),
-		field.String("icon").Default(""),
 		field.Time("occurred_at"),
 		field.Time("received_at").Default(time.Now),
 	}

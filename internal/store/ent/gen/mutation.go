@@ -1275,7 +1275,7 @@ type EventMutation struct {
 	id            *string
 	raw_event_id  *string
 	_type         *string
-	icon          *string
+	source        *string
 	title         *string
 	severity      *string
 	status        *string
@@ -1464,40 +1464,40 @@ func (m *EventMutation) ResetType() {
 	m._type = nil
 }
 
-// SetIcon sets the "icon" field.
-func (m *EventMutation) SetIcon(s string) {
-	m.icon = &s
+// SetSource sets the "source" field.
+func (m *EventMutation) SetSource(s string) {
+	m.source = &s
 }
 
-// Icon returns the value of the "icon" field in the mutation.
-func (m *EventMutation) Icon() (r string, exists bool) {
-	v := m.icon
+// Source returns the value of the "source" field in the mutation.
+func (m *EventMutation) Source() (r string, exists bool) {
+	v := m.source
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldIcon returns the old "icon" field's value of the Event entity.
+// OldSource returns the old "source" field's value of the Event entity.
 // If the Event object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *EventMutation) OldIcon(ctx context.Context) (v string, err error) {
+func (m *EventMutation) OldSource(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldIcon is only allowed on UpdateOne operations")
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldIcon requires an ID field in the mutation")
+		return v, errors.New("OldSource requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldIcon: %w", err)
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
 	}
-	return oldValue.Icon, nil
+	return oldValue.Source, nil
 }
 
-// ResetIcon resets all changes to the "icon" field.
-func (m *EventMutation) ResetIcon() {
-	m.icon = nil
+// ResetSource resets all changes to the "source" field.
+func (m *EventMutation) ResetSource() {
+	m.source = nil
 }
 
 // SetTitle sets the "title" field.
@@ -1757,8 +1757,8 @@ func (m *EventMutation) Fields() []string {
 	if m._type != nil {
 		fields = append(fields, event.FieldType)
 	}
-	if m.icon != nil {
-		fields = append(fields, event.FieldIcon)
+	if m.source != nil {
+		fields = append(fields, event.FieldSource)
 	}
 	if m.title != nil {
 		fields = append(fields, event.FieldTitle)
@@ -1790,8 +1790,8 @@ func (m *EventMutation) Field(name string) (ent.Value, bool) {
 		return m.RawEventID()
 	case event.FieldType:
 		return m.GetType()
-	case event.FieldIcon:
-		return m.Icon()
+	case event.FieldSource:
+		return m.Source()
 	case event.FieldTitle:
 		return m.Title()
 	case event.FieldSeverity:
@@ -1817,8 +1817,8 @@ func (m *EventMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldRawEventID(ctx)
 	case event.FieldType:
 		return m.OldType(ctx)
-	case event.FieldIcon:
-		return m.OldIcon(ctx)
+	case event.FieldSource:
+		return m.OldSource(ctx)
 	case event.FieldTitle:
 		return m.OldTitle(ctx)
 	case event.FieldSeverity:
@@ -1854,12 +1854,12 @@ func (m *EventMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetType(v)
 		return nil
-	case event.FieldIcon:
+	case event.FieldSource:
 		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetIcon(v)
+		m.SetSource(v)
 		return nil
 	case event.FieldTitle:
 		v, ok := value.(string)
@@ -1958,8 +1958,8 @@ func (m *EventMutation) ResetField(name string) error {
 	case event.FieldType:
 		m.ResetType()
 		return nil
-	case event.FieldIcon:
-		m.ResetIcon()
+	case event.FieldSource:
+		m.ResetSource()
 		return nil
 	case event.FieldTitle:
 		m.ResetTitle()
@@ -6236,7 +6236,6 @@ type RawEventMutation struct {
 	_type         *string
 	payload       *map[string]interface{}
 	title         *string
-	icon          *string
 	occurred_at   *time.Time
 	received_at   *time.Time
 	clearedFields map[string]struct{}
@@ -6529,42 +6528,6 @@ func (m *RawEventMutation) ResetTitle() {
 	m.title = nil
 }
 
-// SetIcon sets the "icon" field.
-func (m *RawEventMutation) SetIcon(s string) {
-	m.icon = &s
-}
-
-// Icon returns the value of the "icon" field in the mutation.
-func (m *RawEventMutation) Icon() (r string, exists bool) {
-	v := m.icon
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldIcon returns the old "icon" field's value of the RawEvent entity.
-// If the RawEvent object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *RawEventMutation) OldIcon(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldIcon is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldIcon requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldIcon: %w", err)
-	}
-	return oldValue.Icon, nil
-}
-
-// ResetIcon resets all changes to the "icon" field.
-func (m *RawEventMutation) ResetIcon() {
-	m.icon = nil
-}
-
 // SetOccurredAt sets the "occurred_at" field.
 func (m *RawEventMutation) SetOccurredAt(t time.Time) {
 	m.occurred_at = &t
@@ -6671,7 +6634,7 @@ func (m *RawEventMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RawEventMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 7)
 	if m.source != nil {
 		fields = append(fields, rawevent.FieldSource)
 	}
@@ -6686,9 +6649,6 @@ func (m *RawEventMutation) Fields() []string {
 	}
 	if m.title != nil {
 		fields = append(fields, rawevent.FieldTitle)
-	}
-	if m.icon != nil {
-		fields = append(fields, rawevent.FieldIcon)
 	}
 	if m.occurred_at != nil {
 		fields = append(fields, rawevent.FieldOccurredAt)
@@ -6714,8 +6674,6 @@ func (m *RawEventMutation) Field(name string) (ent.Value, bool) {
 		return m.Payload()
 	case rawevent.FieldTitle:
 		return m.Title()
-	case rawevent.FieldIcon:
-		return m.Icon()
 	case rawevent.FieldOccurredAt:
 		return m.OccurredAt()
 	case rawevent.FieldReceivedAt:
@@ -6739,8 +6697,6 @@ func (m *RawEventMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldPayload(ctx)
 	case rawevent.FieldTitle:
 		return m.OldTitle(ctx)
-	case rawevent.FieldIcon:
-		return m.OldIcon(ctx)
 	case rawevent.FieldOccurredAt:
 		return m.OldOccurredAt(ctx)
 	case rawevent.FieldReceivedAt:
@@ -6788,13 +6744,6 @@ func (m *RawEventMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTitle(v)
-		return nil
-	case rawevent.FieldIcon:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetIcon(v)
 		return nil
 	case rawevent.FieldOccurredAt:
 		v, ok := value.(time.Time)
@@ -6873,9 +6822,6 @@ func (m *RawEventMutation) ResetField(name string) error {
 		return nil
 	case rawevent.FieldTitle:
 		m.ResetTitle()
-		return nil
-	case rawevent.FieldIcon:
-		m.ResetIcon()
 		return nil
 	case rawevent.FieldOccurredAt:
 		m.ResetOccurredAt()

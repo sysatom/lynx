@@ -186,6 +186,10 @@ templ EventDetailPage(d EventDetailData) {
 						<dd><time datetime={ FormatDateTimeAttr(d.OccurredAt) }>{ FormatDateTime(d.OccurredAt) }</time></dd>
 					</div>
 					<div>
+						<dt>Source</dt>
+						<dd><code class="code-chip">{ d.Source }</code></dd>
+					</div>
+					<div>
 						<dt>Icon</dt>
 						<dd>{ d.Icon }</dd>
 					</div>

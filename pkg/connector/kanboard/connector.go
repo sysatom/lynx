@@ -62,9 +62,9 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Kanboard event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeTaskCreated, Icon: "kanboard", Severity: event.SeverityInfo},
-		{Type: TypeTaskClosed, Icon: "kanboard", Severity: event.SeverityInfo},
-		{Type: TypeTaskReopened, Icon: "kanboard", Severity: event.SeverityInfo},
+		{Type: TypeTaskCreated, Severity: event.SeverityInfo},
+		{Type: TypeTaskClosed, Severity: event.SeverityInfo},
+		{Type: TypeTaskReopened, Severity: event.SeverityInfo},
 	}
 }
 

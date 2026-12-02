@@ -50,7 +50,7 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Firefly III event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeTransactionCreated, Icon: "fireflyiii", Severity: event.SeverityInfo},
+		{Type: TypeTransactionCreated, Severity: event.SeverityInfo},
 	}
 }
 

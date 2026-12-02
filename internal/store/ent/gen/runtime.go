@@ -74,10 +74,10 @@ func init() {
 	eventDescType := eventFields[2].Descriptor()
 	// event.TypeValidator is a validator for the "type" field. It is called by the builders before save.
 	event.TypeValidator = eventDescType.Validators[0].(func(string) error)
-	// eventDescIcon is the schema descriptor for icon field.
-	eventDescIcon := eventFields[3].Descriptor()
-	// event.IconValidator is a validator for the "icon" field. It is called by the builders before save.
-	event.IconValidator = eventDescIcon.Validators[0].(func(string) error)
+	// eventDescSource is the schema descriptor for source field.
+	eventDescSource := eventFields[3].Descriptor()
+	// event.SourceValidator is a validator for the "source" field. It is called by the builders before save.
+	event.SourceValidator = eventDescSource.Validators[0].(func(string) error)
 	// eventDescTitle is the schema descriptor for title field.
 	eventDescTitle := eventFields[4].Descriptor()
 	// event.TitleValidator is a validator for the "title" field. It is called by the builders before save.
@@ -306,12 +306,8 @@ func init() {
 	raweventDescTitle := raweventFields[5].Descriptor()
 	// rawevent.DefaultTitle holds the default value on creation for the title field.
 	rawevent.DefaultTitle = raweventDescTitle.Default.(string)
-	// raweventDescIcon is the schema descriptor for icon field.
-	raweventDescIcon := raweventFields[6].Descriptor()
-	// rawevent.DefaultIcon holds the default value on creation for the icon field.
-	rawevent.DefaultIcon = raweventDescIcon.Default.(string)
 	// raweventDescReceivedAt is the schema descriptor for received_at field.
-	raweventDescReceivedAt := raweventFields[8].Descriptor()
+	raweventDescReceivedAt := raweventFields[7].Descriptor()
 	// rawevent.DefaultReceivedAt holds the default value on creation for the received_at field.
 	rawevent.DefaultReceivedAt = raweventDescReceivedAt.Default.(func() time.Time)
 	// raweventDescID is the schema descriptor for id field.

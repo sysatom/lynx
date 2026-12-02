@@ -52,9 +52,9 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Transmission event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeTorrentAdded, Icon: "transmission", Severity: event.SeverityInfo},
-		{Type: TypeTorrentCompleted, Icon: "transmission", Severity: event.SeverityInfo},
-		{Type: TypeTorrentRemoved, Icon: "transmission", Severity: event.SeverityInfo},
+		{Type: TypeTorrentAdded, Severity: event.SeverityInfo},
+		{Type: TypeTorrentCompleted, Severity: event.SeverityInfo},
+		{Type: TypeTorrentRemoved, Severity: event.SeverityInfo},
 	}
 }
 

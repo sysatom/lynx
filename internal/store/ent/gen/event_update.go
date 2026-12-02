@@ -56,16 +56,16 @@ func (_u *EventUpdate) SetNillableType(v *string) *EventUpdate {
 	return _u
 }
 
-// SetIcon sets the "icon" field.
-func (_u *EventUpdate) SetIcon(v string) *EventUpdate {
-	_u.mutation.SetIcon(v)
+// SetSource sets the "source" field.
+func (_u *EventUpdate) SetSource(v string) *EventUpdate {
+	_u.mutation.SetSource(v)
 	return _u
 }
 
-// SetNillableIcon sets the "icon" field if the given value is not nil.
-func (_u *EventUpdate) SetNillableIcon(v *string) *EventUpdate {
+// SetNillableSource sets the "source" field if the given value is not nil.
+func (_u *EventUpdate) SetNillableSource(v *string) *EventUpdate {
 	if v != nil {
-		_u.SetIcon(*v)
+		_u.SetSource(*v)
 	}
 	return _u
 }
@@ -199,9 +199,9 @@ func (_u *EventUpdate) check() error {
 			return &ValidationError{Name: "type", err: fmt.Errorf(`gen: validator failed for field "Event.type": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Icon(); ok {
-		if err := event.IconValidator(v); err != nil {
-			return &ValidationError{Name: "icon", err: fmt.Errorf(`gen: validator failed for field "Event.icon": %w`, err)}
+	if v, ok := _u.mutation.Source(); ok {
+		if err := event.SourceValidator(v); err != nil {
+			return &ValidationError{Name: "source", err: fmt.Errorf(`gen: validator failed for field "Event.source": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.Title(); ok {
@@ -240,8 +240,8 @@ func (_u *EventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.GetType(); ok {
 		_spec.SetField(event.FieldType, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Icon(); ok {
-		_spec.SetField(event.FieldIcon, field.TypeString, value)
+	if value, ok := _u.mutation.Source(); ok {
+		_spec.SetField(event.FieldSource, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(event.FieldTitle, field.TypeString, value)
@@ -309,16 +309,16 @@ func (_u *EventUpdateOne) SetNillableType(v *string) *EventUpdateOne {
 	return _u
 }
 
-// SetIcon sets the "icon" field.
-func (_u *EventUpdateOne) SetIcon(v string) *EventUpdateOne {
-	_u.mutation.SetIcon(v)
+// SetSource sets the "source" field.
+func (_u *EventUpdateOne) SetSource(v string) *EventUpdateOne {
+	_u.mutation.SetSource(v)
 	return _u
 }
 
-// SetNillableIcon sets the "icon" field if the given value is not nil.
-func (_u *EventUpdateOne) SetNillableIcon(v *string) *EventUpdateOne {
+// SetNillableSource sets the "source" field if the given value is not nil.
+func (_u *EventUpdateOne) SetNillableSource(v *string) *EventUpdateOne {
 	if v != nil {
-		_u.SetIcon(*v)
+		_u.SetSource(*v)
 	}
 	return _u
 }
@@ -465,9 +465,9 @@ func (_u *EventUpdateOne) check() error {
 			return &ValidationError{Name: "type", err: fmt.Errorf(`gen: validator failed for field "Event.type": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Icon(); ok {
-		if err := event.IconValidator(v); err != nil {
-			return &ValidationError{Name: "icon", err: fmt.Errorf(`gen: validator failed for field "Event.icon": %w`, err)}
+	if v, ok := _u.mutation.Source(); ok {
+		if err := event.SourceValidator(v); err != nil {
+			return &ValidationError{Name: "source", err: fmt.Errorf(`gen: validator failed for field "Event.source": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.Title(); ok {
@@ -523,8 +523,8 @@ func (_u *EventUpdateOne) sqlSave(ctx context.Context) (_node *Event, err error)
 	if value, ok := _u.mutation.GetType(); ok {
 		_spec.SetField(event.FieldType, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.Icon(); ok {
-		_spec.SetField(event.FieldIcon, field.TypeString, value)
+	if value, ok := _u.mutation.Source(); ok {
+		_spec.SetField(event.FieldSource, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(event.FieldTitle, field.TypeString, value)

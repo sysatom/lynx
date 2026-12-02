@@ -141,6 +141,7 @@ type EventDetailData struct {
 	Title      string
 	Type       string
 	Severity   string
+	Source     string
 	Icon       string
 	RawEventID string
 	// Payload is the RawEvent payload, pretty-printed for display;
@@ -850,7 +851,7 @@ func PipelineTemplateVariables() []PipelineVariableGroup {
 				{Expression: "{{ .source }}", Label: "Source", Description: "Ingest source of the RawEvent"},
 				{Expression: "{{ .raw_event.ID }}", Label: "RawEvent ID", Description: "Unique id of the RawEvent"},
 				{Expression: "{{ .raw_event.ExternalID }}", Label: "External ID", Description: "Source-side id of the RawEvent"},
-				{Expression: "{{ .raw_event.Icon }}", Label: "Icon", Description: "Icon carried by the RawEvent"},
+				{Expression: "{{ .icon }}", Label: "Icon", Description: "Display icon resolved from the RawEvent source"},
 				{Expression: "{{ .raw_event.OccurredAt }}", Label: "Occurred at", Description: "When the event occurred (time value)"},
 			},
 		},

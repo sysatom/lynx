@@ -23,8 +23,6 @@ const (
 	FieldPayload = "payload"
 	// FieldTitle holds the string denoting the title field in the database.
 	FieldTitle = "title"
-	// FieldIcon holds the string denoting the icon field in the database.
-	FieldIcon = "icon"
 	// FieldOccurredAt holds the string denoting the occurred_at field in the database.
 	FieldOccurredAt = "occurred_at"
 	// FieldReceivedAt holds the string denoting the received_at field in the database.
@@ -41,7 +39,6 @@ var Columns = []string{
 	FieldType,
 	FieldPayload,
 	FieldTitle,
-	FieldIcon,
 	FieldOccurredAt,
 	FieldReceivedAt,
 }
@@ -67,8 +64,6 @@ var (
 	DefaultPayload map[string]interface{}
 	// DefaultTitle holds the default value on creation for the "title" field.
 	DefaultTitle string
-	// DefaultIcon holds the default value on creation for the "icon" field.
-	DefaultIcon string
 	// DefaultReceivedAt holds the default value on creation for the "received_at" field.
 	DefaultReceivedAt func() time.Time
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -101,11 +96,6 @@ func ByType(opts ...sql.OrderTermOption) OrderOption {
 // ByTitle orders the results by the title field.
 func ByTitle(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTitle, opts...).ToFunc()
-}
-
-// ByIcon orders the results by the icon field.
-func ByIcon(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldIcon, opts...).ToFunc()
 }
 
 // ByOccurredAt orders the results by the occurred_at field.

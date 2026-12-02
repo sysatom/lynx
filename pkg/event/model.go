@@ -24,7 +24,6 @@ type RawEvent struct {
 	Type       string          `json:"type"`
 	Payload    json.RawMessage `json:"payload"`
 	Title      string          `json:"title,omitempty"`
-	Icon       string          `json:"icon,omitempty"`
 	OccurredAt time.Time       `json:"occurred_at"`
 	ReceivedAt time.Time       `json:"received_at"`
 }
@@ -43,7 +42,8 @@ type Event struct {
 	ID         string      `json:"id"`
 	RawEventID string      `json:"raw_event_id"`
 	Type       string      `json:"type"`
-	Icon       string      `json:"icon"`
+	Source     string      `json:"source"`
+	Icon       string      `json:"icon"` // resolved from Source; not stored
 	Title      string      `json:"title"`
 	Severity   Severity    `json:"severity"`
 	Status     EventStatus `json:"status"`
@@ -59,14 +59,12 @@ type IngestItem struct {
 	Type       string          `json:"type"`
 	Payload    json.RawMessage `json:"payload"`
 	Title      string          `json:"title,omitempty"`
-	Icon       string          `json:"icon,omitempty"`
 	OccurredAt *time.Time      `json:"occurred_at,omitempty"`
 }
 
 // TypeCatalogEntry maps an event type to display defaults.
 type TypeCatalogEntry struct {
 	Type          string
-	Icon          string
 	TitleTemplate string
 	Severity      Severity
 }

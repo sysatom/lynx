@@ -33,7 +33,7 @@ func toEventRows(items []event.Event) []views.EventRow {
 	rows := make([]views.EventRow, 0, len(items))
 	for _, e := range items {
 		rows = append(rows, views.EventRow{
-			ID: e.ID, Icon: e.Icon, Title: e.Title, Type: e.Type,
+			ID: e.ID, Icon: event.IconForSource(e.Source), Title: e.Title, Type: e.Type,
 			Severity: string(e.Severity), Status: string(e.Status), OccurredAt: e.OccurredAt,
 		})
 	}
@@ -187,7 +187,8 @@ func (a *App) handleEventDetailPage(c fiber.Ctx) error {
 		Title:      ev.Title,
 		Type:       ev.Type,
 		Severity:   string(ev.Severity),
-		Icon:       ev.Icon,
+		Source:     ev.Source,
+		Icon:       event.IconForSource(ev.Source),
 		RawEventID: ev.RawEventID,
 		Payload:    payload,
 		OccurredAt: ev.OccurredAt,

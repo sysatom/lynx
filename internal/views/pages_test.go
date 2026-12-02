@@ -467,6 +467,7 @@ func TestPipelineEditorPage_RendersVariablePickerWithPresetVariables(t *testing.
 	require.Contains(t, html, "{{ .raw_event.ExternalID }}")
 	require.Contains(t, html, "{{ .payload.field }}")
 	require.Contains(t, html, "{{ .vars.name }}")
+	require.Contains(t, html, "{{ .icon }}")
 	require.Contains(t, html, `option value="set"`)
 	require.Contains(t, html, `option value="condition"`)
 	require.Contains(t, html, `option value="stop"`)

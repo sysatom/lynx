@@ -35,9 +35,9 @@ func (_c *EventCreate) SetType(v string) *EventCreate {
 	return _c
 }
 
-// SetIcon sets the "icon" field.
-func (_c *EventCreate) SetIcon(v string) *EventCreate {
-	_c.mutation.SetIcon(v)
+// SetSource sets the "source" field.
+func (_c *EventCreate) SetSource(v string) *EventCreate {
+	_c.mutation.SetSource(v)
 	return _c
 }
 
@@ -162,12 +162,12 @@ func (_c *EventCreate) check() error {
 			return &ValidationError{Name: "type", err: fmt.Errorf(`gen: validator failed for field "Event.type": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.Icon(); !ok {
-		return &ValidationError{Name: "icon", err: errors.New(`gen: missing required field "Event.icon"`)}
+	if _, ok := _c.mutation.Source(); !ok {
+		return &ValidationError{Name: "source", err: errors.New(`gen: missing required field "Event.source"`)}
 	}
-	if v, ok := _c.mutation.Icon(); ok {
-		if err := event.IconValidator(v); err != nil {
-			return &ValidationError{Name: "icon", err: fmt.Errorf(`gen: validator failed for field "Event.icon": %w`, err)}
+	if v, ok := _c.mutation.Source(); ok {
+		if err := event.SourceValidator(v); err != nil {
+			return &ValidationError{Name: "source", err: fmt.Errorf(`gen: validator failed for field "Event.source": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Title(); !ok {
@@ -252,9 +252,9 @@ func (_c *EventCreate) createSpec() (*Event, *sqlgraph.CreateSpec) {
 		_spec.SetField(event.FieldType, field.TypeString, value)
 		_node.Type = value
 	}
-	if value, ok := _c.mutation.Icon(); ok {
-		_spec.SetField(event.FieldIcon, field.TypeString, value)
-		_node.Icon = value
+	if value, ok := _c.mutation.Source(); ok {
+		_spec.SetField(event.FieldSource, field.TypeString, value)
+		_node.Source = value
 	}
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(event.FieldTitle, field.TypeString, value)
@@ -356,15 +356,15 @@ func (u *EventUpsert) UpdateType() *EventUpsert {
 	return u
 }
 
-// SetIcon sets the "icon" field.
-func (u *EventUpsert) SetIcon(v string) *EventUpsert {
-	u.Set(event.FieldIcon, v)
+// SetSource sets the "source" field.
+func (u *EventUpsert) SetSource(v string) *EventUpsert {
+	u.Set(event.FieldSource, v)
 	return u
 }
 
-// UpdateIcon sets the "icon" field to the value that was provided on create.
-func (u *EventUpsert) UpdateIcon() *EventUpsert {
-	u.SetExcluded(event.FieldIcon)
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *EventUpsert) UpdateSource() *EventUpsert {
+	u.SetExcluded(event.FieldSource)
 	return u
 }
 
@@ -516,17 +516,17 @@ func (u *EventUpsertOne) UpdateType() *EventUpsertOne {
 	})
 }
 
-// SetIcon sets the "icon" field.
-func (u *EventUpsertOne) SetIcon(v string) *EventUpsertOne {
+// SetSource sets the "source" field.
+func (u *EventUpsertOne) SetSource(v string) *EventUpsertOne {
 	return u.Update(func(s *EventUpsert) {
-		s.SetIcon(v)
+		s.SetSource(v)
 	})
 }
 
-// UpdateIcon sets the "icon" field to the value that was provided on create.
-func (u *EventUpsertOne) UpdateIcon() *EventUpsertOne {
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *EventUpsertOne) UpdateSource() *EventUpsertOne {
 	return u.Update(func(s *EventUpsert) {
-		s.UpdateIcon()
+		s.UpdateSource()
 	})
 }
 
@@ -857,17 +857,17 @@ func (u *EventUpsertBulk) UpdateType() *EventUpsertBulk {
 	})
 }
 
-// SetIcon sets the "icon" field.
-func (u *EventUpsertBulk) SetIcon(v string) *EventUpsertBulk {
+// SetSource sets the "source" field.
+func (u *EventUpsertBulk) SetSource(v string) *EventUpsertBulk {
 	return u.Update(func(s *EventUpsert) {
-		s.SetIcon(v)
+		s.SetSource(v)
 	})
 }
 
-// UpdateIcon sets the "icon" field to the value that was provided on create.
-func (u *EventUpsertBulk) UpdateIcon() *EventUpsertBulk {
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *EventUpsertBulk) UpdateSource() *EventUpsertBulk {
 	return u.Update(func(s *EventUpsert) {
-		s.UpdateIcon()
+		s.UpdateSource()
 	})
 }
 

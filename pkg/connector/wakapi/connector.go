@@ -53,7 +53,7 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Wakapi event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeDaySummarized, Icon: "wakapi", Severity: event.SeverityInfo},
+		{Type: TypeDaySummarized, Severity: event.SeverityInfo},
 	}
 }
 

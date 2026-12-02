@@ -34,7 +34,7 @@ func (c *captureNotifier) Notify(_ context.Context, title, body, channelID strin
 func TestRunner_PresetVariablesRenderInNotifyStep(t *testing.T) {
 	notifyCfg, err := sonic.Marshal(NotifyConfig{
 		Title: "{{ .title }}|{{ .type }}|{{ .source }}",
-		Body: "{{ .raw_event.ID }}|{{ .raw_event.ExternalID }}|{{ .raw_event.Icon }}|" +
+		Body: "{{ .raw_event.ID }}|{{ .raw_event.ExternalID }}|{{ .icon }}|" +
 			"{{ .raw_event.OccurredAt }}|{{ .payload.message }}|{{ .payload.nested.count }}",
 	})
 	require.NoError(t, err)
@@ -53,7 +53,7 @@ func TestRunner_PresetVariablesRenderInNotifyStep(t *testing.T) {
 	occurred := time.Date(2026, 12, 2, 3, 4, 5, 0, time.UTC)
 	result, err := runner.HandleRawEvent(context.Background(), event.RawEvent{
 		ID: "re1", Source: "docker", ExternalID: "ext-9", Type: "docker.health",
-		Title: "Disk full", Icon: "disk",
+		Title: "Disk full",
 		Payload:    []byte(`{"message":"hello","nested":{"count":2}}`),
 		OccurredAt: occurred,
 	})
@@ -61,7 +61,7 @@ func TestRunner_PresetVariablesRenderInNotifyStep(t *testing.T) {
 	require.Empty(t, result.Failed)
 	require.Equal(t, "Disk full|docker.health|docker", notifier.title)
 	require.Equal(t,
-		"re1|ext-9|disk|2026-12-02 03:04:05 +0000 UTC|hello|2",
+		"re1|ext-9|docker|2026-12-02 03:04:05 +0000 UTC|hello|2",
 		notifier.body,
 	)
 }

@@ -69,14 +69,14 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Drone event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeBuildCreated, Icon: "drone", Severity: event.SeverityInfo},
-		{Type: TypeBuildStarted, Icon: "drone", Severity: event.SeverityInfo},
-		{Type: TypeBuildSucceeded, Icon: "drone", Severity: event.SeverityInfo},
-		{Type: TypeBuildFailed, Icon: "drone", Severity: event.SeverityError},
-		{Type: TypeBuildErrored, Icon: "drone", Severity: event.SeverityError},
-		{Type: TypeBuildKilled, Icon: "drone", Severity: event.SeverityWarning},
-		{Type: TypeBuildSkipped, Icon: "drone", Severity: event.SeverityInfo},
-		{Type: TypeBuildDeclined, Icon: "drone", Severity: event.SeverityWarning},
+		{Type: TypeBuildCreated, Severity: event.SeverityInfo},
+		{Type: TypeBuildStarted, Severity: event.SeverityInfo},
+		{Type: TypeBuildSucceeded, Severity: event.SeverityInfo},
+		{Type: TypeBuildFailed, Severity: event.SeverityError},
+		{Type: TypeBuildErrored, Severity: event.SeverityError},
+		{Type: TypeBuildKilled, Severity: event.SeverityWarning},
+		{Type: TypeBuildSkipped, Severity: event.SeverityInfo},
+		{Type: TypeBuildDeclined, Severity: event.SeverityWarning},
 	}
 }
 

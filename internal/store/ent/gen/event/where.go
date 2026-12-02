@@ -74,9 +74,9 @@ func Type(v string) predicate.Event {
 	return predicate.Event(sql.FieldEQ(FieldType, v))
 }
 
-// Icon applies equality check predicate on the "icon" field. It's identical to IconEQ.
-func Icon(v string) predicate.Event {
-	return predicate.Event(sql.FieldEQ(FieldIcon, v))
+// Source applies equality check predicate on the "source" field. It's identical to SourceEQ.
+func Source(v string) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldSource, v))
 }
 
 // Title applies equality check predicate on the "title" field. It's identical to TitleEQ.
@@ -239,69 +239,69 @@ func TypeContainsFold(v string) predicate.Event {
 	return predicate.Event(sql.FieldContainsFold(FieldType, v))
 }
 
-// IconEQ applies the EQ predicate on the "icon" field.
-func IconEQ(v string) predicate.Event {
-	return predicate.Event(sql.FieldEQ(FieldIcon, v))
+// SourceEQ applies the EQ predicate on the "source" field.
+func SourceEQ(v string) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldSource, v))
 }
 
-// IconNEQ applies the NEQ predicate on the "icon" field.
-func IconNEQ(v string) predicate.Event {
-	return predicate.Event(sql.FieldNEQ(FieldIcon, v))
+// SourceNEQ applies the NEQ predicate on the "source" field.
+func SourceNEQ(v string) predicate.Event {
+	return predicate.Event(sql.FieldNEQ(FieldSource, v))
 }
 
-// IconIn applies the In predicate on the "icon" field.
-func IconIn(vs ...string) predicate.Event {
-	return predicate.Event(sql.FieldIn(FieldIcon, vs...))
+// SourceIn applies the In predicate on the "source" field.
+func SourceIn(vs ...string) predicate.Event {
+	return predicate.Event(sql.FieldIn(FieldSource, vs...))
 }
 
-// IconNotIn applies the NotIn predicate on the "icon" field.
-func IconNotIn(vs ...string) predicate.Event {
-	return predicate.Event(sql.FieldNotIn(FieldIcon, vs...))
+// SourceNotIn applies the NotIn predicate on the "source" field.
+func SourceNotIn(vs ...string) predicate.Event {
+	return predicate.Event(sql.FieldNotIn(FieldSource, vs...))
 }
 
-// IconGT applies the GT predicate on the "icon" field.
-func IconGT(v string) predicate.Event {
-	return predicate.Event(sql.FieldGT(FieldIcon, v))
+// SourceGT applies the GT predicate on the "source" field.
+func SourceGT(v string) predicate.Event {
+	return predicate.Event(sql.FieldGT(FieldSource, v))
 }
 
-// IconGTE applies the GTE predicate on the "icon" field.
-func IconGTE(v string) predicate.Event {
-	return predicate.Event(sql.FieldGTE(FieldIcon, v))
+// SourceGTE applies the GTE predicate on the "source" field.
+func SourceGTE(v string) predicate.Event {
+	return predicate.Event(sql.FieldGTE(FieldSource, v))
 }
 
-// IconLT applies the LT predicate on the "icon" field.
-func IconLT(v string) predicate.Event {
-	return predicate.Event(sql.FieldLT(FieldIcon, v))
+// SourceLT applies the LT predicate on the "source" field.
+func SourceLT(v string) predicate.Event {
+	return predicate.Event(sql.FieldLT(FieldSource, v))
 }
 
-// IconLTE applies the LTE predicate on the "icon" field.
-func IconLTE(v string) predicate.Event {
-	return predicate.Event(sql.FieldLTE(FieldIcon, v))
+// SourceLTE applies the LTE predicate on the "source" field.
+func SourceLTE(v string) predicate.Event {
+	return predicate.Event(sql.FieldLTE(FieldSource, v))
 }
 
-// IconContains applies the Contains predicate on the "icon" field.
-func IconContains(v string) predicate.Event {
-	return predicate.Event(sql.FieldContains(FieldIcon, v))
+// SourceContains applies the Contains predicate on the "source" field.
+func SourceContains(v string) predicate.Event {
+	return predicate.Event(sql.FieldContains(FieldSource, v))
 }
 
-// IconHasPrefix applies the HasPrefix predicate on the "icon" field.
-func IconHasPrefix(v string) predicate.Event {
-	return predicate.Event(sql.FieldHasPrefix(FieldIcon, v))
+// SourceHasPrefix applies the HasPrefix predicate on the "source" field.
+func SourceHasPrefix(v string) predicate.Event {
+	return predicate.Event(sql.FieldHasPrefix(FieldSource, v))
 }
 
-// IconHasSuffix applies the HasSuffix predicate on the "icon" field.
-func IconHasSuffix(v string) predicate.Event {
-	return predicate.Event(sql.FieldHasSuffix(FieldIcon, v))
+// SourceHasSuffix applies the HasSuffix predicate on the "source" field.
+func SourceHasSuffix(v string) predicate.Event {
+	return predicate.Event(sql.FieldHasSuffix(FieldSource, v))
 }
 
-// IconEqualFold applies the EqualFold predicate on the "icon" field.
-func IconEqualFold(v string) predicate.Event {
-	return predicate.Event(sql.FieldEqualFold(FieldIcon, v))
+// SourceEqualFold applies the EqualFold predicate on the "source" field.
+func SourceEqualFold(v string) predicate.Event {
+	return predicate.Event(sql.FieldEqualFold(FieldSource, v))
 }
 
-// IconContainsFold applies the ContainsFold predicate on the "icon" field.
-func IconContainsFold(v string) predicate.Event {
-	return predicate.Event(sql.FieldContainsFold(FieldIcon, v))
+// SourceContainsFold applies the ContainsFold predicate on the "source" field.
+func SourceContainsFold(v string) predicate.Event {
+	return predicate.Event(sql.FieldContainsFold(FieldSource, v))
 }
 
 // TitleEQ applies the EQ predicate on the "title" field.

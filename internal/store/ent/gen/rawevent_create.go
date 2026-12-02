@@ -61,20 +61,6 @@ func (_c *RawEventCreate) SetNillableTitle(v *string) *RawEventCreate {
 	return _c
 }
 
-// SetIcon sets the "icon" field.
-func (_c *RawEventCreate) SetIcon(v string) *RawEventCreate {
-	_c.mutation.SetIcon(v)
-	return _c
-}
-
-// SetNillableIcon sets the "icon" field if the given value is not nil.
-func (_c *RawEventCreate) SetNillableIcon(v *string) *RawEventCreate {
-	if v != nil {
-		_c.SetIcon(*v)
-	}
-	return _c
-}
-
 // SetOccurredAt sets the "occurred_at" field.
 func (_c *RawEventCreate) SetOccurredAt(v time.Time) *RawEventCreate {
 	_c.mutation.SetOccurredAt(v)
@@ -144,10 +130,6 @@ func (_c *RawEventCreate) defaults() {
 		v := rawevent.DefaultTitle
 		_c.mutation.SetTitle(v)
 	}
-	if _, ok := _c.mutation.Icon(); !ok {
-		v := rawevent.DefaultIcon
-		_c.mutation.SetIcon(v)
-	}
 	if _, ok := _c.mutation.ReceivedAt(); !ok {
 		v := rawevent.DefaultReceivedAt()
 		_c.mutation.SetReceivedAt(v)
@@ -185,9 +167,6 @@ func (_c *RawEventCreate) check() error {
 	}
 	if _, ok := _c.mutation.Title(); !ok {
 		return &ValidationError{Name: "title", err: errors.New(`gen: missing required field "RawEvent.title"`)}
-	}
-	if _, ok := _c.mutation.Icon(); !ok {
-		return &ValidationError{Name: "icon", err: errors.New(`gen: missing required field "RawEvent.icon"`)}
 	}
 	if _, ok := _c.mutation.OccurredAt(); !ok {
 		return &ValidationError{Name: "occurred_at", err: errors.New(`gen: missing required field "RawEvent.occurred_at"`)}
@@ -255,10 +234,6 @@ func (_c *RawEventCreate) createSpec() (*RawEvent, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(rawevent.FieldTitle, field.TypeString, value)
 		_node.Title = value
-	}
-	if value, ok := _c.mutation.Icon(); ok {
-		_spec.SetField(rawevent.FieldIcon, field.TypeString, value)
-		_node.Icon = value
 	}
 	if value, ok := _c.mutation.OccurredAt(); ok {
 		_spec.SetField(rawevent.FieldOccurredAt, field.TypeTime, value)
@@ -377,18 +352,6 @@ func (u *RawEventUpsert) SetTitle(v string) *RawEventUpsert {
 // UpdateTitle sets the "title" field to the value that was provided on create.
 func (u *RawEventUpsert) UpdateTitle() *RawEventUpsert {
 	u.SetExcluded(rawevent.FieldTitle)
-	return u
-}
-
-// SetIcon sets the "icon" field.
-func (u *RawEventUpsert) SetIcon(v string) *RawEventUpsert {
-	u.Set(rawevent.FieldIcon, v)
-	return u
-}
-
-// UpdateIcon sets the "icon" field to the value that was provided on create.
-func (u *RawEventUpsert) UpdateIcon() *RawEventUpsert {
-	u.SetExcluded(rawevent.FieldIcon)
 	return u
 }
 
@@ -531,20 +494,6 @@ func (u *RawEventUpsertOne) SetTitle(v string) *RawEventUpsertOne {
 func (u *RawEventUpsertOne) UpdateTitle() *RawEventUpsertOne {
 	return u.Update(func(s *RawEventUpsert) {
 		s.UpdateTitle()
-	})
-}
-
-// SetIcon sets the "icon" field.
-func (u *RawEventUpsertOne) SetIcon(v string) *RawEventUpsertOne {
-	return u.Update(func(s *RawEventUpsert) {
-		s.SetIcon(v)
-	})
-}
-
-// UpdateIcon sets the "icon" field to the value that was provided on create.
-func (u *RawEventUpsertOne) UpdateIcon() *RawEventUpsertOne {
-	return u.Update(func(s *RawEventUpsert) {
-		s.UpdateIcon()
 	})
 }
 
@@ -858,20 +807,6 @@ func (u *RawEventUpsertBulk) SetTitle(v string) *RawEventUpsertBulk {
 func (u *RawEventUpsertBulk) UpdateTitle() *RawEventUpsertBulk {
 	return u.Update(func(s *RawEventUpsert) {
 		s.UpdateTitle()
-	})
-}
-
-// SetIcon sets the "icon" field.
-func (u *RawEventUpsertBulk) SetIcon(v string) *RawEventUpsertBulk {
-	return u.Update(func(s *RawEventUpsert) {
-		s.SetIcon(v)
-	})
-}
-
-// UpdateIcon sets the "icon" field to the value that was provided on create.
-func (u *RawEventUpsertBulk) UpdateIcon() *RawEventUpsertBulk {
-	return u.Update(func(s *RawEventUpsert) {
-		s.UpdateIcon()
 	})
 }
 

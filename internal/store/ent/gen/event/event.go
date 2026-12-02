@@ -17,8 +17,8 @@ const (
 	FieldRawEventID = "raw_event_id"
 	// FieldType holds the string denoting the type field in the database.
 	FieldType = "type"
-	// FieldIcon holds the string denoting the icon field in the database.
-	FieldIcon = "icon"
+	// FieldSource holds the string denoting the source field in the database.
+	FieldSource = "source"
 	// FieldTitle holds the string denoting the title field in the database.
 	FieldTitle = "title"
 	// FieldSeverity holds the string denoting the severity field in the database.
@@ -40,7 +40,7 @@ var Columns = []string{
 	FieldID,
 	FieldRawEventID,
 	FieldType,
-	FieldIcon,
+	FieldSource,
 	FieldTitle,
 	FieldSeverity,
 	FieldStatus,
@@ -64,8 +64,8 @@ var (
 	RawEventIDValidator func(string) error
 	// TypeValidator is a validator for the "type" field. It is called by the builders before save.
 	TypeValidator func(string) error
-	// IconValidator is a validator for the "icon" field. It is called by the builders before save.
-	IconValidator func(string) error
+	// SourceValidator is a validator for the "source" field. It is called by the builders before save.
+	SourceValidator func(string) error
 	// TitleValidator is a validator for the "title" field. It is called by the builders before save.
 	TitleValidator func(string) error
 	// SeverityValidator is a validator for the "severity" field. It is called by the builders before save.
@@ -100,9 +100,9 @@ func ByType(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldType, opts...).ToFunc()
 }
 
-// ByIcon orders the results by the icon field.
-func ByIcon(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldIcon, opts...).ToFunc()
+// BySource orders the results by the source field.
+func BySource(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSource, opts...).ToFunc()
 }
 
 // ByTitle orders the results by the title field.

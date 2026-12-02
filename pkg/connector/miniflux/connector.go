@@ -49,7 +49,7 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Miniflux event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeEntryCreated, Icon: "miniflux", Severity: event.SeverityInfo},
+		{Type: TypeEntryCreated, Severity: event.SeverityInfo},
 	}
 }
 

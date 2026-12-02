@@ -6,7 +6,7 @@ import (
 	"text/template"
 )
 
-// Catalog resolves type → icon/title/severity.
+// Catalog resolves type → title template and severity.
 type Catalog struct {
 	entries map[string]TypeCatalogEntry
 }
@@ -17,9 +17,6 @@ func NewCatalog(entries []TypeCatalogEntry) *Catalog {
 	for _, e := range entries {
 		if e.Severity == "" {
 			e.Severity = SeverityInfo
-		}
-		if e.Icon == "" {
-			e.Icon = "event"
 		}
 		m[e.Type] = e
 	}
@@ -36,15 +33,15 @@ func DefaultCatalog() *Catalog {
 // with these via NewCatalog.
 func DefaultCatalogEntries() []TypeCatalogEntry {
 	return []TypeCatalogEntry{
-		{Type: "demo.ping", Icon: "ping", TitleTemplate: "Ping", Severity: SeverityInfo},
-		{Type: "docker.container.created", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityInfo},
-		{Type: "docker.container.started", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityInfo},
-		{Type: "docker.container.died", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityWarning},
-		{Type: "docker.container.oom_killed", Icon: "docker", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityError},
-		{Type: "github.issue.opened", Icon: "github", TitleTemplate: "Issue opened", Severity: SeverityInfo},
-		{Type: "github.issue.closed", Icon: "github", TitleTemplate: "Issue closed", Severity: SeverityInfo},
-		{Type: "github.issue.reopened", Icon: "github", TitleTemplate: "Issue reopened", Severity: SeverityInfo},
-		{Type: "github.repo.pushed", Icon: "github", TitleTemplate: "Pushed", Severity: SeverityInfo},
+		{Type: "demo.ping", TitleTemplate: "Ping", Severity: SeverityInfo},
+		{Type: "docker.container.created", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityInfo},
+		{Type: "docker.container.started", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityInfo},
+		{Type: "docker.container.died", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityWarning},
+		{Type: "docker.container.oom_killed", TitleTemplate: "Container {{.Action}}: {{.Name}}", Severity: SeverityError},
+		{Type: "github.issue.opened", TitleTemplate: "Issue opened", Severity: SeverityInfo},
+		{Type: "github.issue.closed", TitleTemplate: "Issue closed", Severity: SeverityInfo},
+		{Type: "github.issue.reopened", TitleTemplate: "Issue reopened", Severity: SeverityInfo},
+		{Type: "github.repo.pushed", TitleTemplate: "Pushed", Severity: SeverityInfo},
 	}
 }
 
@@ -55,7 +52,6 @@ func (c *Catalog) Lookup(eventType string) TypeCatalogEntry {
 	}
 	return TypeCatalogEntry{
 		Type:          eventType,
-		Icon:          "event",
 		TitleTemplate: eventType,
 		Severity:      SeverityInfo,
 	}

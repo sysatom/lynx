@@ -24,6 +24,6 @@ func TestCatalog_RenderTitle_UsesTemplate(t *testing.T) {
 func TestCatalog_Lookup_Fallback(t *testing.T) {
 	c := DefaultCatalog()
 	e := c.Lookup("unknown.type")
-	require.Equal(t, "event", e.Icon)
+	require.Equal(t, "unknown.type", e.TitleTemplate)
 	require.Equal(t, SeverityInfo, e.Severity)
 }

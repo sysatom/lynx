@@ -72,13 +72,13 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Gitea event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeIssueCreated, Icon: "gitea", Severity: event.SeverityInfo},
-		{Type: TypeIssueClosed, Icon: "gitea", Severity: event.SeverityInfo},
-		{Type: TypeIssueReopened, Icon: "gitea", Severity: event.SeverityInfo},
-		{Type: TypePullRequestCreated, Icon: "gitea", Severity: event.SeverityInfo},
-		{Type: TypePullRequestClosed, Icon: "gitea", Severity: event.SeverityInfo},
-		{Type: TypePullRequestMerged, Icon: "gitea", Severity: event.SeverityInfo},
-		{Type: TypePullRequestReopened, Icon: "gitea", Severity: event.SeverityInfo},
+		{Type: TypeIssueCreated, Severity: event.SeverityInfo},
+		{Type: TypeIssueClosed, Severity: event.SeverityInfo},
+		{Type: TypeIssueReopened, Severity: event.SeverityInfo},
+		{Type: TypePullRequestCreated, Severity: event.SeverityInfo},
+		{Type: TypePullRequestClosed, Severity: event.SeverityInfo},
+		{Type: TypePullRequestMerged, Severity: event.SeverityInfo},
+		{Type: TypePullRequestReopened, Severity: event.SeverityInfo},
 	}
 }
 

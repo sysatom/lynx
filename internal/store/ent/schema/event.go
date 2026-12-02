@@ -21,7 +21,7 @@ func (Event) Fields() []ent.Field {
 		field.String("id").Immutable().NotEmpty(),
 		field.String("raw_event_id").NotEmpty().Unique(),
 		field.String("type").NotEmpty(),
-		field.String("icon").NotEmpty(),
+		field.String("source").NotEmpty(),
 		field.String("title").NotEmpty(),
 		field.String("severity").NotEmpty(),
 		field.String("status").NotEmpty(),

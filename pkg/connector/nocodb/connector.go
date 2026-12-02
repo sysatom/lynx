@@ -53,7 +53,7 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the NocoDB event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeRecordCreated, Icon: "nocodb", Severity: event.SeverityInfo},
+		{Type: TypeRecordCreated, Severity: event.SeverityInfo},
 	}
 }
 

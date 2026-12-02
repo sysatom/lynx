@@ -98,7 +98,6 @@ func (s *Service) buildRawEvents(items []IngestItem) ([]RawEvent, error) {
 			Type:       strings.TrimSpace(item.Type),
 			Payload:    payload,
 			Title:      strings.TrimSpace(item.Title),
-			Icon:       strings.TrimSpace(item.Icon),
 			OccurredAt: occurred,
 			ReceivedAt: now,
 		})
@@ -157,16 +156,13 @@ func (s *Service) ProjectEvent(ctx context.Context, re RawEvent) error {
 	}
 	entry := s.catalog.Lookup(re.Type)
 	title := s.catalog.RenderTitle(re.Type, re.Title, payloadMap)
-	icon := entry.Icon
-	if re.Icon != "" {
-		icon = re.Icon
-	}
 	now := time.Now().UTC()
 	ev := Event{
 		ID:         uuid.NewString(),
 		RawEventID: re.ID,
 		Type:       re.Type,
-		Icon:       icon,
+		Source:     re.Source,
+		Icon:       IconForSource(re.Source),
 		Title:      title,
 		Severity:   entry.Severity,
 		Status:     EventStatusUnread,

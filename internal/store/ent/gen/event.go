@@ -21,8 +21,8 @@ type Event struct {
 	RawEventID string `json:"raw_event_id,omitempty"`
 	// Type holds the value of the "type" field.
 	Type string `json:"type,omitempty"`
-	// Icon holds the value of the "icon" field.
-	Icon string `json:"icon,omitempty"`
+	// Source holds the value of the "source" field.
+	Source string `json:"source,omitempty"`
 	// Title holds the value of the "title" field.
 	Title string `json:"title,omitempty"`
 	// Severity holds the value of the "severity" field.
@@ -43,7 +43,7 @@ func (*Event) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case event.FieldID, event.FieldRawEventID, event.FieldType, event.FieldIcon, event.FieldTitle, event.FieldSeverity, event.FieldStatus:
+		case event.FieldID, event.FieldRawEventID, event.FieldType, event.FieldSource, event.FieldTitle, event.FieldSeverity, event.FieldStatus:
 			values[i] = new(sql.NullString)
 		case event.FieldOccurredAt, event.FieldCreatedAt, event.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -80,11 +80,11 @@ func (_m *Event) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Type = value.String
 			}
-		case event.FieldIcon:
+		case event.FieldSource:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field icon", values[i])
+				return fmt.Errorf("unexpected type %T for field source", values[i])
 			} else if value.Valid {
-				_m.Icon = value.String
+				_m.Source = value.String
 			}
 		case event.FieldTitle:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -164,8 +164,8 @@ func (_m *Event) String() string {
 	builder.WriteString("type=")
 	builder.WriteString(_m.Type)
 	builder.WriteString(", ")
-	builder.WriteString("icon=")
-	builder.WriteString(_m.Icon)
+	builder.WriteString("source=")
+	builder.WriteString(_m.Source)
 	builder.WriteString(", ")
 	builder.WriteString("title=")
 	builder.WriteString(_m.Title)

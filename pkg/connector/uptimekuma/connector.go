@@ -63,10 +63,10 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Uptime Kuma event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeMonitorWentDown, Icon: "uptimekuma", Severity: event.SeverityCritical},
-		{Type: TypeMonitorRecovered, Icon: "uptimekuma", Severity: event.SeverityInfo},
-		{Type: TypeMonitorEnteredMaintenance, Icon: "uptimekuma", Severity: event.SeverityWarning},
-		{Type: TypeMonitorLeftMaintenance, Icon: "uptimekuma", Severity: event.SeverityInfo},
+		{Type: TypeMonitorWentDown, Severity: event.SeverityCritical},
+		{Type: TypeMonitorRecovered, Severity: event.SeverityInfo},
+		{Type: TypeMonitorEnteredMaintenance, Severity: event.SeverityWarning},
+		{Type: TypeMonitorLeftMaintenance, Severity: event.SeverityInfo},
 	}
 }
 

@@ -11,7 +11,7 @@ Canonical domain terms (English in code; Chinese allowed in UI copy):
 | `Exporter` | External CLI that POSTs ingest |
 | `Connector` | Built-in server-side poller turning a vendor API into RawEvents ([connectors](connectors.md)) |
 | `Ingest` | Authenticated write path into RawEvent |
-| `Catalog` | Event type → default icon, title template, severity |
+| `Catalog` | Event type → default title template and severity. Icons are resolved from `Event.Source` via code constants in `pkg/event`, not stored on `raw_events` or `events`. |
 | `Notification` | Delivered notice; not an Event |
 | `Severity` | Catalog/Event field used by stats (`info`, `warning`, `error`, `critical`) |
 

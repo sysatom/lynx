@@ -49,7 +49,7 @@ func (c *Connector) Interval() time.Duration { return c.interval }
 // CatalogEntries returns the Trilium event types.
 func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 	return []event.TypeCatalogEntry{
-		{Type: TypeNoteCreated, Icon: "trilium", Severity: event.SeverityInfo},
+		{Type: TypeNoteCreated, Severity: event.SeverityInfo},
 	}
 }
 
