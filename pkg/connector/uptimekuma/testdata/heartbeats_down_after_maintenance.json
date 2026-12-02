@@ -1,0 +1,100 @@
+{
+  "heartbeatList": {
+    "1": [
+      {
+        "monitorID": 1,
+        "status": 1,
+        "time": "2026-12-01 10:59:00",
+        "msg": "200 - OK",
+        "ping": 12,
+        "important": false,
+        "duration": 60,
+        "retries": 0,
+        "downCount": 0
+      },
+      {
+        "monitorID": 1,
+        "status": 1,
+        "time": "2026-12-01 11:00:00",
+        "msg": "200 - OK",
+        "ping": 11,
+        "important": false,
+        "duration": 60,
+        "retries": 0,
+        "downCount": 0
+      },
+      {
+        "monitorID": 1,
+        "status": 3,
+        "time": "2026-12-01 12:00:00.000",
+        "msg": "Monitor under maintenance",
+        "ping": null,
+        "important": true,
+        "duration": 60,
+        "retries": 0,
+        "downCount": 0
+      },
+      {
+        "monitorID": 1,
+        "status": 1,
+        "time": "2026-12-01 12:30:00.000",
+        "msg": "200 - OK",
+        "ping": 11,
+        "important": true,
+        "duration": 1800,
+        "retries": 0,
+        "downCount": 0
+      },
+      {
+        "monitorID": 1,
+        "status": 3,
+        "time": "2026-12-01 13:00:00.000",
+        "msg": "Monitor under maintenance",
+        "ping": null,
+        "important": true,
+        "duration": 1800,
+        "retries": 0,
+        "downCount": 0
+      },
+      {
+        "monitorID": 1,
+        "status": 0,
+        "time": "2026-12-01 13:10:00.000",
+        "msg": "Timeout",
+        "ping": null,
+        "important": true,
+        "duration": 600,
+        "retries": 0,
+        "downCount": 1
+      }
+    ],
+    "2": [
+      {
+        "monitorID": 2,
+        "status": 1,
+        "time": "2026-12-01 10:59:00",
+        "msg": "200 - OK",
+        "ping": 30,
+        "important": false,
+        "duration": 60,
+        "retries": 0,
+        "downCount": 0
+      },
+      {
+        "monitorID": 2,
+        "status": 1,
+        "time": "2026-12-01 11:00:00",
+        "msg": "200 - OK",
+        "ping": 28,
+        "important": false,
+        "duration": 60,
+        "retries": 0,
+        "downCount": 0
+      }
+    ]
+  },
+  "uptimeList": {
+    "1_24": 0.9998,
+    "2_24": 0.95
+  }
+}

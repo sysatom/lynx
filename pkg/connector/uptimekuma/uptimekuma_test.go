@@ -141,7 +141,25 @@ func TestNew_RequiresEndpoint_Behavior(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestConnector_Poll_MaintenanceTransitions(t *testing.T) {
+func payloadMap(t *testing.T, raw []byte) map[string]any {
+	t.Helper()
+	var out map[string]any
+	require.NoError(t, sonic.Unmarshal(raw, &out))
+	return out
+}
+
+func (f *fakeKuma) loadHeartbeats(t *testing.T, path string) {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.heartbeats = loadJSON(t, path)
+}
+
+func TestConnector_Poll_MaintenanceTransitionsFromFixtures(t *testing.T) {
+	// Each poll after the baseline serves a full status-page heartbeat
+	// envelope derived from testdata/heartbeats.json. Maintenance beats
+	// use documented status 3, msg "Monitor under maintenance", and a
+	// null ping (Uptime Kuma wiki heartbeat object / public heartbeat feed).
 	fake := loadFixture(t)
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
@@ -154,28 +172,43 @@ func TestConnector_Poll_MaintenanceTransitions(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, baseline.Items)
 
-	fake.setStatus("1", 3, "2026-12-01 12:00:00.000")
+	fake.loadHeartbeats(t, "testdata/heartbeats_maintenance.json")
 	entered, err := c.Poll(context.Background(), baseline.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, entered.Items, 1)
 	require.Equal(t, TypeMonitorEnteredMaintenance, entered.Items[0].Type)
 	require.Contains(t, entered.Items[0].ExternalID, "monitor:1:entered_maintenance:")
+	got := payloadMap(t, entered.Items[0].Payload)
+	require.Equal(t, 3, int(got["status"].(float64)))
+	require.Equal(t, "Monitor under maintenance", got["msg"])
+	require.Nil(t, got["ping"])
+	require.Equal(t, true, got["important"])
+	require.Equal(t, 1, int(got["monitorID"].(float64)))
+	require.Contains(t, got, "retries")
+	require.Contains(t, got, "downCount")
+	require.Equal(t, "Web is in maintenance", entered.Items[0].Title)
 
-	fake.setStatus("1", 1, "2026-12-01 12:30:00.000")
+	fake.loadHeartbeats(t, "testdata/heartbeats_up_after_maintenance.json")
 	left, err := c.Poll(context.Background(), entered.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, left.Items, 1)
 	require.Equal(t, TypeMonitorLeftMaintenance, left.Items[0].Type)
+	got = payloadMap(t, left.Items[0].Payload)
+	require.Equal(t, 1, int(got["status"].(float64)))
+	require.Equal(t, "200 - OK", got["msg"])
 
 	// maintenance -> down is the down edge only.
-	fake.setStatus("1", 3, "2026-12-01 13:00:00.000")
+	fake.loadHeartbeats(t, "testdata/heartbeats_maintenance_again.json")
 	again, err := c.Poll(context.Background(), left.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, again.Items, 1)
 	require.Equal(t, TypeMonitorEnteredMaintenance, again.Items[0].Type)
-	fake.setStatus("1", 0, "2026-12-01 13:10:00.000")
+	fake.loadHeartbeats(t, "testdata/heartbeats_down_after_maintenance.json")
 	down, err := c.Poll(context.Background(), again.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, down.Items, 1)
 	require.Equal(t, TypeMonitorWentDown, down.Items[0].Type)
+	got = payloadMap(t, down.Items[0].Payload)
+	require.Equal(t, 0, int(got["status"].(float64)))
+	require.Nil(t, got["ping"])
 }

@@ -136,10 +136,82 @@ func TestNew_RequiresRepos_Behavior(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestConnector_Poll_StartedAndDistinctOutcomes(t *testing.T) {
-	fake := &fakeDrone{builds: []map[string]any{
-		{"id": 90, "number": 20, "status": "pending", "created": 1767237600, "started": 0, "finished": 0},
-	}}
+func cloneMap(t *testing.T, v map[string]any) map[string]any {
+	t.Helper()
+	raw, err := sonic.Marshal(v)
+	require.NoError(t, err)
+	var out map[string]any
+	require.NoError(t, sonic.Unmarshal(raw, &out))
+	return out
+}
+
+// fixtureBuild returns a deep copy of one build from testdata/builds.json,
+// which mirrors the documented Drone Build object (https://docs.drone.io/api/builds/build_info/).
+func fixtureBuild(t *testing.T, id int) map[string]any {
+	t.Helper()
+	for _, b := range loadFixture(t) {
+		switch v := b["id"].(type) {
+		case float64:
+			if int(v) == id {
+				return cloneMap(t, b)
+			}
+		case int:
+			if v == id {
+				return cloneMap(t, b)
+			}
+		}
+	}
+	t.Fatalf("build %d not in testdata/builds.json", id)
+	return nil
+}
+
+// applyBuildStatus updates documented Build and Stage status fields on a
+// fixture object. errMsg is the documented `error` string and is only set
+// when status is "error".
+func applyBuildStatus(build map[string]any, status string, started, finished int64, errMsg string) {
+	build["status"] = status
+	build["started"] = started
+	build["finished"] = finished
+	if finished > 0 {
+		build["updated"] = finished
+	} else {
+		build["updated"] = started
+	}
+	if status == "error" {
+		build["error"] = errMsg
+	}
+	if stages, ok := build["stages"].([]any); ok {
+		for _, raw := range stages {
+			stage, ok := raw.(map[string]any)
+			if !ok {
+				continue
+			}
+			stage["status"] = status
+			stage["started"] = started
+			if finished > 0 {
+				stage["finished"] = finished
+				stage["updated"] = finished
+			} else {
+				stage["finished"] = finished
+				stage["updated"] = started
+			}
+		}
+	}
+}
+
+func payloadMap(t *testing.T, raw []byte) map[string]any {
+	t.Helper()
+	var out map[string]any
+	require.NoError(t, sonic.Unmarshal(raw, &out))
+	return out
+}
+
+func TestConnector_Poll_StartedAndKilledFromFixtureBuild(t *testing.T) {
+	// testdata/builds.json id 71 is a documented running Build. Derive
+	// pending -> running -> killed from that object instead of a stub.
+	pending := fixtureBuild(t, 71)
+	applyBuildStatus(pending, "pending", 0, 0, "")
+	fake := &fakeDrone{builds: []map[string]any{pending}}
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.DroneConfig{
@@ -153,39 +225,53 @@ func TestConnector_Poll_StartedAndDistinctOutcomes(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, baseline.Items)
 
-	fake.setBuild(90, "running", 0)
+	running := fixtureBuild(t, 71)
 	fake.mu.Lock()
-	fake.builds[0]["started"] = 1767237660
+	fake.builds = []map[string]any{running}
 	fake.mu.Unlock()
 	started, err := c.Poll(context.Background(), baseline.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, started.Items, 1)
 	require.Equal(t, TypeBuildStarted, started.Items[0].Type)
-	require.Equal(t, "build:o/r:90:started", started.Items[0].ExternalID)
+	require.Equal(t, "build:o/r:71:started", started.Items[0].ExternalID)
+	got := payloadMap(t, started.Items[0].Payload)
+	require.Equal(t, "running", got["status"])
+	require.Equal(t, "fix bug", got["message"])
+	require.Equal(t, "octocat", got["author_login"])
+	require.NotEmpty(t, got["stages"])
+	require.NotContains(t, got, "access_token")
 
-	fake.setBuild(90, "killed", 1767238000)
-	killed, err := c.Poll(context.Background(), started.NextCursor)
+	killed := fixtureBuild(t, 71)
+	applyBuildStatus(killed, "killed", 1767225660, 1767228000, "")
+	fake.mu.Lock()
+	fake.builds = []map[string]any{killed}
+	fake.mu.Unlock()
+	killedRes, err := c.Poll(context.Background(), started.NextCursor)
 	require.NoError(t, err)
-	require.Len(t, killed.Items, 1)
-	require.Equal(t, TypeBuildKilled, killed.Items[0].Type)
-	require.Equal(t, "build:o/r:90:killed", killed.Items[0].ExternalID)
+	require.Len(t, killedRes.Items, 1)
+	require.Equal(t, TypeBuildKilled, killedRes.Items[0].Type)
+	require.Equal(t, "build:o/r:71:killed", killedRes.Items[0].ExternalID)
+	require.NotEqual(t, TypeBuildFailed, killedRes.Items[0].Type)
+	require.Equal(t, "killed", payloadMap(t, killedRes.Items[0].Payload)["status"])
 }
 
-func TestConnector_Poll_ErroredSkippedDeclined_Behavior(t *testing.T) {
+func TestConnector_Poll_DistinctOutcomesFromFixtureBuild_Behavior(t *testing.T) {
 	cases := []struct {
 		status string
 		typ    string
 		ext    string
+		errMsg string
 	}{
-		{"error", TypeBuildErrored, "build:o/r:91:errored"},
-		{"skipped", TypeBuildSkipped, "build:o/r:91:skipped"},
-		{"declined", TypeBuildDeclined, "build:o/r:91:declined"},
+		{"failure", TypeBuildFailed, "build:o/r:71:failed", ""},
+		{"error", TypeBuildErrored, "build:o/r:71:errored", "agent unavailable"},
+		{"killed", TypeBuildKilled, "build:o/r:71:killed", ""},
+		{"skipped", TypeBuildSkipped, "build:o/r:71:skipped", ""},
+		{"declined", TypeBuildDeclined, "build:o/r:71:declined", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.status, func(t *testing.T) {
-			fake := &fakeDrone{builds: []map[string]any{
-				{"id": 91, "number": 21, "status": "running", "created": 1767237600, "started": 1767237660, "finished": 0},
-			}}
+			running := fixtureBuild(t, 71)
+			fake := &fakeDrone{builds: []map[string]any{running}}
 			srv := httptest.NewServer(fake.handler())
 			defer srv.Close()
 			c, err := New(config.DroneConfig{
@@ -196,12 +282,28 @@ func TestConnector_Poll_ErroredSkippedDeclined_Behavior(t *testing.T) {
 			require.NoError(t, err)
 			baseline, err := c.Poll(context.Background(), nil)
 			require.NoError(t, err)
-			fake.setBuild(91, tc.status, 1767238000)
+			require.Empty(t, baseline.Items)
+
+			nextBuild := fixtureBuild(t, 71)
+			applyBuildStatus(nextBuild, tc.status, 1767225660, 1767228000, tc.errMsg)
+			fake.mu.Lock()
+			fake.builds = []map[string]any{nextBuild}
+			fake.mu.Unlock()
 			next, err := c.Poll(context.Background(), baseline.NextCursor)
 			require.NoError(t, err)
 			require.Len(t, next.Items, 1)
 			require.Equal(t, tc.typ, next.Items[0].Type)
 			require.Equal(t, tc.ext, next.Items[0].ExternalID)
+			got := payloadMap(t, next.Items[0].Payload)
+			require.Equal(t, tc.status, got["status"])
+			require.Equal(t, "fix bug", got["message"])
+			require.NotEmpty(t, got["stages"])
+			if tc.status == "error" {
+				require.Equal(t, "agent unavailable", got["error"])
+			}
+			if tc.status != "failure" {
+				require.NotEqual(t, TypeBuildFailed, next.Items[0].Type)
+			}
 		})
 	}
 }

@@ -138,7 +138,74 @@ func TestNew_RequiresProjectID_Behavior(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestConnector_Poll_CloseAndReopenAfterBaseline(t *testing.T) {
+func cloneMap(t *testing.T, v map[string]any) map[string]any {
+	t.Helper()
+	raw, err := sonic.Marshal(v)
+	require.NoError(t, err)
+	var out map[string]any
+	require.NoError(t, sonic.Unmarshal(raw, &out))
+	return out
+}
+
+func payloadMap(t *testing.T, raw []byte) map[string]any {
+	t.Helper()
+	var out map[string]any
+	require.NoError(t, sonic.Unmarshal(raw, &out))
+	return out
+}
+
+func taskByID(t *testing.T, tasks []map[string]any, id int) map[string]any {
+	t.Helper()
+	for _, task := range tasks {
+		switch v := task["id"].(type) {
+		case float64:
+			if int(v) == id {
+				return task
+			}
+		case int:
+			if v == id {
+				return task
+			}
+		}
+	}
+	t.Fatalf("task %d not in fixture list", id)
+	return nil
+}
+
+// closeTask copies the documented closed-task shape from
+// testdata/tasks_closed.json (is_active false, date_completed and
+// date_modification set) onto an open task from testdata/tasks_open.json.
+func closeTask(task map[string]any, completed int64) {
+	task["is_active"] = false
+	task["date_completed"] = completed
+	task["date_modification"] = completed
+}
+
+func reopenTask(task map[string]any, modified int64) {
+	task["is_active"] = true
+	task["date_completed"] = nil
+	task["date_modification"] = modified
+}
+
+func withoutTask(tasks []map[string]any, id int) []map[string]any {
+	out := make([]map[string]any, 0, len(tasks))
+	for _, task := range tasks {
+		switch v := task["id"].(type) {
+		case float64:
+			if int(v) == id {
+				continue
+			}
+		case int:
+			if v == id {
+				continue
+			}
+		}
+		out = append(out, task)
+	}
+	return out
+}
+
+func TestConnector_Poll_CloseAndReopenFromFixture(t *testing.T) {
 	fake := loadFixture(t)
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
@@ -154,21 +221,10 @@ func TestConnector_Poll_CloseAndReopenAfterBaseline(t *testing.T) {
 	require.Empty(t, baseline.Items)
 
 	fake.mu.Lock()
-	var moved map[string]any
-	open := make([]map[string]any, 0, len(fake.open))
-	for _, task := range fake.open {
-		if task["id"] == float64(41) || task["id"] == 41 {
-			task["is_active"] = false
-			task["date_completed"] = 1767234000
-			moved = task
-			continue
-		}
-		open = append(open, task)
-	}
-	fake.open = open
-	if moved != nil {
-		fake.closed = append(fake.closed, moved)
-	}
+	closed := cloneMap(t, taskByID(t, fake.open, 41))
+	closeTask(closed, 1767234000)
+	fake.open = withoutTask(fake.open, 41)
+	fake.closed = append(fake.closed, closed)
 	fake.mu.Unlock()
 
 	next, err := c.Poll(context.Background(), baseline.NextCursor)
@@ -176,19 +232,19 @@ func TestConnector_Poll_CloseAndReopenAfterBaseline(t *testing.T) {
 	require.Len(t, next.Items, 1)
 	require.Equal(t, TypeTaskClosed, next.Items[0].Type)
 	require.Equal(t, "task:41:closed", next.Items[0].ExternalID)
+	got := payloadMap(t, next.Items[0].Payload)
+	require.Equal(t, false, got["is_active"])
+	require.Equal(t, int64(1767234000), int64(got["date_completed"].(float64)))
+	require.Equal(t, "First task", got["title"])
+	require.Equal(t, int64(3), int64(got["project_id"].(float64)))
+	require.Contains(t, got, "column_id")
+	require.Contains(t, got, "date_creation")
 
 	fake.mu.Lock()
-	moved["is_active"] = true
-	moved["date_completed"] = nil
-	closed := make([]map[string]any, 0, len(fake.closed))
-	for _, task := range fake.closed {
-		if task["id"] == float64(41) || task["id"] == 41 {
-			continue
-		}
-		closed = append(closed, task)
-	}
-	fake.closed = closed
-	fake.open = append(fake.open, moved)
+	reopenedTask := cloneMap(t, closed)
+	reopenTask(reopenedTask, 1767235000)
+	fake.closed = withoutTask(fake.closed, 41)
+	fake.open = append(fake.open, reopenedTask)
 	fake.mu.Unlock()
 
 	reopened, err := c.Poll(context.Background(), next.NextCursor)
@@ -196,6 +252,10 @@ func TestConnector_Poll_CloseAndReopenAfterBaseline(t *testing.T) {
 	require.Len(t, reopened.Items, 1)
 	require.Equal(t, TypeTaskReopened, reopened.Items[0].Type)
 	require.Equal(t, "task:41:reopened", reopened.Items[0].ExternalID)
+	got = payloadMap(t, reopened.Items[0].Payload)
+	require.Equal(t, true, got["is_active"])
+	require.Nil(t, got["date_completed"])
+	require.Equal(t, "First task", got["title"])
 }
 
 func TestConnector_Poll_OldLastIDCursorDoesNotReplayCreated(t *testing.T) {

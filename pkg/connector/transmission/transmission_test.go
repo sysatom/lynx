@@ -140,7 +140,15 @@ func TestNew_RequiresEndpoint_Behavior(t *testing.T) {
 }
 
 func TestConnector_Poll_RemovedAfterBaseline(t *testing.T) {
+	// testdata/torrents.json is a torrent-get envelope with the fields this
+	// connector requests (hashString, name, status, dateCreated, doneDate,
+	// percentDone, totalSize). After the torrent disappears from that list,
+	// the removal event keeps the last known hash and name.
 	fake := newFakeTransmission(t)
+	require.Equal(t, "abc123", fake.torrents[0]["hashString"])
+	require.Equal(t, "ubuntu.iso", fake.torrents[0]["name"])
+	require.Equal(t, 4, int(fake.torrents[0]["status"].(float64)))
+	require.Contains(t, fake.torrents[0], "totalSize")
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.TransmissionConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"}})
@@ -151,7 +159,7 @@ func TestConnector_Poll_RemovedAfterBaseline(t *testing.T) {
 	require.Empty(t, baseline.Items)
 
 	fake.mu.Lock()
-	fake.torrents = nil
+	fake.torrents = []map[string]any{}
 	fake.mu.Unlock()
 	next, err := c.Poll(context.Background(), baseline.NextCursor)
 	require.NoError(t, err)
@@ -159,5 +167,10 @@ func TestConnector_Poll_RemovedAfterBaseline(t *testing.T) {
 	require.Equal(t, TypeTorrentRemoved, next.Items[0].Type)
 	require.Equal(t, "torrent:abc123:removed", next.Items[0].ExternalID)
 	require.Equal(t, "Removed: ubuntu.iso", next.Items[0].Title)
+	var payload map[string]any
+	require.NoError(t, sonic.Unmarshal(next.Items[0].Payload, &payload))
+	require.Equal(t, "abc123", payload["hashString"])
+	require.Equal(t, "ubuntu.iso", payload["name"])
+	require.NotContains(t, payload, "session")
 	require.NotContains(t, string(next.Items[0].Payload), "session")
 }
