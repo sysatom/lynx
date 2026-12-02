@@ -357,3 +357,20 @@ async function lynxLogin(event) {
   window.location.href = '/app/events';
   return false;
 }
+
+// Inline on* handlers in the templ templates resolve these through window;
+// they have no caller inside this file.
+Object.assign(window, {
+  lynxLogin,
+  lynxLogout,
+  lynxSetup,
+  lynxVerifySetupTOTP,
+  lynxTogglePassword,
+  lynxToggleSecret,
+  lynxToggleFinish,
+  lynxCopyField,
+  lynxCopyOtpauth,
+  lynxCopyRecoveryCodes,
+  lynxDownloadRecoveryCodes,
+  lynxDownloadSetupBackup,
+});

@@ -8,5 +8,9 @@
   "bracketSpacing": true,
   "arrowParens": "always",
   "endOfLine": "lf",
-  "ignorePatterns": ["public/vendor/**"]
+  "ignorePatterns": [
+    "public/vendor/**",
+    "public/js/qrcode.js",
+    "public/js/htmx.min.js"
+  ]
 }

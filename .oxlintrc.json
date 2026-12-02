@@ -9,7 +9,11 @@
     "perf": "warn",
     "style": "off"
   },
-  "ignorePatterns": ["public/vendor/**"],
+  "ignorePatterns": [
+    "public/vendor/**",
+    "public/js/qrcode.js",
+    "public/js/htmx.min.js"
+  ],
   "rules": {
     "no-console": [
       "error",
