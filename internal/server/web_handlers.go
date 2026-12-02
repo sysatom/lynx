@@ -59,7 +59,7 @@ func parseEventFilter(c fiber.Ctx) views.EventFilter {
 	return f
 }
 
-func parseEventsPage(c fiber.Ctx) int {
+func parsePage(c fiber.Ctx) int {
 	page, err := strconv.Atoi(c.Query("page"))
 	if err != nil || page < 1 {
 		return 1
@@ -71,7 +71,7 @@ func (a *App) eventsPageData(c fiber.Ctx) (views.EventsPageData, error) {
 	until := time.Now().UTC()
 	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
 	filter := parseEventFilter(c)
-	page := parseEventsPage(c)
+	page := parsePage(c)
 	query := event.ListEventsQuery{
 		Since:    since,
 		Until:    until,
@@ -208,7 +208,11 @@ func (a *App) handleStatsPage(c fiber.Ctx) error {
 			Severity: string(r.Severity), Count: r.Count,
 		})
 	}
-	return a.render(c, views.StatsPage(views.StatsPageData{CSRFToken: csrfFromLocals(c), Rows: rows}))
+	return a.render(c, views.StatsPage(views.StatsPageData{
+		CSRFToken:   csrfFromLocals(c),
+		Rows:        rows,
+		DetailsPage: parsePage(c),
+	}))
 }
 
 func (a *App) handlePipelinesPage(c fiber.Ctx) error {

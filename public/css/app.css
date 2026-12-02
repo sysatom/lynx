@@ -822,6 +822,179 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.stat-sub {
+  margin: 4px 0 0;
+  color: var(--lynx-muted);
+  font-family: var(--lynx-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Stats charts (server-rendered CSS bars, no JS chart library) */
+
+.chart-card {
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.chart-head h2 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 650;
+}
+
+.chart-head p {
+  margin: 3px 0 0;
+  color: var(--lynx-muted);
+  font-size: 13px;
+}
+
+.chart-meta {
+  color: var(--lynx-muted);
+  font-family: var(--lynx-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 180px;
+  padding-top: 8px;
+  border-bottom: 1px solid var(--lynx-border-strong);
+  background: linear-gradient(to top, var(--lynx-border) 1px, transparent 1px);
+  background-size: 100% 45px;
+}
+
+.chart-col {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  min-width: 3px;
+  height: 100%;
+}
+
+.chart-bar {
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(
+    to top,
+    var(--lynx-accent),
+    var(--lynx-accent-strong)
+  );
+  opacity: 0.88;
+  transition: opacity 0.1s ease;
+}
+
+.chart-col:hover .chart-bar {
+  opacity: 1;
+}
+
+.chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--lynx-muted);
+  font-family: var(--lynx-mono);
+  font-size: 11.5px;
+}
+
+.stats-breakdowns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.stats-breakdowns .chart-card {
+  margin-bottom: 0;
+}
+
+#stats-details {
+  scroll-margin-top: 76px;
+}
+
+.stats-details-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.hbar-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hbar-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'label count'
+    'track track';
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.hbar-label {
+  grid-area: label;
+  font-family: var(--lynx-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.hbar-label .badge {
+  font-family: var(--lynx-font);
+}
+
+.hbar-track {
+  grid-area: track;
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--lynx-surface-2);
+  overflow: hidden;
+}
+
+.hbar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--lynx-accent);
+}
+
+.hbar-fill-info {
+  background: var(--lynx-info);
+}
+
+.hbar-fill-warning {
+  background: var(--lynx-warning);
+}
+
+.hbar-fill-error {
+  background: var(--lynx-danger);
+}
+
+.hbar-count {
+  grid-area: count;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .notice-list {
   display: grid;
   gap: 12px;
@@ -1332,6 +1505,18 @@ a:hover {
   .pagination-bar {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .chart-card {
+    padding: 16px 14px;
+  }
+
+  .chart-bars {
+    height: 140px;
+  }
+
+  .chart-meta {
+    white-space: normal;
   }
 }
 

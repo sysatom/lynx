@@ -1,40 +1,159 @@
 package views
 
-// StatsPage renders aggregated event counts by bucket.
+// StatsPage renders aggregated event counts as KPI cards, a per-bucket
+// timeline chart, per-dimension breakdown charts, and a paginated
+// details table.
+// Charts are server-rendered CSS bars: the panel must work on a LAN
+// without CDN or JavaScript chart libraries.
 templ StatsPage(d StatsPageData) {
 	@Layout("Stats", d.CSRFToken, true, "stats") {
-		@PageHeader("Stats", "Aggregated event counts by bucket, type, source, and severity.")
+		@PageHeader("Stats", "Event volume by time, type, source, and severity.")
 		if len(d.Rows) == 0 {
 			@EmptyState("No stats yet", "Rollups appear after events are ingested and aggregated.")
 		} else {
-			<div class="card">
-				<div class="table-wrap">
-					<table class="table">
-						<thead>
-							<tr>
-								<th>Bucket</th>
-								<th>Type</th>
-								<th>Source</th>
-								<th>Severity</th>
-								<th class="num">Count</th>
-							</tr>
-						</thead>
-						<tbody>
-							for _, r := range d.Rows {
-								<tr>
-									<td class="event-time"><time datetime={ FormatDateTimeAttr(r.Bucket) }>{ FormatDateTime(r.Bucket) }</time></td>
-									<td><code class="code-chip">{ r.Type }</code></td>
-									<td>{ r.Source }</td>
-									<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
-									<td class="num">{ r.Count }</td>
-								</tr>
-							}
-						</tbody>
-					</table>
+			<div class="stat-grid">
+				<div class="card stat-card">
+					<p class="stat-label">Total events</p>
+					<p class="stat-value">{ d.Total() }</p>
 				</div>
+				<div class="card stat-card">
+					<p class="stat-label">Event types</p>
+					<p class="stat-value">{ d.DistinctTypes() }</p>
+				</div>
+				<div class="card stat-card">
+					<p class="stat-label">Sources</p>
+					<p class="stat-value">{ d.DistinctSources() }</p>
+				</div>
+				<div class="card stat-card">
+					<p class="stat-label">Peak bucket</p>
+					<p class="stat-value">{ d.Peak().Count }</p>
+					<p class="stat-sub"><time datetime={ FormatDateTimeAttr(d.Peak().Bucket) }>{ FormatOccurred(d.Peak().Bucket) }</time></p>
+				</div>
+			</div>
+			@StatsTimelineCard(d)
+			<div class="stats-breakdowns">
+				@StatBreakdownCard("By type", d.ByType(), false)
+				@StatBreakdownCard("By source", d.BySource(), false)
+				@StatBreakdownCard("By severity", d.BySeverity(), true)
+			</div>
+			<div id="stats-details">
+				<h2 class="stats-details-title">Details</h2>
+				<div class="card">
+					<div class="table-wrap">
+						<table class="table">
+							<thead>
+								<tr>
+									<th>Bucket</th>
+									<th>Type</th>
+									<th>Source</th>
+									<th>Severity</th>
+									<th class="num">Count</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, r := range d.DetailsRows() {
+									<tr>
+										<td class="event-time"><time datetime={ FormatDateTimeAttr(r.Bucket) }>{ FormatDateTime(r.Bucket) }</time></td>
+										<td><code class="code-chip">{ r.Type }</code></td>
+										<td>{ r.Source }</td>
+										<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
+										<td class="num">{ r.Count }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				</div>
+				@StatsDetailsPagination(d)
 			</div>
 		}
 	}
+}
+
+// StatsDetailsPagination renders the numbered pagination control for
+// the details table. Links are plain full-page navigations (the charts
+// above do not change between details pages) targeting the details
+// fragment so the reader stays at the table.
+templ StatsDetailsPagination(d StatsPageData) {
+	<div class="pagination-bar">
+		<p class="pagination-meta">{ d.DetailsShowingRange() }</p>
+		if d.DetailsTotalPages() > 1 {
+			<nav class="pagination" aria-label="Stats details pages">
+				if d.DetailsPrevURL() != "" {
+					<a class="btn btn-outline btn-sm" href={ templ.URL(d.DetailsPrevURL()) }>Previous</a>
+				} else {
+					<button class="btn btn-outline btn-sm" type="button" disabled>Previous</button>
+				}
+				for _, p := range d.DetailsPageLinks() {
+					if p.Ellipsis {
+						<span class="pagination-ellipsis" aria-hidden="true">&hellip;</span>
+					} else if p.Current {
+						<span class="pagination-link is-current" aria-current="page">{ p.Number }</span>
+					} else {
+						<a class="pagination-link" href={ templ.URL(p.URL) }>{ p.Number }</a>
+					}
+				}
+				if d.DetailsNextURL() != "" {
+					<a class="btn btn-outline btn-sm" href={ templ.URL(d.DetailsNextURL()) }>Next</a>
+				} else {
+					<button class="btn btn-outline btn-sm" type="button" disabled>Next</button>
+				}
+			</nav>
+		}
+	</div>
+}
+
+// StatsTimelineCard renders the per-bucket bar chart. Each column is
+// one bucket; bar heights are relative to the busiest bucket.
+templ StatsTimelineCard(d StatsPageData) {
+	<section class="card chart-card" aria-labelledby="stats-timeline-title">
+		<div class="chart-head">
+			<div>
+				<h2 id="stats-timeline-title">Events over time</h2>
+				<p>Events per bucket, oldest to newest.</p>
+			</div>
+			<span class="chart-meta">{ d.TimelineRangeLabel() }</span>
+		</div>
+		<div class="chart-bars" role="img" aria-label={ d.TimelineAriaLabel() }>
+			for _, p := range d.Timeline() {
+				<div class="chart-col" title={ StatPointTitle(p) }>
+					<div class="chart-bar" style={ StatHeightStyle(p.Count, d.TimelineMax()) }></div>
+				</div>
+			}
+		</div>
+		<div class="chart-axis" aria-hidden="true">
+			<span>0</span>
+			<span>Peak { d.Peak().Count }</span>
+		</div>
+	</section>
+}
+
+// StatBreakdownCard renders one horizontal bar chart for a dimension.
+// Severity slices are labelled with severity badges and colored by
+// severity; other dimensions use the accent color.
+templ StatBreakdownCard(title string, slices []StatSlice, severity bool) {
+	<section class="card chart-card">
+		<div class="chart-head">
+			<h2>{ title }</h2>
+		</div>
+		if len(slices) == 0 {
+			<p class="muted">No data.</p>
+		} else {
+			<ul class="hbar-list">
+				for _, s := range slices {
+					<li class="hbar-row">
+						if severity {
+							<span class="hbar-label"><span class={ SeverityClass(s.Label) }>{ s.Label }</span></span>
+						} else {
+							<span class="hbar-label" title={ s.Label }>{ s.Label }</span>
+						}
+						<span class="hbar-track"><span class={ StatBarClass(severity, s.Label) } style={ StatWidthStyle(s.Percent) }></span></span>
+						<span class="hbar-count">{ s.Count }</span>
+					</li>
+				}
+			</ul>
+		}
+	</section>
 }
 
 // NotificationsPage renders recent in-app notifications.
