@@ -11,6 +11,16 @@ const (
 	ActionHTTPRequest ActionKind = "http_request"
 )
 
+// RunStatus is the recorded outcome of one pipeline run.
+type RunStatus string
+
+const (
+	// RunStatusOK records a run whose steps all succeeded.
+	RunStatusOK RunStatus = "ok"
+	// RunStatusFailed records a run whose steps failed.
+	RunStatusFailed RunStatus = "failed"
+)
+
 // Definition is a stored pipeline.
 type Definition struct {
 	Name    string  `json:"name"`

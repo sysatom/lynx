@@ -844,6 +844,334 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
+/* Pipelines (ported from flowbot's pipelines UI, adapted to the lean
+   trigger + notify/http_request definition) */
+
+.page-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.page-header-row .page-header {
+  margin-bottom: 20px;
+}
+
+.page-header-row > .btn {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.empty-state-action {
+  margin-top: 16px;
+}
+
+.field-hint {
+  margin: 6px 0 0;
+  color: var(--lynx-muted);
+  font-size: 12.5px;
+}
+
+.field-grow {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.dialog {
+  width: min(30rem, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--lynx-border);
+  border-radius: var(--lynx-radius);
+  background: var(--lynx-surface);
+  color: var(--lynx-ink);
+  box-shadow: var(--lynx-shadow);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.dialog-body {
+  padding: 22px 24px;
+}
+
+.dialog-body h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.actions-col {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.btn-warning-text {
+  color: var(--lynx-warning);
+}
+
+.btn-success-text {
+  color: var(--lynx-success);
+}
+
+.btn-danger-text {
+  color: var(--lynx-danger);
+}
+
+.editor-header {
+  position: sticky;
+  top: 56px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 10px 0;
+  background: var(--lynx-bg);
+}
+
+.editor-header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.editor-actions {
+  margin-left: auto;
+}
+
+.trigger-zone {
+  margin-bottom: 24px;
+  padding: 18px 20px;
+  border: 1.5px dashed var(--lynx-border-strong);
+  border-radius: var(--lynx-radius);
+  background: var(--lynx-accent-soft);
+}
+
+.trigger-zone h2,
+.steps-zone > h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.trigger-zone .field {
+  margin-top: 8px;
+}
+
+.step-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0 8px;
+}
+
+.step-connector-line {
+  width: 2px;
+  height: 16px;
+  background: var(--lynx-border-strong);
+}
+
+.step-add-btn {
+  margin: 4px 0 2px;
+  border-radius: 999px;
+  background: var(--lynx-surface);
+  font-size: 12.5px;
+}
+
+.step-add-btn:hover {
+  border-color: var(--lynx-accent);
+  color: var(--lynx-accent-strong);
+}
+
+.step-connector-arrow {
+  width: 16px;
+  height: 16px;
+  color: var(--lynx-muted);
+}
+
+/* The first step has nothing flowing into it, and the trailing insert
+   point has nothing below it; keep the spacing, hide the flow marks. */
+#pipeline-steps > .pipeline-step-wrap:first-child .step-connector-line,
+#pipeline-steps > .pipeline-step-wrap:first-child .step-connector-arrow {
+  visibility: hidden;
+}
+
+.step-connector-end .step-connector-arrow {
+  display: none;
+}
+
+.pipeline-step {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.pipeline-step-body {
+  padding: 18px 20px;
+}
+
+.pipeline-step-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 2px;
+  border-radius: var(--lynx-radius-sm);
+  background: var(--lynx-surface-2);
+  color: var(--lynx-muted);
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pipeline-step-name {
+  flex: 1;
+  min-width: 10rem;
+  margin-top: 0;
+}
+
+.pipeline-step-action {
+  margin-top: 0;
+}
+
+.step-fields .field:first-child {
+  margin-top: 12px;
+}
+
+.step-advanced {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--lynx-border);
+}
+
+.step-advanced summary {
+  color: var(--lynx-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.step-advanced textarea {
+  margin-top: 10px;
+}
+
+.pipeline-step-actions {
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+
+.template-field {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.template-field .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.var-insert-btn {
+  flex-shrink: 0;
+  font-family: var(--lynx-mono);
+  font-size: 12.5px;
+}
+
+.var-dialog {
+  width: min(34rem, calc(100vw - 32px));
+}
+
+.var-dialog .dialog-body {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.var-group {
+  margin-top: 18px;
+}
+
+.var-group h3 {
+  margin: 0 0 8px;
+  color: var(--lynx-muted);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.var-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--lynx-border);
+  border-radius: var(--lynx-radius-sm);
+  background: var(--lynx-surface);
+  color: var(--lynx-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.var-item:hover {
+  background: var(--lynx-surface-2);
+}
+
+.var-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.var-item-label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.var-item-desc {
+  color: var(--lynx-muted);
+  font-size: 12.5px;
+}
+
+.run-error {
+  max-width: 26rem;
+  color: var(--lynx-danger);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 /* Responsive */
 
 @media (max-width: 760px) {

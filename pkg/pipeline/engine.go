@@ -88,11 +88,11 @@ func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleR
 			continue
 		}
 		runID := re.ID + ":" + def.Name
-		status := "ok"
+		status := RunStatusOK
 		errMsg := ""
 		runErr := r.runSteps(ctx, def.Steps, data)
 		if runErr != nil {
-			status = "failed"
+			status = RunStatusFailed
 			errMsg = runErr.Error()
 			result.Failed = append(result.Failed, PipelineFailure{
 				PipelineName: def.Name,
@@ -101,7 +101,7 @@ func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleR
 			})
 		}
 		if r.runs != nil {
-			if ierr := r.runs.InsertRun(ctx, runID, def.Name, re.ID, status, errMsg); ierr != nil {
+			if ierr := r.runs.InsertRun(ctx, runID, def.Name, re.ID, string(status), errMsg); ierr != nil {
 				return result, fmt.Errorf("insert run: %w", ierr)
 			}
 		}

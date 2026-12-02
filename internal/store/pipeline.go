@@ -9,6 +9,7 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notification"
 	entpipeline "github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
+	entpipelinerun "github.com/sysatom/lynx/internal/store/ent/gen/pipelinerun"
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
@@ -56,6 +57,15 @@ func mapPipelineRows(rows []*gen.Pipeline) ([]pipeline.Definition, error) {
 	return out, nil
 }
 
+// DeletePipeline removes a definition by name and reports whether a row existed.
+func (s *Store) DeletePipeline(ctx context.Context, name string) (bool, error) {
+	n, err := s.client.Pipeline.Delete().Where(entpipeline.NameEQ(name)).Exec(ctx)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
 // GetPipelineByName loads one.
 func (s *Store) GetPipelineByName(ctx context.Context, name string) (*pipeline.Definition, error) {
 	row, err := s.client.Pipeline.Query().Where(entpipeline.NameEQ(name)).Only(ctx)
@@ -87,6 +97,103 @@ func (s *Store) InsertRun(ctx context.Context, id, pipelineID, rawEventID, statu
 			u.SetStatus(status).SetError(errMsg).SetFinishedAt(now)
 		}).
 		Exec(ctx)
+}
+
+// PipelineRun is one recorded pipeline execution. PipelineName is the
+// definition name; the pipeline_id column stores it (runs are inserted with
+// the definition name, not the row id).
+type PipelineRun struct {
+	ID           string
+	PipelineName string
+	RawEventID   string
+	Status       pipeline.RunStatus
+	Error        string
+	CreatedAt    time.Time
+	FinishedAt   *time.Time
+}
+
+// PipelineRunSummary aggregates recorded runs.
+type PipelineRunSummary struct {
+	Total      int
+	Successful int
+	Failed     int
+	LastRunAt  *time.Time
+	LastStatus pipeline.RunStatus
+}
+
+// ListPipelineRuns returns recorded runs, newest first. An empty
+// pipelineName returns runs for every pipeline. When cursorTime/cursorID
+// are set, only runs strictly older than that cursor are returned.
+func (s *Store) ListPipelineRuns(ctx context.Context, pipelineName string, cursorTime *time.Time, cursorID string, limit int) ([]PipelineRun, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	q := s.client.PipelineRun.Query()
+	if pipelineName != "" {
+		q = q.Where(entpipelinerun.PipelineIDEQ(pipelineName))
+	}
+	if cursorTime != nil && cursorID != "" {
+		q = q.Where(entpipelinerun.Or(
+			entpipelinerun.CreatedAtLT(*cursorTime),
+			entpipelinerun.And(
+				entpipelinerun.CreatedAtEQ(*cursorTime),
+				entpipelinerun.IDLT(cursorID),
+			),
+		))
+	}
+	rows, err := q.
+		Order(gen.Desc(entpipelinerun.FieldCreatedAt), gen.Desc(entpipelinerun.FieldID)).
+		Limit(limit).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PipelineRun, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, PipelineRun{
+			ID: r.ID, PipelineName: r.PipelineID, RawEventID: r.RawEventID,
+			Status: pipeline.RunStatus(r.Status), Error: r.Error, CreatedAt: r.CreatedAt, FinishedAt: r.FinishedAt,
+		})
+	}
+	return out, nil
+}
+
+// PipelineRunSummaries aggregates all recorded runs per pipeline and in
+// total, so list and run-history pages can show flowbot-style counters and
+// last-run state without issuing a query per pipeline.
+func (s *Store) PipelineRunSummaries(ctx context.Context) (map[string]PipelineRunSummary, PipelineRunSummary, error) {
+	rows, err := s.client.PipelineRun.Query().
+		Order(gen.Desc(entpipelinerun.FieldCreatedAt), gen.Desc(entpipelinerun.FieldID)).
+		All(ctx)
+	if err != nil {
+		return nil, PipelineRunSummary{}, err
+	}
+	byPipeline := make(map[string]PipelineRunSummary)
+	var total PipelineRunSummary
+	for _, r := range rows {
+		status := pipeline.RunStatus(r.Status)
+		sum := byPipeline[r.PipelineID]
+		addRunToSummary(&sum, status, r.CreatedAt)
+		byPipeline[r.PipelineID] = sum
+		addRunToSummary(&total, status, r.CreatedAt)
+	}
+	return byPipeline, total, nil
+}
+
+func addRunToSummary(sum *PipelineRunSummary, status pipeline.RunStatus, at time.Time) {
+	sum.Total++
+	switch status {
+	case pipeline.RunStatusOK:
+		sum.Successful++
+	default:
+		sum.Failed++
+	}
+	// Rows arrive newest first, so the first row seen is the latest run.
+	if sum.LastRunAt == nil {
+		t := at
+		sum.LastRunAt = &t
+		sum.LastStatus = status
+	}
 }
 
 // NotifyChannel is a delivery channel row.

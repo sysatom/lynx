@@ -166,13 +166,27 @@ func (a *App) handlePipelinesPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	byPipeline, total, err := a.store.PipelineRunSummaries(c.Context())
+	if err != nil {
+		return err
+	}
 	rows := make([]views.PipelineRow, 0, len(items))
 	for _, p := range items {
+		summary := byPipeline[p.Name]
 		rows = append(rows, views.PipelineRow{
 			Name: p.Name, Enabled: p.Enabled, TriggerType: p.Trigger.Type, Steps: len(p.Steps),
+			Runs: summary.Total, FailedRuns: summary.Failed,
+			LastRunAt: summary.LastRunAt, LastRunStatus: summary.LastStatus,
 		})
 	}
-	return a.render(c, views.PipelinesPage(views.PipelinesPageData{CSRFToken: csrfFromLocals(c), Rows: rows}))
+	return a.render(c, views.PipelinesPage(views.PipelinesPageData{
+		CSRFToken:      csrfFromLocals(c),
+		Rows:           rows,
+		TotalPipelines: len(items),
+		Summary: views.RunSummary{
+			Total: total.Total, Successful: total.Successful, Failed: total.Failed,
+		},
+	}))
 }
 
 func (a *App) handleNotificationsPage(c fiber.Ctx) error {

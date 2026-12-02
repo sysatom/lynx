@@ -37,47 +37,6 @@ templ StatsPage(d StatsPageData) {
 	}
 }
 
-// PipelinesPage renders the configured pipeline definitions.
-templ PipelinesPage(d PipelinesPageData) {
-	@Layout("Pipelines", d.CSRFToken, true, "pipelines") {
-		@PageHeader("Pipelines", "Event-triggered step sequences. Manage definitions via POST /api/v1/pipelines.")
-		if len(d.Rows) == 0 {
-			@EmptyState("No pipelines yet", "Create one with POST /api/v1/pipelines; it will run when a matching RawEvent arrives.")
-		} else {
-			<div class="card">
-				<div class="table-wrap">
-					<table class="table">
-						<thead>
-							<tr>
-								<th>Name</th>
-								<th>Status</th>
-								<th>Trigger type</th>
-								<th class="num">Steps</th>
-							</tr>
-						</thead>
-						<tbody>
-							for _, r := range d.Rows {
-								<tr>
-									<td class="cell-strong">{ r.Name }</td>
-									<td>
-										if r.Enabled {
-											<span class="badge badge-success">Enabled</span>
-										} else {
-											<span class="badge badge-muted">Disabled</span>
-										}
-									</td>
-									<td><code class="code-chip">{ r.TriggerType }</code></td>
-									<td class="num">{ r.Steps }</td>
-								</tr>
-							}
-						</tbody>
-					</table>
-				</div>
-			</div>
-		}
-	}
-}
-
 // NotificationsPage renders recent in-app notifications.
 templ NotificationsPage(d NotificationsPageData) {
 	@Layout("Notifications", d.CSRFToken, true, "notifications") {

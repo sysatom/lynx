@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
 func TestSetupPage_RendersOperableStepsNotRawJSON(t *testing.T) {
@@ -125,7 +127,144 @@ func TestHealthPage_RendersCounters(t *testing.T) {
 func TestPipelinesPage_ShowsEmptyStateWhenNoPipelines(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, PipelinesPage(PipelinesPageData{}).Render(context.Background(), &buf))
-	require.Contains(t, buf.String(), "No pipelines yet")
+	html := buf.String()
+	require.Contains(t, html, "No pipelines yet")
+	require.Contains(t, html, `id="create-pipeline-dialog"`)
+	require.Contains(t, html, "/static/js/pipelines.js")
+}
+
+func TestPipelinesPage_RendersRunStatsActionsAndLastRun(t *testing.T) {
+	lastRun := time.Date(2026, 12, 2, 3, 4, 5, 0, time.UTC)
+	var buf bytes.Buffer
+	page := PipelinesPage(PipelinesPageData{
+		TotalPipelines: 1, Summary: RunSummary{Total: 4, Successful: 3, Failed: 1},
+		Rows: []PipelineRow{{
+			Name: "disk-full", Enabled: true, TriggerType: "docker.health", Steps: 2,
+			Runs: 4, FailedRuns: 1, LastRunAt: &lastRun, LastRunStatus: pipeline.RunStatusFailed,
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "Total pipelines")
+	require.Contains(t, html, "Successful runs")
+	require.Contains(t, html, `href="/app/pipelines/disk-full"`)
+	require.Contains(t, html, `href="/app/pipelines/disk-full/runs"`)
+	require.Contains(t, html, "Pause")
+	require.Contains(t, html, "Delete")
+	require.Contains(t, html, "1 failed")
+	require.Contains(t, html, `class="badge badge-error"`)
+}
+
+func TestPipelineEditorPage_RendersTriggerStepsAndCodeView(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineEditorPage(PipelineEditorData{
+		Name: "disk-full", Enabled: true, TriggerType: "docker.health",
+		DefinitionJSON: `{"name":"disk-full"}`,
+		Steps: []PipelineStepView{{
+			Name: "notify-me", Action: pipeline.ActionNotify, NotifyTitle: "{{ .title }}",
+			ConfigJSON: `{"title":"{{ .title }}"}`,
+		}, {
+			Name: "call-hook", Action: pipeline.ActionHTTPRequest, HTTPMethod: "POST",
+			HTTPURL: "https://example.com/hook", ConfigJSON: `{"url":"https://example.com/hook"}`,
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `id="pipeline-editor"`)
+	require.Contains(t, html, `id="pipeline-trigger-type"`)
+	require.Contains(t, html, `value="docker.health"`)
+	require.Contains(t, html, `id="pipeline-enabled"`)
+	require.Contains(t, html, "notify-me")
+	require.Contains(t, html, "call-hook")
+	require.Contains(t, html, `id="pipeline-code"`)
+	require.Contains(t, html, `class="pipeline-step-wrap"`)
+	require.Contains(t, html, `class="step-connector"`)
+	require.Contains(t, html, `class="step-connector step-connector-end"`)
+	require.Contains(t, html, `class="step-connector-arrow"`)
+	require.Contains(t, html, `id="pipeline-step-template"`)
+	require.Contains(t, html, "Run history")
+	require.Contains(t, html, "/static/js/pipelines.js")
+}
+
+func TestPipelineEditorPage_RendersVariablePickerWithPresetVariables(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineEditorPage(PipelineEditorData{
+		Name: "disk-full", Enabled: true,
+		Steps: []PipelineStepView{{
+			Name: "notify-me", Action: pipeline.ActionNotify, ConfigJSON: "{}",
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `id="pipeline-variable-dialog"`)
+	require.Contains(t, html, `onclick="lynxOpenVariablePicker(this)"`)
+	require.Contains(t, html, "{{ .title }}")
+	require.Contains(t, html, "{{ .raw_event.ExternalID }}")
+	require.Contains(t, html, "{{ .payload.field }}")
+	require.Contains(t, html, `id="pipeline-variable-custom-path"`)
+	require.Contains(t, html, `oninput="lynxFilterVariables(this)"`)
+}
+
+func TestPipelineRunsPage_RendersSummaryAndRunError(t *testing.T) {
+	finished := time.Date(2026, 12, 2, 3, 4, 6, 0, time.UTC)
+	var buf bytes.Buffer
+	page := PipelineRunsPage(PipelineRunsPageData{
+		Name: "disk-full", Summary: RunSummary{Total: 2, Successful: 1, Failed: 1},
+		Rows: []PipelineRunRow{{
+			ID: "re1:disk-full", RawEventID: "re1", Status: pipeline.RunStatusFailed,
+			Error: "step notify-me: boom", CreatedAt: finished.Add(-time.Second), FinishedAt: &finished,
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "Run history")
+	require.Contains(t, html, "Total runs")
+	require.Contains(t, html, "step notify-me: boom")
+	require.Contains(t, html, `class="badge badge-error"`)
+	require.Contains(t, html, `href="/app/pipelines/disk-full"`)
+	require.Contains(t, html, `id="pipeline-runs-tbody"`)
+}
+
+func TestPipelineRunsPage_ShowsLoadMoreWithCursorWhenFullPage(t *testing.T) {
+	created := time.Date(2026, 12, 2, 3, 4, 5, 0, time.UTC)
+	rows := []PipelineRunRow{{
+		ID: "re1:disk-full", RawEventID: "re1", Status: pipeline.RunStatusOK, CreatedAt: created,
+	}}
+	next, hasMore := NextCursorFromRunRows("disk-full", rows, 1)
+	require.True(t, hasMore)
+	require.Contains(t, next, "/app/pipelines/disk-full/runs/rows?")
+	require.Contains(t, next, "cursor_id=re1%3Adisk-full")
+
+	var buf bytes.Buffer
+	page := PipelineRunsPage(PipelineRunsPageData{
+		Name: "disk-full", Rows: rows, NextCursor: next, HasMore: true,
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `id="pipeline-runs-load-more"`)
+	require.Contains(t, html, `hx-target="#pipeline-runs-tbody"`)
+}
+
+func TestPipelineEditorPage_MarksAdvancedAndVisualFieldsForLastEditWins(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineEditorPage(PipelineEditorData{
+		Name: "disk-full", Enabled: true,
+		Steps: []PipelineStepView{{
+			Name: "notify-me", Action: pipeline.ActionNotify, ConfigJSON: "{}",
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `data-edited="false"`)
+	require.Contains(t, html, `oninput="this.dataset.edited = 'true'"`)
+	require.Contains(t, html, `oninput="lynxMarkStepVisualEdited(this)"`)
+	require.Contains(t, html, "unless you edited this JSON last")
+}
+
+func TestPipelineRunsPage_ShowsEmptyStateWhenNoRuns(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, PipelineRunsPage(PipelineRunsPageData{Name: "disk-full"}).Render(context.Background(), &buf))
+	require.Contains(t, buf.String(), "No runs yet")
 }
 
 func TestOAuthPage_ShowsDisabledStateWhenIntegrationOff(t *testing.T) {

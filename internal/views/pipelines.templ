@@ -1,0 +1,470 @@
+package views
+
+// PipelinesPage renders the flowbot-style pipeline list: run counters, a
+// create dialog, and a table with edit / runs / pause-resume / delete
+// actions. Definitions are lean (trigger type + notify/http_request steps),
+// so flowbot's draft/published and blueprint columns are not shown.
+templ PipelinesPage(d PipelinesPageData) {
+	@Layout("Pipelines", d.CSRFToken, true, "pipelines") {
+		<div class="page-header-row">
+			@PageHeader("Pipelines", "Event-triggered step sequences. A pipeline runs when a matching RawEvent arrives.")
+			<button class="btn btn-primary" type="button" onclick="lynxOpenCreatePipeline()">New pipeline</button>
+		</div>
+		<div class="stat-grid">
+			<div class="card stat-card">
+				<p class="stat-label">Total pipelines</p>
+				<p class="stat-value">{ d.TotalPipelines }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Successful runs</p>
+				<p class="stat-value">{ d.Summary.Successful }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Failed runs</p>
+				<p class="stat-value">{ d.Summary.Failed }</p>
+			</div>
+		</div>
+		if len(d.Rows) == 0 {
+			<div class="empty-state">
+				<h2>No pipelines yet</h2>
+				<p>Create one to notify or call an HTTP endpoint when a matching RawEvent arrives.</p>
+				<p class="empty-state-action"><button class="btn btn-primary" type="button" onclick="lynxOpenCreatePipeline()">Create pipeline</button></p>
+			</div>
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>Name</th>
+								<th>Status</th>
+								<th>Trigger</th>
+								<th class="num">Steps</th>
+								<th class="num">Runs</th>
+								<th>Last run</th>
+								<th class="actions-col">Actions</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, r := range d.Rows {
+								<tr>
+									<td class="cell-strong"><a class="event-link" href={ templ.URL(PipelineEditorURL(r.Name)) }>{ r.Name }</a></td>
+									<td>
+										if r.Enabled {
+											<span class="badge badge-success">Enabled</span>
+										} else {
+											<span class="badge badge-muted">Disabled</span>
+										}
+									</td>
+									<td>
+										if r.TriggerType == "" {
+											<span class="muted">All event types</span>
+										} else {
+											<code class="code-chip">{ r.TriggerType }</code>
+										}
+									</td>
+									<td class="num">{ r.Steps }</td>
+									<td class="num">
+										{ r.Runs }
+										if r.FailedRuns > 0 {
+											<span class="badge badge-error">{ r.FailedRuns } failed</span>
+										}
+									</td>
+									<td class="event-time">
+										{ FormatLastRun(r.LastRunAt) }
+										if r.LastRunStatus != "" {
+											<span class={ PipelineRunStatusClass(r.LastRunStatus) }>{ PipelineRunStatusLabel(r.LastRunStatus) }</span>
+										}
+									</td>
+									<td class="actions-col">
+										<div class="row-actions">
+											<a class="btn btn-ghost btn-sm" href={ templ.URL(PipelineEditorURL(r.Name)) }>Edit</a>
+											<a class="btn btn-ghost btn-sm" href={ templ.URL(PipelineRunsURL(r.Name)) }>Runs</a>
+											if r.Enabled {
+												<button class="btn btn-ghost btn-sm btn-warning-text" type="button" data-pipeline-name={ r.Name } data-enabled="false" onclick="lynxTogglePipeline(this)">Pause</button>
+											} else {
+												<button class="btn btn-ghost btn-sm btn-success-text" type="button" data-pipeline-name={ r.Name } data-enabled="true" onclick="lynxTogglePipeline(this)">Resume</button>
+											}
+											<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-pipeline-name={ r.Name } onclick="lynxDeletePipeline(this)">Delete</button>
+										</div>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		}
+		<dialog id="create-pipeline-dialog" class="dialog" aria-labelledby="create-pipeline-title">
+			<div class="dialog-body">
+				<h2 id="create-pipeline-title">Create pipeline</h2>
+				<form id="create-pipeline-form" onsubmit="return lynxCreatePipeline(event)">
+					<div class="field">
+						<label class="field-label" for="create-pipeline-name">Name</label>
+						<input id="create-pipeline-name" class="input" type="text" required maxlength="128" placeholder="e.g. disk-full-notify" autocomplete="off"/>
+						<p class="field-hint">Unique name; an existing name is rejected instead of overwritten. You add the trigger and steps in the editor next.</p>
+					</div>
+					<div id="create-pipeline-error" class="alert alert-error" role="alert" hidden></div>
+					<div class="dialog-actions">
+						<button class="btn btn-ghost" type="button" onclick="lynxCloseCreatePipeline()">Cancel</button>
+						<button id="create-pipeline-submit" class="btn btn-primary" type="submit">Create</button>
+					</div>
+				</form>
+			</div>
+		</dialog>
+		<script src="/static/js/pipelines.js"></script>
+	}
+}
+
+// PipelineStepConnector is the flow connector rendered above every step:
+// a vertical line, an insert point, and a down arrow showing execution
+// order (ported from flowbot's steps zone). The first step's line/arrow
+// and the trailing connector's arrow are hidden by CSS. end marks the
+// trailing insert point after the last step.
+templ PipelineStepConnector(end bool) {
+	<div class={ "step-connector", templ.KV("step-connector-end", end) }>
+		<span class="step-connector-line" aria-hidden="true"></span>
+		<button class="btn btn-outline btn-sm step-add-btn" type="button" onclick="lynxAddPipelineStep(this)" aria-label="Add step here" title="Add step here">+ Add step</button>
+		<svg class="step-connector-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v13"></path><path d="m6 12 6 6 6-6"></path></svg>
+	</div>
+}
+
+// PipelineStepCard renders one editable step. Known config fields are shown
+// as form controls; the raw config JSON stays available under Advanced so
+// unknown keys survive a visual save.
+templ PipelineStepCard(s PipelineStepView) {
+	<article class="card pipeline-step">
+		<div class="card-body pipeline-step-body">
+			<div class="pipeline-step-head">
+				<span class="step-badge" aria-hidden="true">{ PipelineActionLetter(s.Action) }</span>
+				<label class="field pipeline-step-name">
+					<span class="field-label">Step name</span>
+					<input class="input step-name" type="text" value={ s.Name } placeholder="my-step" autocomplete="off"/>
+				</label>
+				<label class="field pipeline-step-action">
+					<span class="field-label">Action</span>
+					<select class="input step-action" onchange="lynxPipelineActionChange(this)">
+						if s.Action == "http_request" {
+							<option value="notify">notify</option>
+							<option value="http_request" selected>http_request</option>
+						} else {
+							<option value="notify" selected>notify</option>
+							<option value="http_request">http_request</option>
+						}
+					</select>
+				</label>
+			</div>
+			if s.Action == "http_request" {
+				<div class="step-fields step-notify-fields" hidden>
+					@PipelineNotifyFields(s)
+				</div>
+				<div class="step-fields step-http-fields">
+					@PipelineHTTPFields(s)
+				</div>
+			} else {
+				<div class="step-fields step-notify-fields">
+					@PipelineNotifyFields(s)
+				</div>
+				<div class="step-fields step-http-fields" hidden>
+					@PipelineHTTPFields(s)
+				</div>
+			}
+			<details class="step-advanced">
+				<summary>Advanced: config JSON</summary>
+				<div class="template-field">
+					<textarea class="input mono step-config-raw" rows="4" spellcheck="false" data-edited="false" oninput="this.dataset.edited = 'true'">{ s.ConfigJSON }</textarea>
+					@PipelineVarButton()
+				</div>
+				<p class="field-hint">Visual fields override matching keys when saving and other keys are kept, unless you edited this JSON last; then it is saved as-is.</p>
+			</details>
+			<div class="row-actions pipeline-step-actions">
+				<button class="btn btn-ghost btn-sm" type="button" onclick="lynxMovePipelineStep(this, -1)">Move up</button>
+				<button class="btn btn-ghost btn-sm" type="button" onclick="lynxMovePipelineStep(this, 1)">Move down</button>
+				<button class="btn btn-ghost btn-sm" type="button" onclick="lynxDuplicatePipelineStep(this)">Duplicate</button>
+				<button class="btn btn-ghost btn-sm btn-danger-text" type="button" onclick="lynxRemovePipelineStep(this)">Delete</button>
+			</div>
+		</div>
+	</article>
+}
+
+// PipelineVarButton opens the variable picker for the template field in
+// the same .template-field wrapper.
+templ PipelineVarButton() {
+	<button class="btn btn-outline btn-sm var-insert-btn" type="button" title="Insert variable" aria-label="Insert variable" onclick="lynxOpenVariablePicker(this)">{"{{ }}"}</button>
+}
+
+// PipelineVariablePicker is the editor's preset-variable dialog. It inserts
+// the chosen expression at the cursor of the field that opened it.
+templ PipelineVariablePicker() {
+	<dialog id="pipeline-variable-dialog" class="dialog var-dialog" aria-labelledby="pipeline-variable-title">
+		<div class="dialog-body">
+			<h2 id="pipeline-variable-title">Insert variable</h2>
+			<p class="muted">The variable is inserted at the cursor in the field you came from. Templates use Go <code class="code-chip">text/template</code> syntax.</p>
+			<div class="field">
+				<label class="field-label" for="pipeline-variable-search">Search</label>
+				<input id="pipeline-variable-search" class="input" type="search" placeholder="Filter variables" autocomplete="off" oninput="lynxFilterVariables(this)"/>
+			</div>
+			<div id="pipeline-variable-error" class="alert alert-error" role="alert" hidden></div>
+			for _, group := range PipelineTemplateVariables() {
+				<section class="var-group">
+					<h3>{ group.Title }</h3>
+					for _, v := range group.Variables {
+						<button class="var-item" type="button" data-expression={ v.Expression } onclick="lynxInsertVariable(this)">
+							<code class="code-chip">{ v.Expression }</code>
+							<span class="var-item-text">
+								<span class="var-item-label">{ v.Label }</span>
+								<span class="var-item-desc">{ v.Description }</span>
+							</span>
+						</button>
+					}
+				</section>
+			}
+			<section class="var-group">
+				<h3>Custom payload field</h3>
+				<div class="template-field">
+					<input id="pipeline-variable-custom-path" class="input mono" type="text" placeholder="field or nested.field" autocomplete="off"/>
+					<button class="btn btn-outline btn-sm" type="button" onclick="lynxInsertCustomPayloadVariable()">Insert</button>
+				</div>
+				<p class="field-hint">Inserts <code class="code-chip">{"{{ .payload.<path> }}"}</code> using the path above.</p>
+			</section>
+			<div class="dialog-actions">
+				<button class="btn btn-ghost" type="button" onclick="lynxCloseVariablePicker()">Cancel</button>
+			</div>
+		</div>
+	</dialog>
+}
+
+// PipelineNotifyFields renders the notify action config fields.
+templ PipelineNotifyFields(s PipelineStepView) {
+	<div class="field">
+		<span class="field-label">Title template</span>
+		<div class="template-field">
+			<input class="input notify-title mono" type="text" value={ s.NotifyTitle } placeholder="{{ .title }}" autocomplete="off" oninput="lynxMarkStepVisualEdited(this)"/>
+			@PipelineVarButton()
+		</div>
+	</div>
+	<div class="field">
+		<span class="field-label">Body template</span>
+		<div class="template-field">
+			<textarea class="input notify-body mono" rows="3" placeholder="{{ .payload.message }}" oninput="lynxMarkStepVisualEdited(this)">{ s.NotifyBody }</textarea>
+			@PipelineVarButton()
+		</div>
+	</div>
+	<label class="field">
+		<span class="field-label">Channel (optional)</span>
+		<input class="input notify-channel mono" type="text" value={ s.NotifyChannel } placeholder="Channel id; empty = in-app" autocomplete="off" oninput="lynxMarkStepVisualEdited(this)"/>
+	</label>
+}
+
+// PipelineHTTPFields renders the http_request action config fields. Only
+// URL and body carry a variable button: the engine renders those two (and
+// notify title/body), but not headers.
+templ PipelineHTTPFields(s PipelineStepView) {
+	<div class="field-row">
+		<div class="field field-grow">
+			<span class="field-label">URL template</span>
+			<div class="template-field">
+				<input class="input http-url mono" type="text" value={ s.HTTPURL } placeholder="https://example.com/hook" autocomplete="off" oninput="lynxMarkStepVisualEdited(this)"/>
+				@PipelineVarButton()
+			</div>
+		</div>
+		<label class="field">
+			<span class="field-label">Method</span>
+			<select class="input http-method" onchange="lynxMarkStepVisualEdited(this)">
+				for _, m := range []string{"POST", "GET", "PUT", "PATCH", "DELETE"} {
+					if s.HTTPMethod == m {
+						<option value={ m } selected>{ m }</option>
+					} else {
+						<option value={ m }>{ m }</option>
+					}
+				}
+			</select>
+		</label>
+	</div>
+	<label class="field">
+		<span class="field-label">Headers (JSON object, optional)</span>
+		<textarea class="input http-headers mono" rows="3" spellcheck="false" placeholder="{}" oninput="lynxMarkStepVisualEdited(this)">{ s.HTTPHeaders }</textarea>
+	</label>
+	<div class="field">
+		<span class="field-label">Body template (optional)</span>
+		<div class="template-field">
+			<textarea class="input http-body mono" rows="3" placeholder="{{ .payload }}" oninput="lynxMarkStepVisualEdited(this)">{ s.HTTPBody }</textarea>
+			@PipelineVarButton()
+		</div>
+	</div>
+	<p class="field-hint">Private and metadata IPs are denied unless allowlisted in <code class="code-chip">lynx.yaml</code>.</p>
+}
+
+// PipelineEditorPage renders the flowbot-style visual editor adapted to the
+// lean definition: one trigger zone, a vertical steps zone with insert
+// points, a JSON code view, and import/export of the definition JSON.
+templ PipelineEditorPage(d PipelineEditorData) {
+	@Layout("Pipeline "+d.Name, d.CSRFToken, true, "pipelines") {
+		<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a></p>
+		<div id="pipeline-editor" data-pipeline-name={ d.Name }>
+			<div class="editor-header">
+				<h1>{ d.Name }</h1>
+				if d.Enabled {
+					<span id="pipeline-status-badge" class="badge badge-success">Enabled</span>
+				} else {
+					<span id="pipeline-status-badge" class="badge badge-muted">Disabled</span>
+				}
+				<div class="row-actions editor-actions">
+					<button class="btn btn-ghost btn-sm" type="button" id="pipeline-code-toggle" onclick="lynxTogglePipelineCodeView()">Code</button>
+					<a class="btn btn-ghost btn-sm" href={ templ.URL(PipelineRunsURL(d.Name)) }>Run history</a>
+					<button class="btn btn-ghost btn-sm" type="button" onclick="lynxDownloadPipeline()">Download</button>
+					<button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('pipeline-import-input').click()">Import</button>
+					<button class="btn btn-primary btn-sm" type="button" id="pipeline-save" onclick="lynxSavePipeline()">Save</button>
+				</div>
+			</div>
+			<input id="pipeline-import-input" type="file" accept=".json,application/json" hidden onchange="lynxImportPipeline(this)"/>
+			<div id="pipeline-editor-error" class="alert alert-error" role="alert" hidden></div>
+			<div id="pipeline-editor-ok" class="alert alert-success" role="status" hidden>Saved.</div>
+			<div id="pipeline-visual">
+				<section class="trigger-zone" aria-label="Trigger">
+					<h2>Trigger</h2>
+					<label class="field">
+						<span class="field-label">RawEvent type</span>
+						<input id="pipeline-trigger-type" class="input mono" type="text" value={ d.TriggerType } placeholder="e.g. docker.health" autocomplete="off"/>
+						<p class="field-hint">The pipeline runs when an ingested RawEvent has this type. Leave empty to run for every event type.</p>
+					</label>
+					<label class="check">
+						if d.Enabled {
+							<input id="pipeline-enabled" type="checkbox" checked/>
+						} else {
+							<input id="pipeline-enabled" type="checkbox"/>
+						}
+						<span>Enabled (disabled pipelines are stored but never run)</span>
+					</label>
+				</section>
+				<section class="steps-zone" aria-label="Steps">
+					<h2>Steps</h2>
+					<p class="muted">Steps run in order. Use the <code class="code-chip">{"{{ }}"}</code> button next to a template field to insert a preset variable such as <code class="code-chip">{"{{ .title }}"}</code> or <code class="code-chip">{"{{ .payload.field }}"}</code> at the cursor.</p>
+					<div id="pipeline-steps">
+						for _, s := range d.Steps {
+							<div class="pipeline-step-wrap">
+								@PipelineStepConnector(false)
+								@PipelineStepCard(s)
+							</div>
+						}
+						@PipelineStepConnector(true)
+						if len(d.Steps) == 0 {
+							<div class="empty-state" id="pipeline-steps-empty">
+								<h2>No steps yet</h2>
+								<p>Add a notify or http_request step; the pipeline does nothing until it has at least one step.</p>
+							</div>
+						}
+					</div>
+				</section>
+			</div>
+			<div id="pipeline-code-view" hidden>
+				<label class="field">
+					<span class="field-label">Definition JSON</span>
+					<textarea id="pipeline-code" class="input mono" rows="22" spellcheck="false">{ d.DefinitionJSON }</textarea>
+					<p class="field-hint">Saving in code view stores this JSON as-is. Switch back to visual view to keep editing fields (unsaved code edits are discarded).</p>
+				</label>
+			</div>
+		</div>
+		@PipelineVariablePicker()
+		<template id="pipeline-step-template">
+			<div class="pipeline-step-wrap">
+				@PipelineStepConnector(false)
+				@PipelineStepCard(EmptyPipelineStepView())
+			</div>
+		</template>
+		<script src="/static/js/pipelines.js"></script>
+	}
+}
+
+// PipelineRunTableRow renders one run row, shared by the full page and the
+// HTMX pagination fragment.
+templ PipelineRunTableRow(r PipelineRunRow) {
+	<tr>
+		<td><code class="code-chip">{ r.ID }</code></td>
+		<td><code class="code-chip">{ r.RawEventID }</code></td>
+		<td><span class={ PipelineRunStatusClass(r.Status) }>{ PipelineRunStatusLabel(r.Status) }</span></td>
+		<td class="event-time"><time datetime={ FormatDateTimeAttr(r.CreatedAt) }>{ FormatDateTime(r.CreatedAt) }</time></td>
+		<td class="run-error">
+			if r.Error == "" {
+				<span class="muted">—</span>
+			} else {
+				{ r.Error }
+			}
+		</td>
+	</tr>
+}
+
+// PipelineRunsRowsFragment renders older run rows (and the OOB load-more control).
+templ PipelineRunsRowsFragment(d PipelineRunsRowsData) {
+	for _, r := range d.Rows {
+		@PipelineRunTableRow(r)
+	}
+	@PipelineRunsLoadMore(d.NextCursor, d.HasMore, true)
+}
+
+// PipelineRunsLoadMore is the cursor "Load more" button for run history;
+// oob emits hx-swap-oob when true.
+templ PipelineRunsLoadMore(nextURL string, hasMore bool, oob bool) {
+	if hasMore && nextURL != "" {
+		if oob {
+			<div class="load-more" id="pipeline-runs-load-more" hx-swap-oob="true">
+				<button class="btn btn-outline btn-sm" type="button" hx-get={ templ.URL(nextURL) } hx-target="#pipeline-runs-tbody" hx-swap="beforeend">Load more</button>
+			</div>
+		} else {
+			<div class="load-more" id="pipeline-runs-load-more">
+				<button class="btn btn-outline btn-sm" type="button" hx-get={ templ.URL(nextURL) } hx-target="#pipeline-runs-tbody" hx-swap="beforeend">Load more</button>
+			</div>
+		}
+	} else if oob {
+		<div id="pipeline-runs-load-more" hx-swap-oob="delete"></div>
+	}
+}
+
+// PipelineRunsPage renders the flowbot-style run history for one pipeline:
+// summary counters plus recorded runs with their error detail.
+templ PipelineRunsPage(d PipelineRunsPageData) {
+	@Layout("Runs · "+d.Name, d.CSRFToken, true, "pipelines") {
+		<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a> · <a href={ templ.URL(PipelineEditorURL(d.Name)) }>{ d.Name }</a></p>
+		@PageHeader("Run history", d.Name)
+		<div class="stat-grid">
+			<div class="card stat-card">
+				<p class="stat-label">Total runs</p>
+				<p class="stat-value">{ d.Summary.Total }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Successful runs</p>
+				<p class="stat-value">{ d.Summary.Successful }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Failed runs</p>
+				<p class="stat-value">{ d.Summary.Failed }</p>
+			</div>
+		</div>
+		if len(d.Rows) == 0 {
+			@EmptyState("No runs yet", "Runs appear after a matching RawEvent is ingested and the pipeline executes.")
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>Run</th>
+								<th>RawEvent</th>
+								<th>Status</th>
+								<th>Recorded</th>
+								<th>Error</th>
+							</tr>
+						</thead>
+						<tbody id="pipeline-runs-tbody">
+							for _, r := range d.Rows {
+								@PipelineRunTableRow(r)
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+			@PipelineRunsLoadMore(d.NextCursor, d.HasMore, false)
+		}
+		<script src="/static/js/pipelines.js"></script>
+	}
+}

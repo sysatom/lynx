@@ -56,6 +56,9 @@ func (a *App) handleSavePipelineAPI(c fiber.Ctx) error {
 	if def.Name == "" {
 		return fiber.NewError(fiber.StatusBadRequest, "name required")
 	}
+	if err := validatePipelineSteps(def); err != nil {
+		return err
+	}
 	if err := a.store.SavePipeline(c.Context(), def); err != nil {
 		return err
 	}
