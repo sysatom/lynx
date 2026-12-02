@@ -65,6 +65,80 @@ connectors:
     token: "${LYNX_MEMOS_TOKEN}"
     interval: "5m"
     backfill: ""
+  gitea:
+    enabled: false
+    endpoint: "http://gitea:3000"
+    token: "${LYNX_GITEA_TOKEN}"
+    repos: ["owner/repo"]
+    interval: "5m"
+    backfill: ""
+  shiori:
+    enabled: false
+    endpoint: "http://shiori:8080"
+    username: "admin"
+    password: "${LYNX_SHIORI_PASSWORD}"
+    interval: "5m"
+    backfill: ""
+  karakeep:
+    enabled: false
+    endpoint: "http://karakeep:3000"
+    api_key: "${LYNX_KARAKEEP_API_KEY}"
+    interval: "5m"
+    backfill: ""
+  kanboard:
+    enabled: false
+    endpoint: "http://kanboard"
+    token: "${LYNX_KANBOARD_TOKEN}"
+    project_id: 1
+    interval: "5m"
+    backfill: ""
+  fireflyiii:
+    enabled: false
+    endpoint: "http://fireflyiii:8080"
+    token: "${LYNX_FIREFLYIII_TOKEN}"
+    interval: "5m"
+    backfill: ""
+  drone:
+    enabled: false
+    endpoint: "http://drone:80"
+    token: "${LYNX_DRONE_TOKEN}"
+    repos: ["owner/repo"]
+    interval: "1m"
+    backfill: ""
+  trilium:
+    enabled: false
+    endpoint: "http://trilium:8080"
+    token: "${LYNX_TRILIUM_TOKEN}"
+    interval: "5m"
+    backfill: ""
+  nocodb:
+    enabled: false
+    endpoint: "http://nocodb:8080"
+    token: "${LYNX_NOCODB_TOKEN}"
+    table_id: ""
+    view_id: ""
+    interval: "5m"
+    backfill: ""
+  uptimekuma:
+    # Reads the published status page's heartbeat feed (no API token).
+    enabled: false
+    endpoint: "http://uptimekuma:3001"
+    slug: "default"
+    interval: "1m"
+    backfill: ""
+  netalertx:
+    # Endpoint is the NetAlertX API server (GRAPHQL_PORT), not the web UI.
+    enabled: false
+    endpoint: "http://netalertx:20212"
+    token: "${LYNX_NETALERTX_TOKEN}"
+    interval: "1m"
+    backfill: ""
+  wakapi:
+    enabled: false
+    endpoint: "http://wakapi:3000"
+    api_key: "${LYNX_WAKAPI_API_KEY}"
+    interval: "1h"
+    backfill: ""
 
 mcp:
   enabled: false

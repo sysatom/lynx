@@ -1,1 +1,43 @@
-{"memos":[{"name":"memos/uid2","content":"Second memo\nwith details","createTime":"2026-12-01T11:00:00Z"},{"name":"memos/uid1","content":"First memo","createTime":"2026-12-01T10:00:00Z"}],"nextPageToken":""}
+{
+  "memos": [
+    {
+      "name": "memos/Kx9mQ2wErTy1",
+      "uid": "Kx9mQ2wErTy1",
+      "creator": "users/alice",
+      "createTime": "2026-12-01T11:00:00Z",
+      "updateTime": "2026-12-01T11:00:00Z",
+      "displayTime": "2026-12-01T11:00:00Z",
+      "content": "Second memo\nwith details",
+      "nodes": [],
+      "visibility": "PRIVATE",
+      "tags": ["work"],
+      "pinned": false,
+      "parent": "",
+      "snippet": "Second memo",
+      "location": null,
+      "reactions": [],
+      "relations": [],
+      "attachments": []
+    },
+    {
+      "name": "memos/Pb7sD3fGhJk9",
+      "uid": "Pb7sD3fGhJk9",
+      "creator": "users/alice",
+      "createTime": "2026-12-01T10:00:00Z",
+      "updateTime": "2026-12-01T10:00:00Z",
+      "displayTime": "2026-12-01T10:00:00Z",
+      "content": "First memo",
+      "nodes": [],
+      "visibility": "PRIVATE",
+      "tags": [],
+      "pinned": true,
+      "parent": "",
+      "snippet": "First memo",
+      "location": null,
+      "reactions": [],
+      "relations": [],
+      "attachments": []
+    }
+  ],
+  "nextPageToken": ""
+}

@@ -1,0 +1,102 @@
+[
+  {
+    "id": 11,
+    "url": "https://git.example.com/api/v1/repos/o/r/issues/1",
+    "html_url": "https://git.example.com/o/r/issues/1",
+    "number": 1,
+    "user": {
+      "id": 1,
+      "login": "alice",
+      "login_name": "",
+      "full_name": "Alice Example",
+      "email": "alice@example.com",
+      "avatar_url": "https://git.example.com/avatars/1",
+      "html_url": "https://git.example.com/alice",
+      "language": "en-US",
+      "is_admin": false,
+      "active": true
+    },
+    "original_author": "",
+    "original_author_id": 0,
+    "title": "Bug one",
+    "body": "Steps to reproduce the first bug.",
+    "ref": "",
+    "assets": [],
+    "labels": [
+      {
+        "id": 10,
+        "name": "bug",
+        "exclusive": false,
+        "is_archived": false,
+        "color": "ee0701",
+        "description": "Something is not working",
+        "url": "https://git.example.com/api/v1/repos/o/r/labels/10"
+      }
+    ],
+    "milestone": null,
+    "assignee": null,
+    "assignees": [],
+    "state": "open",
+    "is_locked": false,
+    "comments": 2,
+    "created_at": "2026-12-01T10:00:00Z",
+    "updated_at": "2026-12-01T10:05:00Z",
+    "closed_at": null,
+    "due_date": null,
+    "time_estimate": 0,
+    "pull_request": null,
+    "repository": {
+      "id": 7,
+      "name": "r",
+      "owner": "o",
+      "full_name": "o/r"
+    },
+    "pin_order": 0,
+    "content_version": 1
+  },
+  {
+    "id": 12,
+    "url": "https://git.example.com/api/v1/repos/o/r/issues/2",
+    "html_url": "https://git.example.com/o/r/issues/2",
+    "number": 2,
+    "user": {
+      "id": 2,
+      "login": "bob",
+      "login_name": "",
+      "full_name": "Bob Example",
+      "email": "bob@example.com",
+      "avatar_url": "https://git.example.com/avatars/2",
+      "html_url": "https://git.example.com/bob",
+      "language": "en-US",
+      "is_admin": false,
+      "active": true
+    },
+    "original_author": "",
+    "original_author_id": 0,
+    "title": "Bug two",
+    "body": "Steps to reproduce the second bug.",
+    "ref": "",
+    "assets": [],
+    "labels": [],
+    "milestone": null,
+    "assignee": null,
+    "assignees": [],
+    "state": "closed",
+    "is_locked": false,
+    "comments": 0,
+    "created_at": "2026-12-01T11:00:00Z",
+    "updated_at": "2026-12-01T11:30:00Z",
+    "closed_at": "2026-12-01T11:30:00Z",
+    "due_date": null,
+    "time_estimate": 0,
+    "pull_request": null,
+    "repository": {
+      "id": 7,
+      "name": "r",
+      "owner": "o",
+      "full_name": "o/r"
+    },
+    "pin_order": 0,
+    "content_version": 1
+  }
+]

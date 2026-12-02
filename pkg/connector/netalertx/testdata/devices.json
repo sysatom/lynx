@@ -1,0 +1,27 @@
+{
+  "success": true,
+  "devices": [
+    {
+      "devName": "Phone",
+      "devMAC": "AA:BB:CC:DD:EE:01",
+      "devIP": "192.168.1.50",
+      "devType": "Phone",
+      "devVendor": "Apple",
+      "devFavorite": 1,
+      "devStatus": "online",
+      "devFirstConnection": "2026-11-20 09:00:00",
+      "devLastConnection": "2026-12-01 11:00:00"
+    },
+    {
+      "devName": "Laptop",
+      "devMAC": "AA:BB:CC:DD:EE:02",
+      "devIP": "192.168.1.51",
+      "devType": "Laptop",
+      "devVendor": "Lenovo",
+      "devFavorite": 0,
+      "devStatus": "offline",
+      "devFirstConnection": "2026-11-21 09:00:00",
+      "devLastConnection": "2026-12-01 10:00:00"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "data": [
+    {
+      "grand_total": {
+        "decimal": "1.50",
+        "digital": "1:30",
+        "hours": 1,
+        "minutes": 30,
+        "text": "1 hr 30 mins",
+        "total_seconds": 5400.0
+      },
+      "categories": [
+        {
+          "decimal": "1.50",
+          "digital": "1:30",
+          "hours": 1,
+          "minutes": 30,
+          "name": "coding",
+          "percent": 100.0,
+          "text": "1 hr 30 mins",
+          "total_seconds": 5400.0
+        }
+      ],
+      "projects": [
+        {
+          "decimal": "1.50",
+          "digital": "1:30",
+          "hours": 1,
+          "minutes": 30,
+          "name": "lynx",
+          "percent": 100.0,
+          "text": "1 hr 30 mins",
+          "total_seconds": 5400.0,
+          "color": null
+        }
+      ],
+      "languages": [
+        {
+          "decimal": "1.50",
+          "digital": "1:30",
+          "hours": 1,
+          "minutes": 30,
+          "name": "Go",
+          "percent": 100.0,
+          "text": "1 hr 30 mins",
+          "total_seconds": 5400.0
+        }
+      ],
+      "editors": [
+        {
+          "decimal": "1.50",
+          "digital": "1:30",
+          "hours": 1,
+          "minutes": 30,
+          "name": "VS Code",
+          "percent": 100.0,
+          "text": "1 hr 30 mins",
+          "total_seconds": 5400.0
+        }
+      ],
+      "operating_systems": [
+        {
+          "decimal": "1.50",
+          "digital": "1:30",
+          "hours": 1,
+          "minutes": 30,
+          "name": "Windows",
+          "percent": 100.0,
+          "text": "1 hr 30 mins",
+          "total_seconds": 5400.0
+        }
+      ],
+      "dependencies": [],
+      "machines": [
+        {
+          "decimal": "1.50",
+          "digital": "1:30",
+          "hours": 1,
+          "machine_name_id": "machine-example-id",
+          "minutes": 30,
+          "name": "workstation",
+          "percent": 100.0,
+          "text": "1 hr 30 mins",
+          "total_seconds": 5400.0
+        }
+      ],
+      "range": {
+        "date": "2026-12-01",
+        "end": "2026-12-01T23:59:59Z",
+        "start": "2026-12-01T00:00:00Z",
+        "text": "Tue Dec 01 2026",
+        "timezone": "UTC"
+      }
+    }
+  ],
+  "cumulative_total": {
+    "decimal": "1.50",
+    "digital": "1:30",
+    "seconds": 5400.0,
+    "text": "1 hr 30 mins"
+  },
+  "daily_average": {
+    "days_including_holidays": 1,
+    "days_minus_holidays": 1,
+    "holidays": 0,
+    "seconds": 5400.0,
+    "seconds_including_other_language": 5400.0,
+    "text": "1 hr 30 mins",
+    "text_including_other_language": "1 hr 30 mins"
+  },
+  "end": "2026-12-01T23:59:59Z",
+  "start": "2026-12-01T00:00:00Z"
+}

@@ -1,0 +1,39 @@
+{
+  "bookmarks": [
+    {
+      "id": 32,
+      "url": "https://example.com/b",
+      "title": "Second bookmark",
+      "excerpt": "Excerpt of the second bookmark",
+      "author": "Example Author",
+      "public": 0,
+      "modified": "2026-12-01 11:00:00",
+      "imageURL": "/bookmark/32/thumb",
+      "hasContent": true,
+      "hasArchive": false,
+      "tags": [
+        {
+          "id": 7,
+          "name": "reading"
+        }
+      ],
+      "createArchive": false
+    },
+    {
+      "id": 31,
+      "url": "https://example.com/a",
+      "title": "First bookmark",
+      "excerpt": "Excerpt of the first bookmark",
+      "author": "",
+      "public": 1,
+      "modified": "2026-12-01 10:00:00",
+      "imageURL": "",
+      "hasContent": true,
+      "hasArchive": true,
+      "tags": [],
+      "createArchive": false
+    }
+  ],
+  "maxPage": 1,
+  "page": 1
+}

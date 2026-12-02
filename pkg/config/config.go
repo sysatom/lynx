@@ -75,6 +75,17 @@ type ConnectorsConfig struct {
 	Miniflux     MinifluxConfig     `json:"miniflux" yaml:"miniflux" mapstructure:"miniflux"`
 	Transmission TransmissionConfig `json:"transmission" yaml:"transmission" mapstructure:"transmission"`
 	Memos        MemosConfig        `json:"memos" yaml:"memos" mapstructure:"memos"`
+	Gitea        GiteaConfig        `json:"gitea" yaml:"gitea" mapstructure:"gitea"`
+	Shiori       ShioriConfig       `json:"shiori" yaml:"shiori" mapstructure:"shiori"`
+	Karakeep     KarakeepConfig     `json:"karakeep" yaml:"karakeep" mapstructure:"karakeep"`
+	Kanboard     KanboardConfig     `json:"kanboard" yaml:"kanboard" mapstructure:"kanboard"`
+	FireflyIII   FireflyIIIConfig   `json:"fireflyiii" yaml:"fireflyiii" mapstructure:"fireflyiii"`
+	Drone        DroneConfig        `json:"drone" yaml:"drone" mapstructure:"drone"`
+	Trilium      TriliumConfig      `json:"trilium" yaml:"trilium" mapstructure:"trilium"`
+	NocoDB       NocoDBConfig       `json:"nocodb" yaml:"nocodb" mapstructure:"nocodb"`
+	UptimeKuma   UptimeKumaConfig   `json:"uptimekuma" yaml:"uptimekuma" mapstructure:"uptimekuma"`
+	NetAlertX    NetAlertXConfig    `json:"netalertx" yaml:"netalertx" mapstructure:"netalertx"`
+	Wakapi       WakapiConfig       `json:"wakapi" yaml:"wakapi" mapstructure:"wakapi"`
 }
 
 // ConnectorConfig holds the fields every polling connector shares.
@@ -137,6 +148,83 @@ type TransmissionConfig struct {
 type MemosConfig struct {
 	ConnectorConfig `mapstructure:",squash"`
 	Token           string `json:"token" yaml:"token" mapstructure:"token"`
+}
+
+// GiteaConfig holds Gitea connector settings. Repos scopes polling
+// to repositories in owner/name form.
+type GiteaConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string   `json:"token" yaml:"token" mapstructure:"token"`
+	Repos           []string `json:"repos" yaml:"repos" mapstructure:"repos"`
+}
+
+// ShioriConfig holds Shiori connector settings.
+type ShioriConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Username        string `json:"username" yaml:"username" mapstructure:"username"`
+	Password        string `json:"password" yaml:"password" mapstructure:"password"`
+}
+
+// KarakeepConfig holds Karakeep connector settings.
+type KarakeepConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	APIKey          string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
+}
+
+// KanboardConfig holds Kanboard connector settings. ProjectID scopes
+// polling to one project.
+type KanboardConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
+	ProjectID       int    `json:"project_id" yaml:"project_id" mapstructure:"project_id"`
+}
+
+// FireflyIIIConfig holds Firefly III connector settings.
+type FireflyIIIConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
+}
+
+// DroneConfig holds Drone connector settings. Repos scopes polling
+// to repositories in owner/name form.
+type DroneConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string   `json:"token" yaml:"token" mapstructure:"token"`
+	Repos           []string `json:"repos" yaml:"repos" mapstructure:"repos"`
+}
+
+// TriliumConfig holds Trilium connector settings.
+type TriliumConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
+}
+
+// NocoDBConfig holds NocoDB connector settings. TableID scopes
+// polling to one table; ViewID optionally scopes it to one view.
+type NocoDBConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
+	TableID         string `json:"table_id" yaml:"table_id" mapstructure:"table_id"`
+	ViewID          string `json:"view_id" yaml:"view_id" mapstructure:"view_id"`
+}
+
+// UptimeKumaConfig holds Uptime Kuma connector settings. Slug is
+// the published status page to read heartbeats from.
+type UptimeKumaConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Slug            string `json:"slug" yaml:"slug" mapstructure:"slug"`
+}
+
+// NetAlertXConfig holds NetAlertX connector settings.
+type NetAlertXConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
+}
+
+// WakapiConfig holds Wakapi connector settings.
+type WakapiConfig struct {
+	ConnectorConfig `mapstructure:",squash"`
+	APIKey          string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
 }
 
 // MCPConfig toggles the MCP surface.

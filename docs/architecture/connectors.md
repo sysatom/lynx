@@ -11,13 +11,16 @@ do not receive webhooks.
 pkg/connector/                  framework only; must not import vendor packages
   connector.go                  Connector, Result, State, StateStore, EventWriter
   runner.go                     scheduling, backoff, cursor advancement
+  stream.go                     PollIDRecords / PollTimeRecords / PollTransitions polls
   http.go                       thin shared resty client + HTTPError
-  cursor.go, time.go            shared cursor codec and RFC 3339 parsing
+  cursor.go, time.go            shared cursor codec and vendor timestamp parsing
   sanitize.go                   credential redaction for logged/stored errors
   miniflux/                     prototype: record stream
     minifluxtest/               fake Miniflux server shared by unit tests and BDD
   transmission/                 prototype: state transitions
   memos/                        prototype: token REST
+  gitea/ shiori/ karakeep/ kanboard/ fireflyiii/
+  drone/ trilium/ nocodb/ uptimekuma/ netalertx/ wakapi/
     client.go                   HTTP + auth/session only
     connector.go                Poll, CatalogEntries, Type constants
     normalize.go                vendor record -> event.IngestItem
@@ -121,7 +124,46 @@ Prototypes:
 
 A torrent first seen already complete (at baseline or later) emits
 only `torrent.added`: no completion edge was observed, so none is
-fabricated.
+fabricated. The same rule holds for every transition connector: an
+entity first seen in its "bad" state (a down monitor, a present
+device) is recorded silently, and only a later observed change of
+state emits the edge. With `backfill`, the baseline instead reports
+the current state once when it falls inside the window:
+recent creations for Transmission/Drone, currently down monitors
+for Uptime Kuma, currently present devices for NetAlertX.
+
+Second wave (all fifteen connectors are now implemented; GitHub is
+the fifteenth, on its webhook path above):
+
+| Type | Source fact | ExternalID | OccurredAt |
+|------|-------------|------------|------------|
+| `gitea.issue.created` | issue id > cursor in a configured repo | `issue:<owner/repo>:<id>` | `created_at` |
+| `gitea.pull_request.created` | pull request id > cursor in a configured repo | `pull:<owner/repo>:<id>` | `created_at` |
+| `shiori.bookmark.created` | bookmark id > cursor | `bookmark:<id>` | `modified` |
+| `karakeep.bookmark.created` | bookmark newer than cursor | `bookmark:<id>` | `createdAt` |
+| `kanboard.task.created` | task id > cursor in the configured project | `task:<id>` | `date_creation` |
+| `fireflyiii.transaction.created` | transaction id > cursor | `transaction:<id>` | `created_at` |
+| `drone.build.created` | build unseen in cursor state | `build:<owner/repo>:<id>:created` | `created` |
+| `drone.build.succeeded` | known build becomes `success` | `build:<owner/repo>:<id>:succeeded` | `finished` |
+| `drone.build.failed` | known build becomes `failure`/`error`/`killed` | `build:<owner/repo>:<id>:failed` | `finished` |
+| `trilium.note.created` | note newer than cursor | `note:<noteId>` | `utcDateCreated` |
+| `nocodb.record.created` | record newer than cursor in the configured table | `record:<table_id>:<Id>` | `CreatedAt` |
+| `uptimekuma.monitor.went_down` | known monitor enters status 0 | `monitor:<id>:went_down:<heartbeat unix>` | heartbeat `time` |
+| `uptimekuma.monitor.recovered` | down monitor returns to status 1 | `monitor:<id>:recovered:<heartbeat unix>` | heartbeat `time` |
+| `netalertx.device.connected` | known device becomes present | `device:<mac>:connected:<edge unix>` | `devLastConnection` |
+| `netalertx.device.disconnected` | present device stops being present | `device:<mac>:disconnected:<edge unix>` | poll time |
+| `wakapi.day.summarized` | a finished day with coding time passes the cursor | `summary:<YYYY-MM-DD>` | day end (next midnight UTC) |
+
+Record-stream connectors of the second wave run on the shared
+watermark polls in `pkg/connector/stream.go` (`PollIDRecords` for
+monotonic native ids, `PollTimeRecords` for creation-time watermarks
+with same-timestamp convergence); the prototypes keep their own
+Poll implementations, which the helpers mirror. Transition
+connectors of the second wave run on `PollTransitions` in the same
+file, which keeps a previous-state map in the cursor, like
+Transmission. Repeated edges (monitor down/recovery, device
+presence) include the edge time in the ExternalID so cycles are
+not absorbed by `(source, external_id)` uniqueness.
 
 Legacy two-segment types migrated with this scheme (pre-1.0, no
 compatibility shims; stored Pipeline definitions referencing old types
@@ -165,28 +207,39 @@ proves the rule: OAuth + webhook, no polling, assembled nowhere in
 the native ExternalIDs above so a future GitHub poll would dedupe
 against webhook deliveries.
 
-## Second-wave connectors
+## Second-wave vendor mappings
 
-Package slots are reserved in planning only; empty Go packages are not
-created. Each vendor below starts implementation only after its
-official API documentation has been checked for endpoint, auth,
-stable native ID, timestamp field, and pagination/incremental
-mechanism, and the result is written into that vendor's mapping before
-code. Guessing a type list from memory is not acceptable.
+Each vendor below was implemented against the checked mapping in
+this table (endpoint, auth, stable native ID, timestamp field,
+pagination/incremental mechanism). Scope questions left open in
+planning are settled here, in favor of explicit operator config.
 
-| Vendor | Archetype | Notes to verify |
-|--------|-----------|-----------------|
-| gitea | record stream | which repos; issues/PRs via which endpoint |
-| shiori | record stream | login session; bookmark list ordering |
-| karakeep | record stream | bookmark list cursor |
-| kanboard | record stream | project scope; JSON-RPC task queries |
-| fireflyiii | record stream | transaction list pagination |
-| drone | record stream + transition | repo scope; build status edges |
-| trilium | record stream | ETAPI note listing and timestamps |
-| nocodb | record stream | operator-configured base/table scope |
-| uptimekuma | state transition | no complete official API; verify mechanism before committing |
-| netalertx | state transition | device presence source and IDs |
-| wakapi | derived | heartbeats are not events; daily-summary edge is the candidate |
+| Vendor | Endpoint | Auth | Native ID / timestamp | Incremental mechanism |
+|--------|----------|------|-----------------------|-----------------------|
+| gitea | `GET /api/v1/repos/{owner}/{repo}/issues?state=all&type=issues\|pulls` for each `repos` entry | `Authorization: token <token>` | instance-wide issue/PR `id` / `created_at` | page at 50, keep `id > last_id` |
+| shiori | `POST /api/login`, then `GET /api/bookmarks?page=` (legacy API in upstream `docs/API.md`) | `session` field from login, sent as `X-Session-Id` header | bookmark `id` / `modified` (`2006-01-02 15:04:05`) | `{bookmarks, maxPage, page}` envelope paged through, keep `id > last_id` |
+| karakeep | `GET /api/v1/bookmarks?limit=100&cursor=` | Bearer API key | bookmark `id` / `createdAt` | `nextCursor` paging until the watermark |
+| kanboard | `POST /jsonrpc.php` `getAllTasks` with named params `{project_id, status_id}` for status 1 and 0 | Basic `jsonrpc:<api token>` | task `id` / `date_creation` (unix; string on old versions, number on current) | full project list, keep `id > last_id` |
+| fireflyiii | `GET /api/v1/transactions?limit=50&page=` | Bearer personal access token | transaction `id` (string) / `created_at` | pages newest-first, stop at the watermark |
+| drone | `GET /api/repos/{owner}/{repo}/builds?page=&per_page=50` for each `repos` entry | Bearer token | build `id` / `created`, `finished` (unix) | full list diffed against cursor state map |
+| trilium | `GET /etapi/notes?search=*&orderBy=dateCreated&orderDirection=desc` (`search` is mandatory; `*` is the match-all query ETAPI clients use) | ETAPI token in `Authorization` header | `noteId` / `utcDateCreated` (`2006-01-02 15:04:05.000Z`) | search window filtered by time watermark |
+| nocodb | `GET /api/v2/tables/{table_id}/records?limit=100&offset=&sort=-CreatedAt` (+ `viewId` when `view_id` set) | `xc-token` API token | record `Id` / `CreatedAt` | offset paging over the whole configured table, newest first, so the baseline covers every existing record |
+| uptimekuma | `GET /api/status-page/{slug}` (names) + `GET /api/status-page/heartbeat/{slug}` (latest heartbeats) | none; the status page must be published | monitor `id` / heartbeat `time` | latest heartbeat per monitor diffed against cursor state map |
+| netalertx | `GET /devices` on the NetAlertX API server (the `GRAPHQL_PORT` service, not the web UI) | Bearer API token | device `devMAC` / `devLastConnection`; presence is `devStatus` (`online`/`offline`) | `{success, devices}` envelope diffed against cursor state map |
+| wakapi | `GET /api/compat/wakatime/v1/users/current/summaries?start=&end=` (one day per request) | Basic auth with base64 API key | day `range.date` / `grand_total.total_seconds` | cursor is the last summarized day; polls catch up day by day |
+
+Two mappings carry deployment caveats the operator must confirm:
+Uptime Kuma has no complete official API, so this connector reads
+the published status page feed and stops working if the page is
+unpublished; NetAlertX serves its Devices collection API from a
+separate API server (the `GRAPHQL_PORT` service), so its `endpoint`
+must point there, not at the web UI, whose older
+`query_json.php?file=table_devices.json` JSON files are superseded.
+
+Per-vendor `testdata/*.json` fixtures mirror the documented
+response structures above (full vendor objects and envelopes, not
+minimal hand-made shapes); the mapping table is the source each
+fixture was checked against.
 
 ## Testing
 

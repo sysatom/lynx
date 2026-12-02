@@ -1,0 +1,46 @@
+{
+  "jsonrpc": "2.0",
+  "id": 133280318,
+  "result": [
+    {
+      "id": 40,
+      "title": "Closed task",
+      "description": "",
+      "date_creation": 1767222000,
+      "color_id": "blue",
+      "project_id": 3,
+      "column_id": 1,
+      "owner_id": 0,
+      "position": 2,
+      "is_active": false,
+      "date_completed": 1767224000,
+      "score": 0,
+      "date_due": 0,
+      "category_id": 0,
+      "creator_id": 1,
+      "date_modification": 1767224000,
+      "reference": "",
+      "date_started": 0,
+      "time_spent": null,
+      "time_estimated": null,
+      "swimlane_id": 1,
+      "date_moved": 1767222000,
+      "recurrence_status": 0,
+      "recurrence_trigger": 0,
+      "recurrence_factor": 0,
+      "recurrence_timeframe": 0,
+      "recurrence_basedate": 0,
+      "recurrence_parent": null,
+      "recurrence_child": null,
+      "priority": 0,
+      "external_provider": null,
+      "external_uri": null,
+      "url": "http://kanboard.example/?controller=TaskViewController&action=show&task_id=40",
+      "color": {
+        "name": "Blue",
+        "background": "rgb(219, 235, 252)",
+        "border": "rgb(87, 167, 240)"
+      }
+    }
+  ]
+}

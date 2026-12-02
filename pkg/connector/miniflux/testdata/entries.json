@@ -1,1 +1,77 @@
-{"total":2,"entries":[{"id":101,"user_id":1,"feed_id":7,"status":"unread","title":"First post","url":"https://example.com/1","published_at":"2026-12-01T10:00:00Z","created_at":"2026-12-01T10:00:05Z"},{"id":102,"user_id":1,"feed_id":7,"status":"unread","title":"Second post","url":"https://example.com/2","published_at":"2026-12-01T11:00:00Z","created_at":"2026-12-01T11:00:05Z"}]}
+{
+  "total": 2,
+  "entries": [
+    {
+      "id": 101,
+      "user_id": 1,
+      "feed_id": 7,
+      "status": "unread",
+      "hash": "a1b2c3d4e5f6examplehash101",
+      "title": "First post",
+      "url": "https://example.com/1",
+      "comments_url": "",
+      "published_at": "2026-12-01T10:00:00Z",
+      "created_at": "2026-12-01T10:00:05Z",
+      "changed_at": "2026-12-01T10:00:05Z",
+      "author": "Alice Example",
+      "content": "<p>Content of the first post</p>",
+      "share_code": "",
+      "starred": false,
+      "reading_time": 3,
+      "enclosures": [],
+      "feed": {
+        "id": 7,
+        "user_id": 1,
+        "feed_url": "https://example.com/feed.xml",
+        "site_url": "https://example.com",
+        "title": "Example Blog",
+        "checked_at": "2026-12-01T10:00:03Z",
+        "disabled": false,
+        "category": {
+          "id": 2,
+          "title": "Tech",
+          "user_id": 1,
+          "hide_globally": false
+        }
+      },
+      "tags": ["go"],
+      "share": false
+    },
+    {
+      "id": 102,
+      "user_id": 1,
+      "feed_id": 7,
+      "status": "unread",
+      "hash": "f6e5d4c3b2a1examplehash102",
+      "title": "Second post",
+      "url": "https://example.com/2",
+      "comments_url": "",
+      "published_at": "2026-12-01T11:00:00Z",
+      "created_at": "2026-12-01T11:00:05Z",
+      "changed_at": "2026-12-01T11:00:05Z",
+      "author": "Bob Example",
+      "content": "<p>Content of the second post</p>",
+      "share_code": "",
+      "starred": true,
+      "reading_time": 5,
+      "enclosures": [],
+      "feed": {
+        "id": 7,
+        "user_id": 1,
+        "feed_url": "https://example.com/feed.xml",
+        "site_url": "https://example.com",
+        "title": "Example Blog",
+        "checked_at": "2026-12-01T11:00:03Z",
+        "disabled": false,
+        "category": {
+          "id": 2,
+          "title": "Tech",
+          "user_id": 1,
+          "hide_globally": false
+        }
+      },
+      "tags": [],
+      "share": false
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "list": [
+    {
+      "Id": 2,
+      "Title": "Second row",
+      "Status": "Active",
+      "CreatedAt": "2026-12-01T11:00:00.000Z",
+      "UpdatedAt": "2026-12-01T11:00:00.000Z"
+    },
+    {
+      "Id": 1,
+      "Title": "First row",
+      "Status": "Done",
+      "CreatedAt": "2026-12-01T10:00:00.000Z",
+      "UpdatedAt": "2026-12-01T10:30:00.000Z"
+    }
+  ],
+  "pageInfo": {
+    "totalRows": 2,
+    "page": 1,
+    "pageSize": 100,
+    "isFirstPage": true,
+    "isLastPage": true
+  }
+}

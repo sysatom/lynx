@@ -1,0 +1,87 @@
+{
+  "bookmarks": [
+    {
+      "id": "bm2kX9qR4tY7wZ2aB5cD8eF1",
+      "createdAt": "2026-12-01T11:00:00.000Z",
+      "modifiedAt": "2026-12-01T11:00:05.000Z",
+      "title": null,
+      "archived": false,
+      "favourited": false,
+      "taggingStatus": "success",
+      "summarizationStatus": "success",
+      "note": null,
+      "summary": null,
+      "source": "web",
+      "userId": "user_01hzy4example",
+      "tags": [
+        {
+          "id": "tag_01hzy4example",
+          "name": "reading",
+          "attachedBy": "human"
+        }
+      ],
+      "content": {
+        "type": "link",
+        "url": "https://example.com/b",
+        "title": "Second bookmark",
+        "description": "Description of the second bookmark",
+        "imageUrl": null,
+        "imageAssetId": null,
+        "screenshotAssetId": null,
+        "pdfAssetId": null,
+        "fullPageArchiveAssetId": null,
+        "precrawledArchiveAssetId": null,
+        "videoAssetId": null,
+        "favicon": "https://example.com/favicon.ico",
+        "htmlContent": null,
+        "contentAssetId": null,
+        "crawledAt": "2026-12-01T11:00:01.000Z",
+        "crawlStatus": "success",
+        "author": null,
+        "publisher": "Example",
+        "datePublished": null,
+        "dateModified": null
+      },
+      "assets": []
+    },
+    {
+      "id": "bm1aB3dE5gH7jK9mN1pQ3sT5",
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "modifiedAt": null,
+      "title": "First bookmark",
+      "archived": false,
+      "favourited": true,
+      "taggingStatus": null,
+      "summarizationStatus": null,
+      "note": "Worth rereading",
+      "summary": null,
+      "source": "api",
+      "userId": "user_01hzy4example",
+      "tags": [],
+      "content": {
+        "type": "link",
+        "url": "https://example.com/a",
+        "title": "First bookmark",
+        "description": null,
+        "imageUrl": null,
+        "imageAssetId": null,
+        "screenshotAssetId": null,
+        "pdfAssetId": null,
+        "fullPageArchiveAssetId": null,
+        "precrawledArchiveAssetId": null,
+        "videoAssetId": null,
+        "favicon": null,
+        "htmlContent": null,
+        "contentAssetId": null,
+        "crawledAt": null,
+        "crawlStatus": null,
+        "author": null,
+        "publisher": null,
+        "datePublished": null,
+        "dateModified": null
+      },
+      "assets": []
+    }
+  ],
+  "nextCursor": null
+}

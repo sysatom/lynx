@@ -64,6 +64,56 @@ connectors:
     enabled: true
     endpoint: "http://memos:5230"
     token: "mm-token"
+  gitea:
+    enabled: true
+    endpoint: "http://gitea:3000"
+    token: "gt-token"
+    repos: ["o/r"]
+  shiori:
+    enabled: true
+    endpoint: "http://shiori:8080"
+    username: "admin"
+    password: "sh-pass"
+  karakeep:
+    enabled: true
+    endpoint: "http://karakeep:3000"
+    api_key: "kk-key"
+  kanboard:
+    enabled: true
+    endpoint: "http://kanboard"
+    token: "kb-token"
+    project_id: 3
+  fireflyiii:
+    enabled: true
+    endpoint: "http://firefly:8080"
+    token: "ff-token"
+  drone:
+    enabled: true
+    endpoint: "http://drone:80"
+    token: "dr-token"
+    repos: ["o/r"]
+  trilium:
+    enabled: true
+    endpoint: "http://trilium:8080"
+    token: "tr-token"
+  nocodb:
+    enabled: true
+    endpoint: "http://nocodb:8080"
+    token: "nc-token"
+    table_id: "tbl1"
+    view_id: "viw1"
+  uptimekuma:
+    enabled: true
+    endpoint: "http://kuma:3001"
+    slug: "main"
+  netalertx:
+    enabled: true
+    endpoint: "http://netalertx:20211"
+    token: "na-token"
+  wakapi:
+    enabled: true
+    endpoint: "http://wakapi:3000"
+    api_key: "wa-key"
 `)
 	cfg, err := Load(path)
 	require.NoError(t, err)
@@ -76,6 +126,19 @@ connectors:
 	require.Equal(t, 24*time.Hour, cfg.Connectors.Miniflux.BackfillDuration())
 	require.Equal(t, "admin", cfg.Connectors.Transmission.Username)
 	require.Equal(t, "mm-token", cfg.Connectors.Memos.Token)
+	require.Equal(t, "gt-token", cfg.Connectors.Gitea.Token)
+	require.Equal(t, []string{"o/r"}, cfg.Connectors.Gitea.Repos)
+	require.Equal(t, "admin", cfg.Connectors.Shiori.Username)
+	require.Equal(t, "kk-key", cfg.Connectors.Karakeep.APIKey)
+	require.Equal(t, 3, cfg.Connectors.Kanboard.ProjectID)
+	require.Equal(t, "ff-token", cfg.Connectors.FireflyIII.Token)
+	require.Equal(t, []string{"o/r"}, cfg.Connectors.Drone.Repos)
+	require.Equal(t, "tr-token", cfg.Connectors.Trilium.Token)
+	require.Equal(t, "tbl1", cfg.Connectors.NocoDB.TableID)
+	require.Equal(t, "viw1", cfg.Connectors.NocoDB.ViewID)
+	require.Equal(t, "main", cfg.Connectors.UptimeKuma.Slug)
+	require.Equal(t, "na-token", cfg.Connectors.NetAlertX.Token)
+	require.Equal(t, "wa-key", cfg.Connectors.Wakapi.APIKey)
 	// Intervals below the floor are clamped.
 	require.Equal(t, MinConnectorInterval, ConnectorConfig{Interval: "1s"}.IntervalDuration(time.Minute))
 }

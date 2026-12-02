@@ -1,0 +1,49 @@
+{
+  "results": [
+    {
+      "noteId": "pL8sD3fGhJk2",
+      "title": "Second note",
+      "type": "text",
+      "mime": "text/html",
+      "isProtected": false,
+      "blobId": "blobSecondNoteExample",
+      "attributes": [],
+      "parentNoteIds": ["root"],
+      "childNoteIds": [],
+      "parentBranchIds": ["root_pL8sD3fGhJk2"],
+      "childBranchIds": [],
+      "dateCreated": "2026-12-01 12:00:00.000+0100",
+      "dateModified": "2026-12-01 12:00:00.000+0100",
+      "utcDateCreated": "2026-12-01 11:00:00.000Z",
+      "utcDateModified": "2026-12-01 11:00:00.000Z"
+    },
+    {
+      "noteId": "kX9mQ2wErTy1",
+      "title": "First note",
+      "type": "text",
+      "mime": "text/html",
+      "isProtected": false,
+      "blobId": "blobFirstNoteExample",
+      "attributes": [
+        {
+          "attributeId": "attrExample1",
+          "noteId": "kX9mQ2wErTy1",
+          "type": "label",
+          "name": "archived",
+          "value": "",
+          "position": 10,
+          "isInheritable": false,
+          "utcDateModified": "2026-12-01 10:00:00.000Z"
+        }
+      ],
+      "parentNoteIds": ["root"],
+      "childNoteIds": [],
+      "parentBranchIds": ["root_kX9mQ2wErTy1"],
+      "childBranchIds": [],
+      "dateCreated": "2026-12-01 11:00:00.000+0100",
+      "dateModified": "2026-12-01 11:00:00.000+0100",
+      "utcDateCreated": "2026-12-01 10:00:00.000Z",
+      "utcDateModified": "2026-12-01 10:00:00.000Z"
+    }
+  ]
+}
