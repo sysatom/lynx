@@ -47,7 +47,7 @@ templ LoadMoreControl(nextURL string, hasMore bool, oob bool) {
 
 // EventsPage is the full events list with HTMX cursor pagination.
 templ EventsPage(d EventsPageData) {
-	@Layout("Events", d.CSRFToken) {
+	@Layout("Events", d.CSRFToken, true) {
 		<h1 class="text-2xl font-semibold mb-4">Events</h1>
 		<div class="overflow-x-auto">
 			<table class="table bg-base-100">

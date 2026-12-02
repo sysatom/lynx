@@ -9,8 +9,10 @@ package views
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-// Layout is the shared HTML shell. csrfToken is emitted as a meta tag when non-empty.
-func Layout(title string, csrfToken string) templ.Component {
+// Layout is the shared HTML shell. csrfToken is emitted as a meta tag when
+// non-empty. The top navigation (including the Log out button) is rendered
+// only when authenticated; anonymous pages (login, setup) have no nav bar.
+func Layout(title string, csrfToken string, authenticated bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -40,7 +42,7 @@ func Layout(title string, csrfToken string) templ.Component {
 			var templ_7745c5c3_Var2 string
 			templ_7745c5c3_Var2, templ_7745c5c3_Err = templruntime.NewAttributeExpression(csrfToken).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout.templ`, Line: 11, Col: 47}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout.templ`, Line: 13, Col: 47}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var2)
 			if templ_7745c5c3_Err != nil {
@@ -58,13 +60,23 @@ func Layout(title string, csrfToken string) templ.Component {
 		var templ_7745c5c3_Var3 string
 		templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(title)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout.templ`, Line: 13, Col: 17}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `layout.templ`, Line: 15, Col: 17}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " · Lynx</title><link href=\"https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css\" rel=\"stylesheet\"><script src=\"https://cdn.tailwindcss.com\"></script><script src=\"/static/js/htmx.min.js\"></script><link href=\"/static/css/app.css\" rel=\"stylesheet\"></head><body class=\"bg-base-200 min-h-screen\"><div class=\"navbar bg-base-100 border-b border-base-300 px-4\"><a class=\"btn btn-ghost text-xl font-bold tracking-tight\" href=\"/app/\">Lynx</a><div class=\"flex-none gap-1\"><a class=\"btn btn-ghost btn-sm\" href=\"/app/events\">Events</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/stats\">Stats</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/pipelines\">Pipelines</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/notifications\">Notify</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/health\">Health</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/auth\">Auth</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/oauth\">OAuth</a></div></div><main class=\"max-w-5xl mx-auto p-4\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 5, " · Lynx</title><link href=\"https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css\" rel=\"stylesheet\"><script src=\"https://cdn.tailwindcss.com\"></script><script src=\"/static/js/htmx.min.js\"></script><link href=\"/static/css/app.css\" rel=\"stylesheet\"></head><body class=\"bg-base-200 min-h-screen\">")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if authenticated {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<div class=\"navbar bg-base-100 border-b border-base-300 px-4\"><a class=\"btn btn-ghost text-xl font-bold tracking-tight\" href=\"/app/\">Lynx</a><div class=\"flex-none gap-1 ml-auto\"><a class=\"btn btn-ghost btn-sm\" href=\"/app/events\">Events</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/stats\">Stats</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/pipelines\">Pipelines</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/notifications\">Notify</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/health\">Health</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/auth\">Auth</a> <a class=\"btn btn-ghost btn-sm\" href=\"/app/oauth\">OAuth</a> <button class=\"btn btn-ghost btn-sm\" onclick=\"lynxLogout()\">Log out</button></div></div>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "<main class=\"max-w-5xl mx-auto p-4\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -72,7 +84,17 @@ func Layout(title string, csrfToken string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</main></body></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 8, "</main>")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if authenticated {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 9, "<script src=\"/static/js/app.js\"></script>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 10, "</body></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

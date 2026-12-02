@@ -10,3 +10,9 @@ body {
   letter-spacing: -0.02em;
   color: var(--lynx-accent);
 }
+
+#totp-qr svg {
+  width: 11rem;
+  height: 11rem;
+  background: #fff;
+}

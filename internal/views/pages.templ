@@ -1,8 +1,9 @@
 package views
 
-// LoginPage is the sign-in form.
-templ LoginPage(csrfToken string) {
-	@Layout("Login", csrfToken) {
+// LoginPage is the sign-in form. setupAvailable shows the first-time setup
+// link only while no owner account exists yet.
+templ LoginPage(csrfToken string, setupAvailable bool) {
+	@Layout("Login", csrfToken, false) {
 		<section class="card bg-base-100 shadow-sm max-w-md mx-auto">
 			<div class="card-body">
 				<h1 class="card-title">Sign in</h1>
@@ -16,7 +17,9 @@ templ LoginPage(csrfToken string) {
 					<input id="totp" type="text" class="input input-bordered"/>
 				</label>
 				<button class="btn btn-primary" onclick="lynxLogin()">Continue</button>
-				<p class="text-xs"><a href="/app/setup">First-time setup</a></p>
+				if setupAvailable {
+					<p class="text-xs"><a href="/app/setup">First-time setup</a></p>
+				}
 			</div>
 		</section>
 		<script src="/static/js/app.js"></script>
@@ -26,7 +29,7 @@ templ LoginPage(csrfToken string) {
 // SetupPage is first-time bootstrap. Secrets are filled in by lynxSetup in
 // app.js after POST /api/v1/setup succeeds; they are never rendered by the server.
 templ SetupPage(csrfToken string) {
-	@Layout("Setup", csrfToken) {
+	@Layout("Setup", csrfToken, false) {
 		<section class="card bg-base-100 shadow-sm max-w-xl mx-auto">
 			<div class="card-body">
 				<h1 class="card-title">Setup</h1>
@@ -50,7 +53,10 @@ templ SetupPage(csrfToken string) {
 				<div id="setup-result" hidden>
 					<div class="alert alert-warning text-sm">Shown only once. Save every item below before signing in; none of them can be displayed again.</div>
 					<h2 class="font-semibold mt-6">1. Add TOTP to your authenticator</h2>
-					<p class="text-sm opacity-70">Enter the secret manually, or open the otpauth link on a device with an authenticator app.</p>
+					<p class="text-sm opacity-70">Scan the QR code with your authenticator app, enter the secret manually, or open the otpauth link on a device with an authenticator app.</p>
+					<div id="totp-qr" class="flex justify-center mt-3">
+						<p class="text-sm opacity-70">QR code will appear here after setup.</p>
+					</div>
 					<label class="form-control mt-2">
 						<span class="label-text">TOTP secret</span>
 						<div class="join w-full">
@@ -63,6 +69,15 @@ templ SetupPage(csrfToken string) {
 						<a id="otpauth-link" class="btn btn-sm btn-outline" href="#">Open in authenticator app</a>
 						<button type="button" class="btn btn-sm btn-ghost" onclick="lynxCopyOtpauth(this)">Copy otpauth URL</button>
 					</div>
+					<label class="form-control mt-4">
+						<span class="label-text">Then verify: enter the 6-digit code from your authenticator</span>
+						<div class="join w-full">
+							<input id="totp-verify-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" class="input input-bordered join-item w-full font-mono"/>
+							<button id="totp-verify-btn" type="button" class="btn btn-primary join-item" onclick="lynxVerifySetupTOTP()">Verify</button>
+						</div>
+					</label>
+					<div id="totp-verify-error" class="alert alert-error text-sm mt-2" hidden></div>
+					<div id="totp-verify-ok" class="alert alert-success text-sm mt-2" hidden>TOTP verified. Your authenticator is set up correctly.</div>
 					<h2 class="font-semibold mt-6">2. Save the recovery codes</h2>
 					<p class="text-sm opacity-70">Each code signs you in once if TOTP is lost. Store them offline.</p>
 					<ol id="recovery-codes" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2"></ol>
@@ -86,17 +101,19 @@ templ SetupPage(csrfToken string) {
 						<input id="saved-confirm" type="checkbox" class="checkbox checkbox-sm" onchange="lynxToggleFinish()"/>
 						<span class="label-text">I have saved the TOTP secret, recovery codes, and ingest token</span>
 					</label>
+					<p id="setup-finish-hint" class="text-xs opacity-70">Verify the authenticator code above and confirm you saved everything to continue.</p>
 					<button id="setup-finish" type="button" class="btn btn-primary w-full" disabled onclick="window.location.href='/app/login'">Go to sign in</button>
 				</div>
 			</div>
 		</section>
+		<script src="/static/js/qrcode.js"></script>
 		<script src="/static/js/app.js"></script>
 	}
 }
 
 // SimplePage renders a titled body (already escaped by the caller when needed).
 templ SimplePage(title string, csrfToken string, body string) {
-	@Layout(title, csrfToken) {
+	@Layout(title, csrfToken, true) {
 		@templ.Raw(body)
 	}
 }

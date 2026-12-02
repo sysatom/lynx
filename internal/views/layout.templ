@@ -1,7 +1,9 @@
 package views
 
-// Layout is the shared HTML shell. csrfToken is emitted as a meta tag when non-empty.
-templ Layout(title string, csrfToken string) {
+// Layout is the shared HTML shell. csrfToken is emitted as a meta tag when
+// non-empty. The top navigation (including the Log out button) is rendered
+// only when authenticated; anonymous pages (login, setup) have no nav bar.
+templ Layout(title string, csrfToken string, authenticated bool) {
 	<!DOCTYPE html>
 	<html lang="en" data-theme="light">
 		<head>
@@ -17,21 +19,27 @@ templ Layout(title string, csrfToken string) {
 			<link href="/static/css/app.css" rel="stylesheet"/>
 		</head>
 		<body class="bg-base-200 min-h-screen">
-			<div class="navbar bg-base-100 border-b border-base-300 px-4">
-				<a class="btn btn-ghost text-xl font-bold tracking-tight" href="/app/">Lynx</a>
-				<div class="flex-none gap-1">
-					<a class="btn btn-ghost btn-sm" href="/app/events">Events</a>
-					<a class="btn btn-ghost btn-sm" href="/app/stats">Stats</a>
-					<a class="btn btn-ghost btn-sm" href="/app/pipelines">Pipelines</a>
-					<a class="btn btn-ghost btn-sm" href="/app/notifications">Notify</a>
-					<a class="btn btn-ghost btn-sm" href="/app/health">Health</a>
-					<a class="btn btn-ghost btn-sm" href="/app/auth">Auth</a>
-					<a class="btn btn-ghost btn-sm" href="/app/oauth">OAuth</a>
+			if authenticated {
+				<div class="navbar bg-base-100 border-b border-base-300 px-4">
+					<a class="btn btn-ghost text-xl font-bold tracking-tight" href="/app/">Lynx</a>
+					<div class="flex-none gap-1 ml-auto">
+						<a class="btn btn-ghost btn-sm" href="/app/events">Events</a>
+						<a class="btn btn-ghost btn-sm" href="/app/stats">Stats</a>
+						<a class="btn btn-ghost btn-sm" href="/app/pipelines">Pipelines</a>
+						<a class="btn btn-ghost btn-sm" href="/app/notifications">Notify</a>
+						<a class="btn btn-ghost btn-sm" href="/app/health">Health</a>
+						<a class="btn btn-ghost btn-sm" href="/app/auth">Auth</a>
+						<a class="btn btn-ghost btn-sm" href="/app/oauth">OAuth</a>
+						<button class="btn btn-ghost btn-sm" onclick="lynxLogout()">Log out</button>
+					</div>
 				</div>
-			</div>
+			}
 			<main class="max-w-5xl mx-auto p-4">
 				{ children... }
 			</main>
+			if authenticated {
+				<script src="/static/js/app.js"></script>
+			}
 		</body>
 	</html>
 }

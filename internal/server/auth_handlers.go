@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,13 +28,73 @@ type totpBody struct {
 	Code      string `json:"code"`
 }
 
+type setupVerifyBody struct {
+	VerificationID string `json:"verification_id"`
+	Code           string `json:"code"`
+}
+
 type pendingEntry struct {
 	UserID    string
 	ExpiresAt time.Time
+	Attempts  int
 }
+
+// The setup verification ID is an unauthenticated TOTP oracle for the new
+// owner secret, so it is short-lived and capped at a few attempts.
+const (
+	setupVerificationTTL         = 10 * time.Minute
+	setupVerificationMaxAttempts = 5
+)
 
 var pendingMu sync.Mutex
 var pendingLogins = map[string]pendingEntry{}
+var pendingSetups = map[string]pendingEntry{}
+
+func registerSetupVerification(userID string) string {
+	id := uuid.NewString()
+	pendingMu.Lock()
+	pendingSetups[id] = pendingEntry{UserID: userID, ExpiresAt: time.Now().Add(setupVerificationTTL)}
+	pendingMu.Unlock()
+	return id
+}
+
+func lookupSetupVerification(id string) (pendingEntry, bool) {
+	pendingMu.Lock()
+	defer pendingMu.Unlock()
+	ent, ok := pendingSetups[id]
+	if !ok {
+		return pendingEntry{}, false
+	}
+	if time.Now().After(ent.ExpiresAt) {
+		delete(pendingSetups, id)
+		return pendingEntry{}, false
+	}
+	return ent, true
+}
+
+// failSetupVerification records a wrong code and reports whether the
+// verification ID is still usable.
+func failSetupVerification(id string) bool {
+	pendingMu.Lock()
+	defer pendingMu.Unlock()
+	ent, ok := pendingSetups[id]
+	if !ok {
+		return false
+	}
+	ent.Attempts++
+	if ent.Attempts >= setupVerificationMaxAttempts {
+		delete(pendingSetups, id)
+		return false
+	}
+	pendingSetups[id] = ent
+	return true
+}
+
+func completeSetupVerification(id string) {
+	pendingMu.Lock()
+	delete(pendingSetups, id)
+	pendingMu.Unlock()
+}
 
 func (a *App) handleSetup(c fiber.Ctx) error {
 	u, err := a.store.GetUser(c.Context())
@@ -91,12 +152,44 @@ func (a *App) handleSetup(c fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{
-		"totp_secret":    secret,
-		"otpauth_url":    otpauthURL,
-		"recovery_codes": codes,
-		"ingest_token":   plain,
-		"note":           "Store recovery codes offline. Use lynx reset-auth for break-glass.",
+		"totp_secret":     secret,
+		"otpauth_url":     otpauthURL,
+		"recovery_codes":  codes,
+		"ingest_token":    plain,
+		"verification_id": registerSetupVerification(user.ID),
+		"note":            "Store recovery codes offline. Use lynx reset-auth for break-glass.",
 	})
+}
+
+// handleSetupVerifyTOTP confirms the owner enrolled the setup TOTP secret in
+// an authenticator. Recovery codes are not accepted: enrollment, not sign-in,
+// is being proven.
+func (a *App) handleSetupVerifyTOTP(c fiber.Ctx) error {
+	var body setupVerifyBody
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil || body.VerificationID == "" || strings.TrimSpace(body.Code) == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "verification_id and code required")
+	}
+	ent, ok := lookupSetupVerification(body.VerificationID)
+	if !ok {
+		return fiber.NewError(fiber.StatusUnauthorized, "verification expired; sign in to check the code")
+	}
+	u, err := a.store.GetUser(c.Context())
+	if err != nil {
+		return err
+	}
+	if u == nil || u.ID != ent.UserID {
+		return fiber.NewError(fiber.StatusUnauthorized, "invalid verification")
+	}
+	secret, err := auth.Open(a.master, u.TOTPSecretEnc)
+	if err != nil {
+		return err
+	}
+	if !auth.ValidateTOTP(secret, strings.TrimSpace(body.Code)) {
+		failSetupVerification(body.VerificationID)
+		return fiber.NewError(fiber.StatusUnauthorized, "invalid totp code")
+	}
+	completeSetupVerification(body.VerificationID)
+	return c.JSON(fiber.Map{"ok": true, "verified": true})
 }
 
 func (a *App) handleLogin(c fiber.Ctx) error {

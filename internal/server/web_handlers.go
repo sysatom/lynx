@@ -57,11 +57,28 @@ func (a *App) listEventsPage(c fiber.Ctx, cursorTime *time.Time, cursorID string
 }
 
 func (a *App) handleLoginPage(c fiber.Ctx) error {
-	return a.render(c, views.LoginPage(csrfFromLocals(c)))
+	u, err := a.store.GetUser(c.Context())
+	if err != nil {
+		return err
+	}
+	return a.render(c, views.LoginPage(csrfFromLocals(c), u == nil))
 }
 
 func (a *App) handleSetupPage(c fiber.Ctx) error {
+	u, err := a.store.GetUser(c.Context())
+	if err != nil {
+		return err
+	}
+	if u != nil {
+		return c.Redirect().To("/app/login")
+	}
 	return a.render(c, views.SetupPage(csrfFromLocals(c)))
+}
+
+// handleRoot sends the bare origin to the web UI entry; /app then forwards
+// to Events when signed in or to the login page when not.
+func (*App) handleRoot(c fiber.Ctx) error {
+	return c.Redirect().To("/app/")
 }
 
 func (*App) handleHome(c fiber.Ctx) error {

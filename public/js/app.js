@@ -8,6 +8,8 @@ function lynxCSRFHeaders(extra) {
 }
 
 let lynxSetupResult = null;
+let lynxTOTPVerified = false;
+let lynxVerifyExpired = false;
 
 function lynxShowSetupError(message) {
   const box = document.getElementById('setup-error');
@@ -104,9 +106,93 @@ function lynxDownloadSetupBackup() {
   lynxDownloadText('lynx-setup.txt', lines.join('\n'));
 }
 
+function lynxRenderTOTPQR(otpauthURL) {
+  const box = document.getElementById('totp-qr');
+  if (!otpauthURL || typeof window.qrcode !== 'function') {
+    box.textContent = 'QR code unavailable. Enter the TOTP secret manually.';
+    return;
+  }
+  try {
+    const qr = window.qrcode(0, 'M');
+    qr.addData(otpauthURL);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+  } catch {
+    box.textContent = 'QR code unavailable. Enter the TOTP secret manually.';
+  }
+}
+
 function lynxToggleFinish() {
+  const saved = document.getElementById('saved-confirm').checked;
   document.getElementById('setup-finish').disabled =
-    !document.getElementById('saved-confirm').checked;
+    !(saved && (lynxTOTPVerified || lynxVerifyExpired));
+  const hint = document.getElementById('setup-finish-hint');
+  if (lynxTOTPVerified) {
+    hint.textContent = saved ? '' : 'Confirm you saved everything to continue.';
+  } else if (lynxVerifyExpired) {
+    hint.textContent = saved
+      ? 'Verification expired. Sign-in will check your code.'
+      : 'Verification expired. Confirm you saved everything; sign-in will check your code.';
+  } else {
+    hint.textContent = 'Verify the authenticator code above and confirm you saved everything to continue.';
+  }
+}
+
+function lynxShowVerifyError(message) {
+  const box = document.getElementById('totp-verify-error');
+  box.textContent = message;
+  box.hidden = false;
+}
+
+async function lynxVerifySetupTOTP() {
+  const input = document.getElementById('totp-verify-code');
+  const btn = document.getElementById('totp-verify-btn');
+  const code = input.value.trim();
+  if (!/^\d{6}$/.test(code)) {
+    lynxShowVerifyError('Enter the 6-digit code from your authenticator.');
+    return;
+  }
+  if (!lynxSetupResult || !lynxSetupResult.verification_id) {
+    lynxShowVerifyError('Verification is not available. Sign in to check the code.');
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Verifying...';
+  let res;
+  let data;
+  try {
+    res = await fetch('/api/v1/setup/verify-totp', {
+      method: 'POST',
+      headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ verification_id: lynxSetupResult.verification_id, code }),
+    });
+    data = await res.json();
+  } catch {
+    btn.disabled = false;
+    btn.textContent = 'Verify';
+    lynxShowVerifyError('Verification request failed. Check that the server is running.');
+    return;
+  }
+  if (!res.ok) {
+    if (data.error && data.error.startsWith('verification expired')) {
+      lynxVerifyExpired = true;
+      input.disabled = true;
+      btn.textContent = 'Expired';
+      lynxShowVerifyError(data.error);
+      lynxToggleFinish();
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = 'Verify';
+    lynxShowVerifyError(data.error || 'Verification failed.');
+    return;
+  }
+  lynxTOTPVerified = true;
+  document.getElementById('totp-verify-error').hidden = true;
+  document.getElementById('totp-verify-ok').hidden = false;
+  input.disabled = true;
+  btn.textContent = 'Verified';
+  lynxToggleFinish();
 }
 
 function lynxRenderRecoveryCodes(codes) {
@@ -165,6 +251,12 @@ async function lynxSetup(event) {
     return false;
   }
   lynxSetupResult = data;
+  lynxTOTPVerified = false;
+  lynxVerifyExpired = false;
+  document.getElementById('totp-verify-code').value = '';
+  document.getElementById('totp-verify-error').hidden = true;
+  document.getElementById('totp-verify-ok').hidden = true;
+  lynxToggleFinish();
   document.getElementById('totp-secret').value = data.totp_secret;
   document.getElementById('ingest-token').value = data.ingest_token;
   document.getElementById('setup-note').textContent = data.note || '';
@@ -174,6 +266,7 @@ async function lynxSetup(event) {
   } else {
     otpauth.hidden = true;
   }
+  lynxRenderTOTPQR(data.otpauth_url);
   lynxRenderRecoveryCodes(data.recovery_codes || []);
   document.getElementById('password').value = '';
   document.getElementById('password-confirm').value = '';
@@ -181,6 +274,20 @@ async function lynxSetup(event) {
   document.getElementById('setup-error').hidden = true;
   document.getElementById('setup-result').hidden = false;
   return false;
+}
+
+async function lynxLogout() {
+  try {
+    await fetch('/api/v1/logout', {
+      method: 'POST',
+      headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({}),
+    });
+  } catch {
+    // The session cookie is cleared server-side on success; on failure the
+    // login page is still the right place to land.
+  }
+  window.location.href = '/app/login';
 }
 
 async function lynxLogin() {

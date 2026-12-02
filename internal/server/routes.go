@@ -7,6 +7,7 @@ import (
 )
 
 func (a *App) routes() {
+	a.fiber.Get("/", a.handleRoot)
 	a.fiber.Get("/healthz", a.handleHealthz)
 	a.fiber.Get("/readyz", a.handleReadyz)
 	a.fiber.Get("/static/*", a.handleStatic)
@@ -15,6 +16,7 @@ func (a *App) routes() {
 	api.Post("/ingest/events", a.requireIngestToken, a.handleIngest)
 
 	api.Post("/setup", a.handleSetup)
+	api.Post("/setup/verify-totp", a.handleSetupVerifyTOTP)
 	api.Post("/login", a.handleLogin)
 	api.Post("/login/totp", a.handleLoginTOTP)
 	api.Post("/logout", a.requireSession, a.requireCSRF, a.handleLogout)
