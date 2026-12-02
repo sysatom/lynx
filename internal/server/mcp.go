@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -11,6 +13,7 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
+	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
 // handleMCP serves the MCP surface via the official Go SDK's Streamable
@@ -33,7 +36,7 @@ func (a *App) newMCPServer() *mcpsdk.Server {
 		Name:    "lynx",
 		Version: "0.1.0",
 	}, &mcpsdk.ServerOptions{
-		Instructions: "Lynx event hub. Tools list projected Events and pipelines, and re-run pipelines for a stored RawEvent.",
+		Instructions: "Lynx event hub. Tools list projected Events and pipelines, and re-run one named pipeline for a stored RawEvent.",
 	})
 	srv.AddTool(&mcpsdk.Tool{
 		Name:        "list_events",
@@ -47,13 +50,14 @@ func (a *App) newMCPServer() *mcpsdk.Server {
 	}, a.mcpListPipelines)
 	srv.AddTool(&mcpsdk.Tool{
 		Name:        "trigger_pipeline",
-		Description: "Load a RawEvent by id and run matching pipelines",
+		Description: "Load a RawEvent by id and run one named enabled pipeline. Natural ingest still runs every matching enabled pipeline.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"raw_event_id": map[string]any{"type": "string", "description": "RawEvent id"},
+				"name":         map[string]any{"type": "string", "description": "Pipeline name (also accepted as pipeline or id)"},
 			},
-			"required": []string{"raw_event_id"},
+			"required": []string{"raw_event_id", "name"},
 		},
 	}, a.mcpTriggerPipelineTool)
 	return srv
@@ -83,51 +87,111 @@ func (a *App) mcpListPipelines(ctx context.Context, _ *mcpsdk.CallToolRequest) (
 	return mcpToolOK(map[string]any{"pipelines": items})
 }
 
-func (a *App) mcpTriggerPipelineTool(ctx context.Context, req *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
+func parseMCPTriggerPipelineArgs(raw []byte) (rawEventID, name, errMsg string) {
 	var args struct {
 		RawEventID string `json:"raw_event_id"`
+		Name       string `json:"name"`
+		Pipeline   string `json:"pipeline"`
+		ID         string `json:"id"`
 	}
-	if req != nil && req.Params != nil && len(req.Params.Arguments) > 0 {
-		if err := sonic.Unmarshal(req.Params.Arguments, &args); err != nil {
-			return mcpToolError("arguments must be a JSON object"), nil
+	if len(raw) > 0 {
+		if err := sonic.Unmarshal(raw, &args); err != nil {
+			return "", "", "arguments must be a JSON object"
 		}
 	}
 	if args.RawEventID == "" {
-		return mcpToolError("raw_event_id required"), nil
+		return "", "", "raw_event_id required"
 	}
-	re, err := a.store.GetRawEvent(ctx, args.RawEventID)
-	if err != nil {
-		flog.Module("mcp").Error().Err(err).Str("tool", "trigger_pipeline").Str("raw_event_id", args.RawEventID).Msg("mcp tool failed")
-		return mcpToolError("get raw event: " + err.Error()), nil
+	name = mcpPipelineName(args.Name, args.Pipeline, args.ID)
+	if name == "" {
+		return args.RawEventID, "", "pipeline name required"
 	}
-	if re == nil {
-		flog.Module("mcp").Warn().Str("tool", "trigger_pipeline").Str("raw_event_id", args.RawEventID).Msg("mcp raw event not found")
-		return mcpToolError("raw event not found"), nil
+	return args.RawEventID, name, ""
+}
+
+func mcpPipelineName(values ...string) string {
+	for _, v := range values {
+		if s := strings.TrimSpace(v); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+func (a *App) mcpTriggerPipelineTool(ctx context.Context, req *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
+	var raw []byte
+	if req != nil && req.Params != nil {
+		raw = req.Params.Arguments
+	}
+	rawEventID, name, errMsg := parseMCPTriggerPipelineArgs(raw)
+	if errMsg != "" {
+		return mcpToolError(errMsg), nil
+	}
+	re, def, errMsg := a.lookupTriggerPipeline(ctx, rawEventID, name)
+	if errMsg != "" {
+		return mcpToolError(errMsg), nil
 	}
 	if a.runner == nil {
 		return mcpToolError("pipeline runner unavailable"), nil
 	}
-	result, err := a.runner.HandleRawEvent(ctx, *re)
+	result, err := a.runner.TriggerDefinition(ctx, *def, *re)
 	if err != nil {
-		flog.Module("mcp").Error().Err(err).Str("tool", "trigger_pipeline").Str("raw_event_id", args.RawEventID).Msg("mcp tool failed")
-		return mcpToolError("run pipelines: " + err.Error()), nil
+		return mcpTriggerDefinitionError(err, rawEventID, name), nil
 	}
+	return a.mcpTriggerPipelineResult(ctx, rawEventID, name, result)
+}
+
+func (a *App) lookupTriggerPipeline(ctx context.Context, rawEventID, name string) (*event.RawEvent, *pipeline.Definition, string) {
+	re, err := a.store.GetRawEvent(ctx, rawEventID)
+	if err != nil {
+		flog.Module("mcp").Error().Err(err).Str("tool", "trigger_pipeline").Str("raw_event_id", rawEventID).Msg("mcp tool failed")
+		return nil, nil, "get raw event: " + err.Error()
+	}
+	if re == nil {
+		flog.Module("mcp").Warn().Str("tool", "trigger_pipeline").Str("raw_event_id", rawEventID).Msg("mcp raw event not found")
+		return nil, nil, "raw event not found"
+	}
+	def, err := a.store.GetPipelineByName(ctx, name)
+	if err != nil {
+		flog.Module("mcp").Error().Err(err).Str("tool", "trigger_pipeline").Str("pipeline", name).Msg("mcp tool failed")
+		return nil, nil, "get pipeline: " + err.Error()
+	}
+	if def == nil {
+		flog.Module("mcp").Warn().Str("tool", "trigger_pipeline").Str("pipeline", name).Msg("mcp pipeline not found")
+		return nil, nil, "pipeline not found"
+	}
+	return re, def, ""
+}
+
+func mcpTriggerDefinitionError(err error, rawEventID, name string) *mcpsdk.CallToolResult {
+	switch {
+	case errors.Is(err, pipeline.ErrPipelineNotEnabled):
+		return mcpToolError("pipeline not enabled")
+	case errors.Is(err, pipeline.ErrPipelineTriggerMismatch):
+		return mcpToolError("pipeline trigger does not match raw event")
+	default:
+		flog.Module("mcp").Error().Err(err).Str("tool", "trigger_pipeline").Str("raw_event_id", rawEventID).Str("pipeline", name).Msg("mcp tool failed")
+		return mcpToolError("run pipeline: " + err.Error())
+	}
+}
+
+func (a *App) mcpTriggerPipelineResult(ctx context.Context, rawEventID, name string, result pipeline.HandleResult) (*mcpsdk.CallToolResult, error) {
 	failed := make([]map[string]any, 0, len(result.Failed))
 	for _, f := range result.Failed {
-		errMsg := ""
+		failMsg := ""
 		if f.Err != nil {
-			errMsg = f.Err.Error()
+			failMsg = f.Err.Error()
 		}
-		failed = append(failed, map[string]any{"pipeline": f.PipelineName, "error": errMsg})
+		failed = append(failed, map[string]any{"pipeline": f.PipelineName, "error": failMsg})
 		if a.outbox != nil {
-			if derr := a.outbox.PublishDLQ(ctx, f.PipelineName, f.RawEventID, errMsg); derr != nil {
+			if derr := a.outbox.PublishDLQ(ctx, f.PipelineName, f.RawEventID, failMsg); derr != nil {
 				flog.Module("mcp").Error().Err(derr).Str("tool", "trigger_pipeline").Str("pipeline", f.PipelineName).Msg("mcp publish dlq failed")
 				return mcpToolError("publish dlq: " + derr.Error()), nil
 			}
 		}
 	}
-	flog.Module("mcp").Info().Str("tool", "trigger_pipeline").Str("raw_event_id", args.RawEventID).Int("failed", len(failed)).Msg("mcp pipeline run triggered")
-	return mcpToolOK(map[string]any{"ok": true, "raw_event_id": args.RawEventID, "failed": failed})
+	flog.Module("mcp").Info().Str("tool", "trigger_pipeline").Str("raw_event_id", rawEventID).Str("pipeline", name).Int("failed", len(failed)).Msg("mcp pipeline run triggered")
+	return mcpToolOK(map[string]any{"ok": true, "raw_event_id": rawEventID, "pipeline": name, "failed": failed})
 }
 
 // mcpToolOK marshals payload as both the text content and structured content.

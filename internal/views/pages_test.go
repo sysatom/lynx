@@ -546,6 +546,7 @@ func TestOAuthPage_ShowsDisabledStateWhenIntegrationOff(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, "GitHub integration is disabled")
 	require.NotContains(t, html, ">Connect GitHub</a>")
+	require.NotContains(t, html, ">Unlink GitHub</button>")
 	require.NotContains(t, html, "access_token")
 	require.NotContains(t, html, "Bearer ")
 }
@@ -557,6 +558,7 @@ func TestOAuthPage_ShowsConnectWhenEnabledAndUnlinked(t *testing.T) {
 	require.Contains(t, html, ">Connect GitHub</a>")
 	require.Contains(t, html, "No GitHub account is linked yet")
 	require.NotContains(t, html, ">Reconnect GitHub</a>")
+	require.NotContains(t, html, ">Unlink GitHub</button>")
 	require.NotContains(t, html, "access_token")
 }
 
@@ -572,6 +574,9 @@ func TestOAuthPage_ShowsLinkedAccountWithoutToken(t *testing.T) {
 	require.Contains(t, html, "The Octocat")
 	require.Contains(t, html, `href="https://github.com/octocat"`)
 	require.Contains(t, html, ">Reconnect GitHub</a>")
+	require.Contains(t, html, `onclick="lynxUnlinkGitHub(this)"`)
+	require.Contains(t, html, ">Unlink GitHub</button>")
+	require.Contains(t, html, `data-github-login="octocat"`)
 	require.NotContains(t, html, "access_token")
 	require.NotContains(t, html, "refresh_token")
 	require.NotContains(t, html, "Bearer ")

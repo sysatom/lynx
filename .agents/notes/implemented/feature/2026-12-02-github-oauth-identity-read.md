@@ -21,8 +21,9 @@ Authorization headers are not logged and are not returned to the
 panel or the status API.
 
 The panel sign-in stays password and TOTP. Reconnect overwrites the
-stored tokens via the existing start/callback flow. Unlink and a
-GitHub poller were not added.
+stored tokens via the existing start/callback flow. A GitHub poller
+was not added. Unlink was added later in
+`2026-12-03-github-oauth-unlink.md`.
 
 ## Gave up
 

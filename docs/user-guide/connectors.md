@@ -56,8 +56,11 @@ is enabled, whether an account is linked, and the GitHub login. After
 you connect, Lynx seals the access token and uses it only to call
 GitHub's user API (`read:user`) so the panel can show that identity.
 The token is never displayed or logged. Panel sign-in stays password
-and TOTP. Repository events still come from webhooks, not from polling
-with that token.
+and TOTP. Use Unlink on the OAuth page (or `DELETE /api/v1/oauth/github`,
+with the same session and CSRF as other Auth writes) to remove the
+sealed token and stored identity. If no account is linked, that API
+returns 404. Repository events still come from webhooks, not from
+polling with that token.
 
 The webhook maps discrete repository facts: issue and discussion
 lifecycle (including deletion), push, pull request

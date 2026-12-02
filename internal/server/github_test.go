@@ -126,3 +126,60 @@ func TestGitHubIdentityFromMeta_ReadsOnlyPublicFields(t *testing.T) {
 	require.NotContains(t, ident.Meta(), "access_token")
 	require.NotContains(t, ident.Meta(), "token")
 }
+
+func TestRevokeGitHubAppAuthorization_SucceedsOnNoContentAndNotFound(t *testing.T) {
+	var gotPath, gotAuth, gotUA string
+	var gotBody string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotAuth = r.Header.Get("Authorization")
+		gotUA = r.Header.Get("User-Agent")
+		raw, _ := io.ReadAll(r.Body)
+		gotBody = string(raw)
+		if r.Method != http.MethodDelete {
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(srv.Close)
+
+	err := revokeGitHubAppAuthorization(context.Background(), srv.Client(), "client-id", "client-secret", "gho_secret-token", srv.URL+"/applications/client-id/grant")
+	require.NoError(t, err)
+	require.Equal(t, "/applications/client-id/grant", gotPath)
+	require.Equal(t, "lynx", gotUA)
+	require.Contains(t, gotAuth, "Basic ")
+	require.Contains(t, gotBody, "gho_secret-token")
+
+	srv404 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv404.Close)
+	require.NoError(t, revokeGitHubAppAuthorization(context.Background(), srv404.Client(), "id", "secret", "gho_secret-token", srv404.URL))
+}
+
+func TestRevokeGitHubAppAuthorization_ErrorHasNoToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"message":"bad token gho_secret-token"}`)
+	}))
+	t.Cleanup(srv.Close)
+
+	err := revokeGitHubAppAuthorization(context.Background(), srv.Client(), "id", "secret", "gho_secret-token", srv.URL)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "status 401")
+	require.NotContains(t, err.Error(), "gho_secret-token")
+	require.NotContains(t, err.Error(), "bad token")
+}
+
+func TestRevokeGitHubAppAuthorization_NoCredentialsIsNoop(t *testing.T) {
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		called = true
+	}))
+	t.Cleanup(srv.Close)
+	require.NoError(t, revokeGitHubAppAuthorization(context.Background(), srv.Client(), "", "secret", "gho_secret-token", srv.URL))
+	require.NoError(t, revokeGitHubAppAuthorization(context.Background(), srv.Client(), "id", "", "gho_secret-token", srv.URL))
+	require.NoError(t, revokeGitHubAppAuthorization(context.Background(), srv.Client(), "id", "secret", "", srv.URL))
+	require.False(t, called)
+}

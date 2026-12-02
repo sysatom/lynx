@@ -39,7 +39,7 @@ row alone.
 
 Per-entry Redis TTL (streams do not have it), in-place stream edits,
 checkboxes for a partial selection (Clear all covers a full purge),
-and retrying every matching pipeline the way MCP `trigger_pipeline`
+and running one pipeline definition even if it is disabled, unlike MCP `trigger_pipeline`
 does.
 
 ## How we know

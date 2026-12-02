@@ -3,6 +3,7 @@ package pipeline
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"text/template"
@@ -130,6 +131,40 @@ func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleR
 		if out.insertErr != nil {
 			return result, out.insertErr
 		}
+	}
+	return result, nil
+}
+
+// ErrPipelineNotEnabled is returned when TriggerDefinition is asked
+// to run a disabled pipeline.
+var ErrPipelineNotEnabled = errors.New("pipeline not enabled")
+
+// ErrPipelineTriggerMismatch is returned when TriggerDefinition is
+// asked to run a pipeline whose trigger type does not match the event.
+var ErrPipelineTriggerMismatch = errors.New("pipeline trigger does not match raw event")
+
+// TriggerDefinition runs one enabled pipeline against a RawEvent.
+// Unlike HandleRawEvent, it does not scan or run any other pipeline.
+// Unlike RunDefinition, a disabled or trigger-mismatched definition
+// is an error and is not executed.
+func (r *Runner) TriggerDefinition(ctx context.Context, def Definition, re event.RawEvent) (HandleResult, error) {
+	if !def.Enabled {
+		return HandleResult{}, ErrPipelineNotEnabled
+	}
+	if def.Trigger.Type != "" && def.Trigger.Type != re.Type {
+		return HandleResult{}, ErrPipelineTriggerMismatch
+	}
+	var result HandleResult
+	out := r.runPipeline(ctx, def, re, templateData(re))
+	if out.runErr != nil {
+		result.Failed = append(result.Failed, PipelineFailure{
+			PipelineName: def.Name,
+			RawEventID:   re.ID,
+			Err:          out.runErr,
+		})
+	}
+	if out.insertErr != nil {
+		return result, out.insertErr
 	}
 	return result, nil
 }

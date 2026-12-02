@@ -485,7 +485,10 @@ templ OAuthPage(d OAuthPageData) {
 						if d.IdentityError != "" {
 							<div class="alert">{ d.IdentityError }</div>
 						}
-						<p><a class="btn btn-primary" href="/api/v1/oauth/github/start">Reconnect GitHub</a></p>
+						<p>
+							<a class="btn btn-primary" href="/api/v1/oauth/github/start">Reconnect GitHub</a>
+							<button class="btn btn-ghost btn-danger-text" type="button" data-github-login={ d.Login } onclick="lynxUnlinkGitHub(this)">Unlink GitHub</button>
+						</p>
 					} else {
 						<p class="muted">No GitHub account is linked yet.</p>
 						<p><a class="btn btn-primary" href="/api/v1/oauth/github/start">Connect GitHub</a></p>

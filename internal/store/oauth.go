@@ -62,6 +62,16 @@ func (s *Store) GetOAuth(ctx context.Context, provider string) (*OAuthConnection
 	}, nil
 }
 
+// DeleteOAuth removes the sealed connection for a provider and reports
+// whether a row existed.
+func (s *Store) DeleteOAuth(ctx context.Context, provider string) (bool, error) {
+	n, err := s.client.OAuthConnection.Delete().Where(oauthconnection.ProviderEQ(provider)).Exec(ctx)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
 // UpdateOAuthMeta replaces the public identity metadata for a provider.
 func (s *Store) UpdateOAuthMeta(ctx context.Context, provider string, meta map[string]any) error {
 	if meta == nil {

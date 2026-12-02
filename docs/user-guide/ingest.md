@@ -37,4 +37,8 @@ including the Docker events exporter, is documented in
 If `mcp.enabled` is true in `lynx.yaml`, Streamable HTTP MCP is served
 at `POST /mcp`. Auth is an ingest token or a panel session. The server
 exposes three tools: `list_events`, `list_pipelines`, and
-`trigger_pipeline` (re-run matching pipelines for a stored RawEvent id).
+`trigger_pipeline` (re-run one named enabled pipeline for a stored
+RawEvent id; pass `raw_event_id` and the pipeline `name`). An unknown
+or disabled pipeline, or a trigger type that does not match the
+RawEvent, is a tool error. Natural ingest still runs every matching
+enabled pipeline.

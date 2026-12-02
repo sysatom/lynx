@@ -489,6 +489,32 @@ async function lynxRevokeToken(btn) {
   window.location.reload();
 }
 
+async function lynxUnlinkGitHub(btn) {
+  const login = btn.dataset.githubLogin;
+  const who = login ? '"@' + login + '"' : 'the connected GitHub account';
+  if (
+    !window.confirm(
+      'Unlink ' +
+        who +
+        '? This removes the sealed GitHub token from Lynx. Panel sign-in is unchanged.',
+    )
+  ) {
+    return;
+  }
+  btn.disabled = true;
+  try {
+    await lynxTokenRequest('/api/v1/oauth/github', {
+      method: 'DELETE',
+      headers: lynxCSRFHeaders(),
+    });
+  } catch (err) {
+    btn.disabled = false;
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
 // Inline on* handlers in the templ templates resolve these through window;
 // they have no caller inside this file.
 Object.assign(window, {
@@ -509,4 +535,5 @@ Object.assign(window, {
   lynxCreateToken,
   lynxFinishCreatedToken,
   lynxRevokeToken,
+  lynxUnlinkGitHub,
 });

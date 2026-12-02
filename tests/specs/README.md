@@ -13,7 +13,7 @@ delivery, plus the setup/login/TOTP flow and the MCP surface.
 | Auth: setup, login, and TOTP | One-shot setup, single-use setup TOTP verification, one-shot pending login, wrong password/TOTP rejection, recovery-code login (single use), session + CSRF logout |
 | Pipeline: notify action | Closed action set, notify step renders templates into an in-app Notification, disabling a Pipeline stops delivery |
 | Pipeline: http_request action | http_request step performs a real call with rendered body and headers |
-| MCP: SDK surface with ingest-token auth | Ingest-token MCP access, `initialize` / `tools/list`, `list_events`, `trigger_pipeline` re-running pipelines, tool error for unknown RawEvent ids |
+| MCP: SDK surface with ingest-token auth | Ingest-token MCP access, `initialize` / `tools/list`, `list_events`, `trigger_pipeline` re-running one named pipeline, tool error for unknown RawEvent ids or missing pipeline names |
 
 ## Running
 

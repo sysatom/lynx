@@ -191,19 +191,31 @@ var _ = Describe("MCP: SDK surface with ingest-token auth", func() {
 			Should(BeTrue(), "MCP list_events returns the projected Event")
 
 		// trigger_pipeline reports an unknown RawEvent id as a tool error,
-		// then re-runs pipelines for a stored one.
-		_, env = e.mcpCallTool(e.ingestToken, "trigger_pipeline", map[string]any{"raw_event_id": "no-such-raw-event"})
+		// requires a pipeline name, and re-runs only that named pipeline.
+		pipeName := "bdd-mcp-" + suffix
+		_, env = e.mcpCallTool(e.ingestToken, "trigger_pipeline", map[string]any{"raw_event_id": "no-such-raw-event", "name": pipeName})
 		Expect(env.Result).NotTo(BeNil())
 		Expect(env.Result.IsError).To(BeTrue(), "unknown RawEvent id is a tool error")
 		Expect(env.Result.Content).NotTo(BeEmpty())
 		Expect(env.Result.Content[0].Text).To(ContainSubstring("raw event not found"))
 
-		status, env = e.mcpCallTool(e.ingestToken, "trigger_pipeline", map[string]any{"raw_event_id": rawID})
+		_, env = e.mcpCallTool(e.ingestToken, "trigger_pipeline", map[string]any{"raw_event_id": rawID})
+		Expect(env.Result).NotTo(BeNil())
+		Expect(env.Result.IsError).To(BeTrue(), "missing pipeline name is a tool error")
+		Expect(env.Result.Content[0].Text).To(ContainSubstring("pipeline name required"))
+
+		_, env = e.mcpCallTool(e.ingestToken, "trigger_pipeline", map[string]any{"raw_event_id": rawID, "name": "no-such-pipeline"})
+		Expect(env.Result).NotTo(BeNil())
+		Expect(env.Result.IsError).To(BeTrue(), "unknown pipeline is a tool error")
+		Expect(env.Result.Content[0].Text).To(ContainSubstring("pipeline not found"))
+
+		status, env = e.mcpCallTool(e.ingestToken, "trigger_pipeline", map[string]any{"raw_event_id": rawID, "name": pipeName})
 		Expect(status).To(Equal(http.StatusOK))
 		Expect(env.Result).NotTo(BeNil())
 		Expect(env.Result.IsError).To(BeFalse())
 		Expect(env.Result.StructuredContent).To(HaveKeyWithValue("ok", true))
 		Expect(env.Result.StructuredContent).To(HaveKeyWithValue("raw_event_id", rawID))
+		Expect(env.Result.StructuredContent).To(HaveKeyWithValue("pipeline", pipeName))
 
 		Eventually(func() bool {
 			return e.countNotifications(sess.client, title) == 2

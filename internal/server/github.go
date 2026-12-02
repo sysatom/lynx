@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -9,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -107,6 +109,45 @@ func (a *App) handleGitHubOAuthStatus(c fiber.Ctx) error {
 		body["identity_error"] = d.IdentityError
 	}
 	return c.JSON(body)
+}
+
+func (a *App) handleGitHubUnlink(c fiber.Ctx) error {
+	conn, err := a.store.GetOAuth(c.Context(), "github")
+	if err != nil {
+		return err
+	}
+	if conn == nil {
+		return fiber.NewError(fiber.StatusNotFound, "github connection not found")
+	}
+	a.revokeGitHubGrantBestEffort(c.Context(), conn)
+	deleted, err := a.store.DeleteOAuth(c.Context(), "github")
+	if err != nil {
+		return err
+	}
+	if !deleted {
+		return fiber.NewError(fiber.StatusNotFound, "github connection not found")
+	}
+	flog.Module("github").Info().Msg("oauth account unlinked")
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (a *App) revokeGitHubGrantBestEffort(ctx context.Context, conn *store.OAuthConnection) {
+	if conn == nil || conn.AccessTokenEnc == "" || len(a.master) == 0 {
+		return
+	}
+	clientID := a.cfg.Connectors.GitHub.ClientID
+	clientSecret := a.cfg.Connectors.GitHub.ClientSecret
+	if clientID == "" || clientSecret == "" {
+		return
+	}
+	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	if err != nil || token == "" {
+		flog.Module("github").Warn().Msg("oauth unlink; access token could not be unsealed for remote revoke")
+		return
+	}
+	if err := revokeGitHubAppAuthorization(ctx, githubHTTPClient, clientID, clientSecret, token, ""); err != nil {
+		flog.Module("github").Warn().Msg("oauth unlink; github app authorization could not be revoked")
+	}
 }
 
 func (a *App) githubOAuthPageData(ctx context.Context, csrf string) (views.OAuthPageData, error) {
@@ -280,4 +321,44 @@ func fetchGitHubUser(ctx context.Context, client *http.Client, accessToken, user
 		return githubIdentity{}, errors.New("github user response missing login")
 	}
 	return githubIdentity{Login: body.Login, Name: body.Name, ProfileURL: body.HTMLURL, ID: body.ID}, nil
+}
+
+const githubAppGrantURLFmt = "https://api.github.com/applications/%s/grant"
+
+// revokeGitHubAppAuthorization deletes the OAuth app grant for this
+// access token. It uses the OAuth app's client credentials, not extra
+// user scopes. 204 and 404 are success (already revoked). An empty
+// client id, secret, or token is a no-op.
+func revokeGitHubAppAuthorization(ctx context.Context, client *http.Client, clientID, clientSecret, accessToken, grantURL string) error {
+	if clientID == "" || clientSecret == "" || accessToken == "" {
+		return nil
+	}
+	if grantURL == "" {
+		grantURL = fmt.Sprintf(githubAppGrantURLFmt, url.PathEscape(clientID))
+	}
+	if client == nil {
+		client = githubHTTPClient
+	}
+	body, err := sonic.Marshal(map[string]string{"access_token": accessToken})
+	if err != nil {
+		return errors.New("github revoke request failed")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, grantURL, bytes.NewReader(body))
+	if err != nil {
+		return errors.New("github revoke request failed")
+	}
+	req.SetBasicAuth(clientID, clientSecret)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "lynx")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return errors.New("github revoke request failed")
+	}
+	defer resp.Body.Close()
+	_, _ = io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusNotFound {
+		return nil
+	}
+	return fmt.Errorf("github revoke status %d", resp.StatusCode)
 }
