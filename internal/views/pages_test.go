@@ -534,3 +534,31 @@ func TestOAuthPage_ShowsDisabledStateWhenIntegrationOff(t *testing.T) {
 	require.Contains(t, html, "GitHub integration is disabled")
 	require.NotContains(t, html, ">Connect GitHub</a>")
 }
+
+func TestAuthPage_ShowsCreateControlsWhenEmpty(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, AuthPage(AuthPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "No API tokens yet")
+	require.Contains(t, html, `onclick="lynxOpenCreateToken()"`)
+	require.Contains(t, html, `id="create-token-dialog"`)
+	require.Contains(t, html, `id="created-token-dialog"`)
+	require.NotContains(t, html, "POST /api/v1/tokens")
+}
+
+func TestAuthPage_ListsTokensWithRevoke(t *testing.T) {
+	created := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	var buf bytes.Buffer
+	require.NoError(t, AuthPage(AuthPageData{
+		CSRFToken: "csrf-token",
+		Tokens: []TokenRow{{
+			ID: "token-id-1", Name: "docker-exporter", CreatedAt: created,
+		}},
+	}).Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "docker-exporter")
+	require.Contains(t, html, "token-id-1")
+	require.Contains(t, html, `data-token-id="token-id-1"`)
+	require.Contains(t, html, `onclick="lynxRevokeToken(this)"`)
+	require.Contains(t, html, ">Revoke</button>")
+}

@@ -18,14 +18,14 @@ set LYNX_MASTER_KEY=dev-master-key-change-me-32bytes!!
 go run ./cmd/lynx -config lynx.yaml
 ```
 
-Open `http://127.0.0.1:8080/app/setup`, then `/app/login`.
+Open `http://127.0.0.1:6123/app/setup`, then `/app/login`.
 
 Ingest:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d "{\"events\":[{\"source\":\"demo\",\"external_id\":\"1\",\"type\":\"demo.ping\",\"title\":\"hi\",\"payload\":{}}]}" \
-  http://127.0.0.1:8080/api/v1/ingest/events
+  http://127.0.0.1:6123/api/v1/ingest/events
 ```
 
 ## Commands

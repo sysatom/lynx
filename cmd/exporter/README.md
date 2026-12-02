@@ -23,8 +23,8 @@ Prefers the Docker Engine events API (`DOCKER_HOST` or the platform default sock
 
 ```bash
 # API (default when Docker is reachable)
-LYNX_URL=http://127.0.0.1:8080 LYNX_TOKEN=... lynx-exporter-docker
+LYNX_URL=http://127.0.0.1:6123 LYNX_TOKEN=... lynx-exporter-docker
 
 # Stdin fallback
-docker events --format "{{json .}}" | LYNX_DOCKER_STDIN=1 LYNX_URL=http://127.0.0.1:8080 LYNX_TOKEN=... lynx-exporter-docker
+docker events --format "{{json .}}" | LYNX_DOCKER_STDIN=1 LYNX_URL=http://127.0.0.1:6123 LYNX_TOKEN=... lynx-exporter-docker
 ```

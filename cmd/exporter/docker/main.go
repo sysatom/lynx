@@ -55,7 +55,7 @@ func newClient() (*exporter.Client, error) {
 	if token == "" {
 		return nil, errors.New("LYNX_TOKEN is required")
 	}
-	return exporter.NewClient(env("LYNX_URL", "http://127.0.0.1:8080"), token), nil
+	return exporter.NewClient(env("LYNX_URL", "http://127.0.0.1:6123"), token), nil
 }
 
 func runExporter(lc fx.Lifecycle, cli *exporter.Client, shutdowner fx.Shutdowner) {

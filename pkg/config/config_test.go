@@ -19,6 +19,7 @@ func writeConfig(t *testing.T, content string) string {
 func TestLoad_MissingFileReturnsDefaults_Behavior(t *testing.T) {
 	cfg, err := Load(filepath.Join(t.TempDir(), "does-not-exist.yaml"))
 	require.NoError(t, err)
+	require.Equal(t, "0.0.0.0:6123", Default().Listen)
 	require.Equal(t, Default().Listen, cfg.Listen)
 	require.Equal(t, "info", cfg.Log.Level)
 	require.Equal(t, 7, cfg.Panel.DefaultDays)

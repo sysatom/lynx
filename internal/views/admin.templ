@@ -238,9 +238,16 @@ templ HealthPage(d HealthPageData) {
 // AuthPage renders the single-user auth summary and ingest tokens.
 templ AuthPage(d AuthPageData) {
 	@Layout("Auth", d.CSRFToken, true, "auth") {
-		@PageHeader("Auth", "Single user · TOTP required · ingest API tokens.")
+		<div class="page-header-row">
+			@PageHeader("Auth", "Single user · TOTP required · ingest API tokens.")
+			<button class="btn btn-primary" type="button" onclick="lynxOpenCreateToken()">New token</button>
+		</div>
 		if len(d.Tokens) == 0 {
-			@EmptyState("No API tokens yet", "Create one with POST /api/v1/tokens so exporters and agents can ingest events.")
+			<div class="empty-state">
+				<h2>No API tokens yet</h2>
+				<p>Create one so exporters and agents can ingest events. The plaintext token is shown only once.</p>
+				<p class="empty-state-action"><button class="btn btn-primary" type="button" onclick="lynxOpenCreateToken()">Create token</button></p>
+			</div>
 		} else {
 			<div class="card">
 				<div class="table-wrap">
@@ -251,6 +258,7 @@ templ AuthPage(d AuthPageData) {
 								<th>ID</th>
 								<th>Created</th>
 								<th>Last used</th>
+								<th class="actions-col">Actions</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -260,6 +268,11 @@ templ AuthPage(d AuthPageData) {
 									<td><code class="code-chip">{ t.ID }</code></td>
 									<td class="event-time"><time datetime={ FormatDateTimeAttr(t.CreatedAt) }>{ FormatDateTime(t.CreatedAt) }</time></td>
 									<td class="event-time">{ FormatLastUsed(t.LastUsedAt) }</td>
+									<td class="actions-col">
+										<div class="row-actions">
+											<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-token-id={ t.ID } data-token-name={ t.Name } onclick="lynxRevokeToken(this)">Revoke</button>
+										</div>
+									</td>
 								</tr>
 							}
 						</tbody>
@@ -267,7 +280,42 @@ templ AuthPage(d AuthPageData) {
 				</div>
 			</div>
 		}
-		<p class="page-note">Create token: <code class="code-chip">POST /api/v1/tokens</code>. Break-glass: see <code class="code-chip">docs/developer-guide/break-glass.md</code>.</p>
+		<p class="page-note">The plaintext token is shown only when you create it. Break-glass: see <code class="code-chip">docs/developer-guide/break-glass.md</code>.</p>
+		<dialog id="create-token-dialog" class="dialog" aria-labelledby="create-token-title">
+			<div class="dialog-body">
+				<h2 id="create-token-title">Create ingest token</h2>
+				<form id="create-token-form" onsubmit="return lynxCreateToken(event)">
+					<div class="field">
+						<label class="field-label" for="create-token-name">Name</label>
+						<input id="create-token-name" class="input" type="text" required maxlength="128" placeholder="e.g. docker-exporter" autocomplete="off"/>
+						<p class="field-hint">A label so you can tell tokens apart. The secret itself is shown only once after you create it.</p>
+					</div>
+					<div id="create-token-error" class="alert alert-error" role="alert" hidden></div>
+					<div class="dialog-actions">
+						<button class="btn btn-ghost" type="button" onclick="lynxCloseCreateToken()">Cancel</button>
+						<button id="create-token-submit" class="btn btn-primary" type="submit">Create</button>
+					</div>
+				</form>
+			</div>
+		</dialog>
+		<dialog id="created-token-dialog" class="dialog" aria-labelledby="created-token-title" onclose="lynxFinishCreatedToken()">
+			<div class="dialog-body">
+				<h2 id="created-token-title">Save this token</h2>
+				<p class="muted">This is the only time the plaintext token is shown. Copy it now for exporters and agents.</p>
+				<div class="field">
+					<label class="field-label" for="created-token-value">Ingest token</label>
+					<p id="created-token-name" class="field-hint" hidden></p>
+					<div class="field-row">
+						<input id="created-token-value" type="password" readonly class="input mono"/>
+						<button id="created-token-toggle" type="button" class="btn" onclick="lynxToggleSecret('created-token-value', this)">Show</button>
+						<button type="button" class="btn" onclick="lynxCopyField('created-token-value', this)">Copy</button>
+					</div>
+				</div>
+				<div class="dialog-actions">
+					<button class="btn btn-primary" type="button" onclick="lynxFinishCreatedToken()">Done</button>
+				</div>
+			</div>
+		</dialog>
 	}
 }
 

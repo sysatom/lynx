@@ -262,7 +262,7 @@ type LogRotation struct {
 // Default returns sane LAN defaults.
 func Default() Config {
 	return Config{
-		Listen: "0.0.0.0:8080",
+		Listen: "0.0.0.0:6123",
 		Postgres: PostgresConfig{
 			DSN: "postgres://lynx:lynx@localhost:5432/lynx?sslmode=disable",
 		},

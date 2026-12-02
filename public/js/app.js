@@ -358,6 +358,137 @@ async function lynxLogin(event) {
   return false;
 }
 
+function lynxShowDialog(dialog) {
+  if (typeof dialog.showModal === 'function') {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute('open', '');
+  }
+}
+
+function lynxCloseDialog(dialog) {
+  if (typeof dialog.close === 'function') {
+    dialog.close();
+  } else {
+    dialog.removeAttribute('open');
+  }
+}
+
+async function lynxTokenRequest(url, options) {
+  const res = await fetch(url, options);
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  if (!res.ok) {
+    throw new Error(data.error || 'Request failed (' + res.status + ').');
+  }
+  return data;
+}
+
+function lynxOpenCreateToken() {
+  const dialog = document.getElementById('create-token-dialog');
+  const errorBox = document.getElementById('create-token-error');
+  const submit = document.getElementById('create-token-submit');
+  errorBox.hidden = true;
+  errorBox.textContent = '';
+  document.getElementById('create-token-form').reset();
+  submit.disabled = false;
+  submit.textContent = 'Create';
+  lynxShowDialog(dialog);
+  document.getElementById('create-token-name').focus();
+}
+
+function lynxCloseCreateToken() {
+  lynxCloseDialog(document.getElementById('create-token-dialog'));
+}
+
+async function lynxCreateToken(event) {
+  event.preventDefault();
+  const nameInput = document.getElementById('create-token-name');
+  const errorBox = document.getElementById('create-token-error');
+  const submit = document.getElementById('create-token-submit');
+  const name = nameInput.value.trim();
+  if (!name) {
+    errorBox.textContent = 'Name is required.';
+    errorBox.hidden = false;
+    return false;
+  }
+  submit.disabled = true;
+  submit.textContent = 'Creating...';
+  let data;
+  try {
+    data = await lynxTokenRequest('/api/v1/tokens', {
+      method: 'POST',
+      headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ name }),
+    });
+  } catch (err) {
+    submit.disabled = false;
+    submit.textContent = 'Create';
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+    return false;
+  }
+  lynxCloseCreateToken();
+  const value = document.getElementById('created-token-value');
+  value.type = 'password';
+  value.value = data.token || '';
+  document.getElementById('created-token-toggle').textContent = 'Show';
+  const hint = document.getElementById('created-token-name');
+  hint.textContent = 'Name: ' + name;
+  hint.hidden = false;
+  lynxShowDialog(document.getElementById('created-token-dialog'));
+  return false;
+}
+
+let lynxCreatedTokenClosing = false;
+
+function lynxFinishCreatedToken() {
+  if (lynxCreatedTokenClosing) {
+    return;
+  }
+  lynxCreatedTokenClosing = true;
+  const value = document.getElementById('created-token-value');
+  value.value = '';
+  value.type = 'password';
+  const dialog = document.getElementById('created-token-dialog');
+  if (dialog && typeof dialog.close === 'function' && dialog.open) {
+    dialog.close();
+  } else if (dialog) {
+    lynxCloseDialog(dialog);
+  }
+  window.location.reload();
+}
+
+async function lynxRevokeToken(btn) {
+  const id = btn.dataset.tokenId;
+  const name = btn.dataset.tokenName;
+  if (
+    !window.confirm(
+      'Revoke token "' +
+        name +
+        '"? This cannot be undone. Exporters using it will stop working.',
+    )
+  ) {
+    return;
+  }
+  btn.disabled = true;
+  try {
+    await lynxTokenRequest('/api/v1/tokens/' + encodeURIComponent(id), {
+      method: 'DELETE',
+      headers: lynxCSRFHeaders(),
+    });
+  } catch (err) {
+    btn.disabled = false;
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
 // Inline on* handlers in the templ templates resolve these through window;
 // they have no caller inside this file.
 Object.assign(window, {
@@ -373,4 +504,9 @@ Object.assign(window, {
   lynxCopyRecoveryCodes,
   lynxDownloadRecoveryCodes,
   lynxDownloadSetupBackup,
+  lynxOpenCreateToken,
+  lynxCloseCreateToken,
+  lynxCreateToken,
+  lynxFinishCreatedToken,
+  lynxRevokeToken,
 });
