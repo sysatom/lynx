@@ -323,11 +323,16 @@ templ NotificationsPage(d NotificationsPageData) {
 // HealthPage renders outbox and store counters.
 templ HealthPage(d HealthPageData) {
 	@Layout("Health", d.CSRFToken, true, "health") {
-		@PageHeader("Health", "Live counters for the outbox and the durable event store.")
+		@PageHeader("Health", "Live counters for the outbox, pipeline dead letters, and the durable event store.")
 		<div class="stat-grid">
 			<div class="card stat-card">
 				<p class="stat-label">Outbox depth</p>
 				<p class="stat-value">{ d.OutboxDepth }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Pipeline DLQ</p>
+				<p class="stat-value">{ d.DLQDepth }</p>
+				<p><a class="event-link" href={ templ.URL(PipelineDLQURL()) }>Inspect dead letters</a></p>
 			</div>
 			<div class="card stat-card">
 				<p class="stat-label">RawEvents</p>

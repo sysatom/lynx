@@ -15,6 +15,7 @@ config templates, and local development live in the other documentation tiers.
 ## Related docs
 
 - Runtime config template: [`docs/reference/config.yaml`](../reference/config.yaml)
+- Exporters: [`docs/developer-guide/exporters.md`](../developer-guide/exporters.md)
 - Break-glass auth reset: [`docs/developer-guide/break-glass.md`](../developer-guide/break-glass.md)
 - GitHub OAuth reverse proxy: [`docs/developer-guide/reverse-proxy.md`](../developer-guide/reverse-proxy.md)
 - Domain terms: [`docs/architecture/naming.md`](../architecture/naming.md)

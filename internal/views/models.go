@@ -521,6 +521,7 @@ type PipelinesPageData struct {
 	CSRFToken      string
 	Rows           []PipelineRow
 	TotalPipelines int
+	DLQDepth       int64
 	Summary        RunSummary
 }
 
@@ -574,6 +575,31 @@ type PipelineRunsPageData struct {
 type PipelineRunsRowsData struct {
 	Name       string
 	Rows       []PipelineRunRow
+	NextCursor string
+	HasMore    bool
+}
+
+// PipelineDLQRow is one pipeline failure from the Redis DLQ stream.
+type PipelineDLQRow struct {
+	ID         string
+	Pipeline   string
+	RawEventID string
+	Error      string
+	Time       time.Time
+}
+
+// PipelineDLQPageData is the pipeline dead-letters page model.
+type PipelineDLQPageData struct {
+	CSRFToken  string
+	Depth      int64
+	Rows       []PipelineDLQRow
+	NextCursor string
+	HasMore    bool
+}
+
+// PipelineDLQRowsData is the HTMX fragment for additional DLQ rows.
+type PipelineDLQRowsData struct {
+	Rows       []PipelineDLQRow
 	NextCursor string
 	HasMore    bool
 }
@@ -633,6 +659,7 @@ type HealthErrorRow struct {
 type HealthPageData struct {
 	CSRFToken    string
 	OutboxDepth  int64
+	DLQDepth     int64
 	RawEvents    int64
 	Events       int64
 	RecentErrors []HealthErrorRow
@@ -758,6 +785,18 @@ func PipelineEditorURL(name string) string {
 // PipelineRunsURL returns the run-history path for a pipeline name.
 func PipelineRunsURL(name string) string {
 	return PipelineEditorURL(name) + "/runs"
+}
+
+// PipelineDLQURL returns the pipeline dead-letters page path.
+func PipelineDLQURL() string {
+	return "/app/pipeline-dlq"
+}
+
+// PipelineDLQRowsURL builds the HTMX load-more URL for older DLQ messages.
+func PipelineDLQRowsURL(cursorID string) string {
+	q := url.Values{}
+	q.Set("cursor", cursorID)
+	return PipelineDLQURL() + "/rows?" + q.Encode()
 }
 
 // PipelineRunStatusClass returns the badge CSS class for a run status.

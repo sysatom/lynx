@@ -367,6 +367,9 @@ func TestHealthPage_RendersCounters(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, "Outbox depth")
 	require.Contains(t, html, ">2<")
+	require.Contains(t, html, "Pipeline DLQ")
+	require.Contains(t, html, "Inspect dead letters")
+	require.Contains(t, html, `href="/app/pipeline-dlq"`)
 	require.Contains(t, html, ">10<")
 	require.Contains(t, html, ">9<")
 	require.Contains(t, html, "No recent errors")
@@ -391,6 +394,8 @@ func TestPipelinesPage_ShowsEmptyStateWhenNoPipelines(t *testing.T) {
 	require.Contains(t, html, "No pipelines yet")
 	require.Contains(t, html, `id="create-pipeline-dialog"`)
 	require.Contains(t, html, "/static/js/pipelines.js")
+	require.Contains(t, html, `href="/app/pipeline-dlq"`)
+	require.Contains(t, html, "Dead letters")
 }
 
 func TestPipelinesPage_RendersRunStatsActionsAndLastRun(t *testing.T) {
@@ -627,4 +632,43 @@ func TestNotificationsPage_HidesReadControlsWhenAllRead(t *testing.T) {
 	require.NotContains(t, html, "badge badge-new")
 	require.NotContains(t, html, `id="mark-all-read"`)
 	require.NotContains(t, html, "Mark as read")
+}
+
+func TestPipelineDLQPage_ShowsEmptyState(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, PipelineDLQPage(PipelineDLQPageData{}).Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "No dead letters")
+	require.Contains(t, html, "lynx.pipeline_dlq")
+	require.Contains(t, html, `href="/app/pipelines"`)
+}
+
+func TestPipelineDLQPage_RendersEntriesAndRunsLink(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineDLQPage(PipelineDLQPageData{
+		Depth: 1,
+		Rows: []PipelineDLQRow{{
+			ID: "1733126400000-0", Pipeline: "disk-full", RawEventID: "re-1",
+			Error: "webhook 502", Time: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC),
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "DLQ depth")
+	require.Contains(t, html, "disk-full")
+	require.Contains(t, html, `href="/app/pipelines/disk-full/runs"`)
+	require.Contains(t, html, "re-1")
+	require.Contains(t, html, "webhook 502")
+}
+
+func TestPipelineDLQPage_ShowsLoadMoreWithCursor(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineDLQPage(PipelineDLQPageData{
+		Depth: 51, HasMore: true, NextCursor: PipelineDLQRowsURL("1733126400000-0"),
+		Rows: []PipelineDLQRow{{ID: "1733126400000-0", Pipeline: "p", Error: "e"}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "Load more")
+	require.Contains(t, html, "/app/pipeline-dlq/rows?cursor=1733126400000-0")
 }

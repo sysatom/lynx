@@ -28,8 +28,9 @@ body limits come from the `ingest:` section in `lynx.yaml`.
 
 Exporters are separate CLIs under `cmd/exporter/<name>`. They POST to
 ingest and do not write the database. Configure them with `LYNX_URL` and
-`LYNX_TOKEN` (optional `LYNX_LOG_LEVEL`). The Docker events exporter is
-documented in [`cmd/exporter/README.md`](../../cmd/exporter/README.md).
+`LYNX_TOKEN` (optional `LYNX_LOG_LEVEL`). Writing and running exporters,
+including the Docker events exporter, is documented in
+[the developer guide](../developer-guide/exporters.md).
 
 ## MCP
 

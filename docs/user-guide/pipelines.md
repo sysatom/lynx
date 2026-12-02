@@ -21,5 +21,11 @@ then open the editor to set the trigger and steps.
 Save from the editor. The list can pause, resume, or delete a pipeline.
 **Runs** shows recent executions.
 
+Failed runs are also published to the Redis stream `lynx.pipeline_dlq`.
+There is no consumer; the stream is an inspection queue. **Dead letters**
+on the Pipelines page lists those messages (time, pipeline, RawEvent id,
+and error). The same error text is still stored on the run history in
+Postgres. Opening Dead letters does not acknowledge or retry messages.
+
 Disabling a pipeline stops further deliveries; already-stored Events are
 unchanged.

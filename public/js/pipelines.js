@@ -28,22 +28,6 @@ function lynxPipelineJSONHeaders() {
 const LYNX_ACTION_NOTIFY = 'notify';
 const LYNX_ACTION_HTTP_REQUEST = 'http_request';
 
-function lynxShowDialog(dialog) {
-  if (typeof dialog.showModal === 'function') {
-    dialog.showModal();
-  } else {
-    dialog.setAttribute('open', '');
-  }
-}
-
-function lynxCloseDialog(dialog) {
-  if (typeof dialog.close === 'function') {
-    dialog.close();
-  } else {
-    dialog.removeAttribute('open');
-  }
-}
-
 function lynxOpenCreatePipeline() {
   const dialog = document.getElementById('create-pipeline-dialog');
   document.getElementById('create-pipeline-error').hidden = true;

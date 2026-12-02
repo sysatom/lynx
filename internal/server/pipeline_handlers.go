@@ -244,3 +244,57 @@ func (a *App) handleDeletePipelineAPI(c fiber.Ctx) error {
 	flog.Module("pipeline").Info().Str("pipeline", c.Params("name")).Msg("pipeline deleted")
 	return c.JSON(fiber.Map{"ok": true})
 }
+
+const pipelineDLQPageLimit = 50
+
+func (a *App) handlePipelineDLQPage(c fiber.Ctx) error {
+	depth, err := a.outbox.DLQDepth(c.Context())
+	if err != nil {
+		return err
+	}
+	rows, next, hasMore, err := a.listPipelineDLQPage(c, "")
+	if err != nil {
+		return err
+	}
+	return a.render(c, views.PipelineDLQPage(views.PipelineDLQPageData{
+		CSRFToken:  csrfFromLocals(c),
+		Depth:      depth,
+		Rows:       rows,
+		NextCursor: next,
+		HasMore:    hasMore,
+	}))
+}
+
+func (a *App) handlePipelineDLQRows(c fiber.Ctx) error {
+	rows, next, hasMore, err := a.listPipelineDLQPage(c, c.Query("cursor"))
+	if err != nil {
+		return err
+	}
+	return a.render(c, views.PipelineDLQRowsFragment(views.PipelineDLQRowsData{
+		Rows:       rows,
+		NextCursor: next,
+		HasMore:    hasMore,
+	}))
+}
+
+func (a *App) listPipelineDLQPage(c fiber.Ctx, beforeID string) ([]views.PipelineDLQRow, string, bool, error) {
+	entries, err := a.outbox.ListDLQ(c.Context(), beforeID, pipelineDLQPageLimit+1)
+	if err != nil {
+		return nil, "", false, err
+	}
+	hasMore := len(entries) > pipelineDLQPageLimit
+	if hasMore {
+		entries = entries[:pipelineDLQPageLimit]
+	}
+	rows := make([]views.PipelineDLQRow, 0, len(entries))
+	for _, e := range entries {
+		rows = append(rows, views.PipelineDLQRow{
+			ID: e.ID, Pipeline: e.Pipeline, RawEventID: e.RawEventID, Error: e.Error, Time: e.Time,
+		})
+	}
+	next := ""
+	if hasMore && len(rows) > 0 {
+		next = views.PipelineDLQRowsURL(rows[len(rows)-1].ID)
+	}
+	return rows, next, hasMore, nil
+}

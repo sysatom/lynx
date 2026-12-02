@@ -233,10 +233,18 @@ func (a *App) handlePipelinesPage(c fiber.Ctx) error {
 			LastRunAt: summary.LastRunAt, LastRunStatus: summary.LastStatus,
 		})
 	}
+	var dlqDepth int64
+	if a.outbox != nil {
+		dlqDepth, err = a.outbox.DLQDepth(c.Context())
+		if err != nil {
+			return err
+		}
+	}
 	return a.render(c, views.PipelinesPage(views.PipelinesPageData{
 		CSRFToken:      csrfFromLocals(c),
 		Rows:           rows,
 		TotalPipelines: len(items),
+		DLQDepth:       dlqDepth,
 		Summary: views.RunSummary{
 			Total: total.Total, Successful: total.Successful, Failed: total.Failed,
 		},
@@ -296,6 +304,13 @@ func (a *App) handleHealthPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	var dlqDepth int64
+	if a.outbox != nil {
+		dlqDepth, err = a.outbox.DLQDepth(c.Context())
+		if err != nil {
+			return err
+		}
+	}
 	errRows := make([]views.HealthErrorRow, 0)
 	for _, entry := range flog.RecentErrors() {
 		errRows = append(errRows, views.HealthErrorRow{
@@ -305,6 +320,7 @@ func (a *App) handleHealthPage(c fiber.Ctx) error {
 	return a.render(c, views.HealthPage(views.HealthPageData{
 		CSRFToken:    csrfFromLocals(c),
 		OutboxDepth:  depth,
+		DLQDepth:     dlqDepth,
 		RawEvents:    rawN,
 		Events:       evN,
 		RecentErrors: errRows,

@@ -8,7 +8,7 @@ One home per fact. State a rule in its owning tier; elsewhere, link.
 | `docs/architecture/` | Structure, naming, boundaries, diagrams |
 | `docs/testing/` | Which tests to write and what they may claim |
 | [`docs/user-guide/`](user-guide/README.md) | Operator-facing behavior |
-| `docs/developer-guide/` | Local dev, exporters, break-glass |
+| [`docs/developer-guide/`](developer-guide/README.md) | Exporters, break-glass, GitHub OAuth reverse proxy |
 | `docs/reference/` | Config templates and schemas |
 | `.agents/notes/` | Decision trade-offs (why), not the contract itself |
 

@@ -57,6 +57,8 @@ func (a *App) routes() {
 	app.Get("/events/:id", a.requireSessionHTML, a.handleEventDetailPage)
 	app.Get("/stats", a.requireSessionHTML, a.handleStatsPage)
 	app.Get("/pipelines", a.requireSessionHTML, a.handlePipelinesPage)
+	app.Get("/pipeline-dlq", a.requireSessionHTML, a.handlePipelineDLQPage)
+	app.Get("/pipeline-dlq/rows", a.requireSessionHTML, a.handlePipelineDLQRows)
 	app.Get("/pipelines/:name", a.requireSessionHTML, a.handlePipelineEditorPage)
 	app.Get("/pipelines/:name/runs", a.requireSessionHTML, a.handlePipelineRunsPage)
 	app.Get("/pipelines/:name/runs/rows", a.requireSessionHTML, a.handlePipelineRunsRows)

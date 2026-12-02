@@ -8,7 +8,15 @@ templ PipelinesPage(d PipelinesPageData) {
 	@Layout("Pipelines", d.CSRFToken, true, "pipelines") {
 		<div class="page-header-row">
 			@PageHeader("Pipelines", "Event-triggered step sequences. A pipeline runs when a matching RawEvent arrives.")
-			<button class="btn btn-primary" type="button" onclick="lynxOpenCreatePipeline()">New pipeline</button>
+			<div class="button-row">
+				<a class="btn btn-ghost" href={ templ.URL(PipelineDLQURL()) }>
+					Dead letters
+					if d.DLQDepth > 0 {
+						<span class="badge badge-error">{ d.DLQDepth }</span>
+					}
+				</a>
+				<button class="btn btn-primary" type="button" onclick="lynxOpenCreatePipeline()">New pipeline</button>
+			</div>
 		</div>
 		<div class="stat-grid">
 			<div class="card stat-card">
@@ -466,5 +474,104 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 			@PipelineRunsLoadMore(d.NextCursor, d.HasMore, false)
 		}
 		<script src="/static/js/pipelines.js"></script>
+	}
+}
+
+// PipelineDLQTableRow renders one dead-letter row, shared by the full page
+// and the HTMX pagination fragment.
+templ PipelineDLQTableRow(r PipelineDLQRow) {
+	<tr>
+		<td class="event-time">
+			if r.Time.IsZero() {
+				<span class="muted">—</span>
+			} else {
+				<time datetime={ FormatDateTimeAttr(r.Time) }>{ FormatDateTime(r.Time) }</time>
+			}
+		</td>
+		<td>
+			if r.Pipeline == "" {
+				<span class="muted">—</span>
+			} else {
+				<a class="event-link" href={ templ.URL(PipelineRunsURL(r.Pipeline)) }>{ r.Pipeline }</a>
+			}
+		</td>
+		<td>
+			if r.RawEventID == "" {
+				<span class="muted">—</span>
+			} else {
+				<code class="code-chip">{ r.RawEventID }</code>
+			}
+		</td>
+		<td class="run-error">
+			if r.Error == "" {
+				<span class="muted">—</span>
+			} else {
+				{ r.Error }
+			}
+		</td>
+	</tr>
+}
+
+// PipelineDLQRowsFragment renders older DLQ rows (and the OOB load-more control).
+templ PipelineDLQRowsFragment(d PipelineDLQRowsData) {
+	for _, r := range d.Rows {
+		@PipelineDLQTableRow(r)
+	}
+	@PipelineDLQLoadMore(d.NextCursor, d.HasMore, true)
+}
+
+// PipelineDLQLoadMore is the cursor "Load more" button for the DLQ;
+// oob emits hx-swap-oob when true.
+templ PipelineDLQLoadMore(nextURL string, hasMore bool, oob bool) {
+	if hasMore && nextURL != "" {
+		if oob {
+			<div class="load-more" id="pipeline-dlq-load-more" hx-swap-oob="true">
+				<button class="btn btn-outline btn-sm" type="button" hx-get={ templ.URL(nextURL) } hx-target="#pipeline-dlq-tbody" hx-swap="beforeend">Load more</button>
+			</div>
+		} else {
+			<div class="load-more" id="pipeline-dlq-load-more">
+				<button class="btn btn-outline btn-sm" type="button" hx-get={ templ.URL(nextURL) } hx-target="#pipeline-dlq-tbody" hx-swap="beforeend">Load more</button>
+			</div>
+		}
+	} else if oob {
+		<div id="pipeline-dlq-load-more" hx-swap-oob="delete"></div>
+	}
+}
+
+// PipelineDLQPage lists failed pipeline runs from the Redis DLQ stream.
+templ PipelineDLQPage(d PipelineDLQPageData) {
+	@Layout("Dead letters", d.CSRFToken, true, "pipelines") {
+		<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a></p>
+		@PageHeader("Dead letters", "Failed pipeline runs published to the Redis stream lynx.pipeline_dlq. This page only reads the stream; messages are not acknowledged or retried.")
+		<div class="stat-grid">
+			<div class="card stat-card">
+				<p class="stat-label">DLQ depth</p>
+				<p class="stat-value">{ d.Depth }</p>
+			</div>
+		</div>
+		if len(d.Rows) == 0 {
+			@EmptyState("No dead letters", "Failures appear here after a pipeline run is published to the DLQ. Run history on each pipeline still records the same error in Postgres.")
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>Time</th>
+								<th>Pipeline</th>
+								<th>RawEvent</th>
+								<th>Error</th>
+							</tr>
+						</thead>
+						<tbody id="pipeline-dlq-tbody">
+							for _, r := range d.Rows {
+								@PipelineDLQTableRow(r)
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+			@PipelineDLQLoadMore(d.NextCursor, d.HasMore, false)
+		}
 	}
 }

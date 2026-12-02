@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ThreeDotsLabs/watermill"
@@ -67,6 +69,91 @@ func (o *RedisOutbox) PublishDLQ(_ context.Context, pipelineName, rawEventID, er
 // QueueDepth returns approximate stream length for Health.
 func (o *RedisOutbox) QueueDepth(ctx context.Context) (int64, error) {
 	return o.rdb.XLen(ctx, outboxTopic).Result()
+}
+
+// DLQEntry is one failed pipeline run stored on the lynx.pipeline_dlq stream.
+type DLQEntry struct {
+	ID         string
+	UUID       string
+	Pipeline   string
+	RawEventID string
+	Error      string
+	Time       time.Time
+}
+
+// DLQDepth returns the approximate length of the pipeline DLQ stream.
+func (o *RedisOutbox) DLQDepth(ctx context.Context) (int64, error) {
+	return o.rdb.XLen(ctx, dlqTopic).Result()
+}
+
+// ListDLQ returns DLQ messages newest first. When beforeID is set, only
+// messages older than that Redis stream id are returned.
+func (o *RedisOutbox) ListDLQ(ctx context.Context, beforeID string, limit int) ([]DLQEntry, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	start := "+"
+	if beforeID != "" {
+		start = "(" + beforeID
+	}
+	msgs, err := o.rdb.XRevRangeN(ctx, dlqTopic, start, "-", int64(limit)).Result()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]DLQEntry, 0, len(msgs))
+	for _, m := range msgs {
+		entry, err := parseDLQStreamMessage(m)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, entry)
+	}
+	return out, nil
+}
+
+func parseDLQStreamMessage(m redis.XMessage) (DLQEntry, error) {
+	entry := DLQEntry{ID: m.ID, Time: streamIDTime(m.ID)}
+	msg, err := redisstream.DefaultMarshallerUnmarshaller{}.Unmarshal(streamValuesAsStrings(m.Values))
+	if err != nil {
+		entry.Error = "invalid dlq message: " + err.Error()
+		return entry, nil
+	}
+	entry.UUID = msg.UUID
+	var body struct {
+		Pipeline   string `json:"pipeline"`
+		RawEventID string `json:"raw_event_id"`
+		Error      string `json:"error"`
+	}
+	if err := sonic.Unmarshal(msg.Payload, &body); err != nil {
+		entry.Error = "invalid dlq payload: " + err.Error()
+		return entry, nil
+	}
+	entry.Pipeline = body.Pipeline
+	entry.RawEventID = body.RawEventID
+	entry.Error = body.Error
+	return entry, nil
+}
+
+func streamValuesAsStrings(values map[string]any) map[string]any {
+	out := make(map[string]any, len(values))
+	for k, v := range values {
+		switch t := v.(type) {
+		case []byte:
+			out[k] = string(t)
+		default:
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func streamIDTime(id string) time.Time {
+	ms, _, _ := strings.Cut(id, "-")
+	n, err := strconv.ParseInt(ms, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.UnixMilli(n).UTC()
 }
 
 // Close closes the publisher.
