@@ -59,6 +59,28 @@ jobs:
       - name: Test
         run: go tool task test
 
+  bdd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.4"
+          cache: true
+
+      - name: Go mod download
+        run: go mod download
+
+      # The harness starts ephemeral PostgreSQL/Redis containers via
+      # Docker and fails (not skips) when Docker is unavailable.
+      - name: BDD specs
+        env:
+          LYNX_BDD: "1"
+        run: go test ./tests/specs/... -count=1 -v -timeout 10m
+
   build:
     runs-on: ubuntu-latest
     steps:

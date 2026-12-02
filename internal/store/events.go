@@ -35,7 +35,12 @@ func (s *Store) InsertRawEventBatch(ctx context.Context, events []domevent.RawEv
 	err := s.withTx(ctx, func(tx *gen.Tx) error {
 		local := make([]domevent.BatchInsertResult, 0, len(events))
 		for _, re := range events {
-			row, err := tx.RawEvent.Create().
+			// Ignore() (ON CONFLICT DO UPDATE with each column set to
+			// itself) keeps the transaction usable when (source,
+			// external_id) already exists; a plain insert would abort it
+			// on Postgres and the lookup below could not run, while
+			// DO NOTHING would return no row for Ent to scan.
+			if err := tx.RawEvent.Create().
 				SetID(re.ID).
 				SetSource(re.Source).
 				SetExternalID(re.ExternalID).
@@ -45,29 +50,30 @@ func (s *Store) InsertRawEventBatch(ctx context.Context, events []domevent.RawEv
 				SetIcon(re.Icon).
 				SetOccurredAt(re.OccurredAt).
 				SetReceivedAt(re.ReceivedAt).
-				Save(ctx)
-			if err == nil {
-				payload := defMap(toDomainRaw(row))
-				if _, oerr := tx.OutboxMessage.Create().
-					SetID(uuid.NewString()).
-					SetRawEventID(row.ID).
-					SetPayload(payload).
-					Save(ctx); oerr != nil {
-					return oerr
-				}
-				local = append(local, domevent.BatchInsertResult{RawEvent: toDomainRaw(row), Created: true})
-				continue
-			}
-			if !gen.IsConstraintError(err) {
+				OnConflictColumns(rawevent.FieldSource, rawevent.FieldExternalID).
+				Ignore().
+				Exec(ctx); err != nil {
 				return err
 			}
-			existing, err := tx.RawEvent.Query().
+			row, err := tx.RawEvent.Query().
 				Where(rawevent.SourceEQ(re.Source), rawevent.ExternalIDEQ(re.ExternalID)).
 				Only(ctx)
 			if err != nil {
 				return err
 			}
-			local = append(local, domevent.BatchInsertResult{RawEvent: toDomainRaw(existing), Created: false})
+			if row.ID != re.ID {
+				local = append(local, domevent.BatchInsertResult{RawEvent: toDomainRaw(row), Created: false})
+				continue
+			}
+			payload := defMap(toDomainRaw(row))
+			if _, oerr := tx.OutboxMessage.Create().
+				SetID(uuid.NewString()).
+				SetRawEventID(row.ID).
+				SetPayload(payload).
+				Save(ctx); oerr != nil {
+				return oerr
+			}
+			local = append(local, domevent.BatchInsertResult{RawEvent: toDomainRaw(row), Created: true})
 		}
 		out = local
 		return nil
