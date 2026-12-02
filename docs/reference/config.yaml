@@ -1,5 +1,5 @@
 # Lynx runtime config template. Copy to lynx.yaml and adjust.
-listen: "0.0.0.0:8080"
+listen: "0.0.0.0:6123"
 # Do not port-forward this service to the public Internet without a TLS reverse proxy.
 trusted_proxies: []
 allowed_hosts: []
