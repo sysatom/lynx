@@ -580,16 +580,46 @@ type PipelineRunsRowsData struct {
 
 // NotificationRow is one in-app notification.
 type NotificationRow struct {
+	ID        string
 	Title     string
 	Body      string
 	Read      bool
 	CreatedAt time.Time
 }
 
+// NotifyChannelRow is a delivery channel shown on the notifications page.
+type NotifyChannelRow struct {
+	ID          string
+	Name        string
+	Kind        string
+	Summary     string
+	ConfigJSON  string
+	Enabled     bool
+	HasPassword bool
+}
+
 // NotificationsPageData is the notifications page model.
 type NotificationsPageData struct {
-	CSRFToken string
-	Rows      []NotificationRow
+	CSRFToken   string
+	Channels    []NotifyChannelRow
+	Rows        []NotificationRow
+	UnreadCount int
+}
+
+// NotifyKindLabel is a short display label for a channel kind.
+func NotifyKindLabel(kind string) string {
+	switch kind {
+	case "inapp":
+		return "In-app"
+	case "webhook":
+		return "Webhook"
+	case "ntfy":
+		return "ntfy"
+	case "email":
+		return "Email"
+	default:
+		return kind
+	}
 }
 
 // HealthErrorRow is one recent error-log entry shown on the health page.

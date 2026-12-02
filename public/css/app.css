@@ -1029,6 +1029,32 @@ a:hover {
   font-size: 12px;
 }
 
+.notice-head .notice-actions {
+  margin-left: auto;
+}
+
+.notice-item.is-unread {
+  box-shadow: inset 3px 0 0 var(--lynx-accent);
+}
+
+.section-block {
+  margin-top: 28px;
+}
+
+.section-header-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.section-header-row h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
 /* Auth and setup */
 
 .auth-card {

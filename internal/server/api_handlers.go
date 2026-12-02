@@ -1,12 +1,15 @@
 package server
 
 import (
+	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
+	"github.com/sysatom/lynx/pkg/notify"
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
@@ -75,23 +78,213 @@ func (a *App) handleNotificationsAPI(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"notifications": items})
 }
 
-func (a *App) handleSaveNotifyChannel(c fiber.Ctx) error {
-	var body struct {
-		Name    string `json:"name"`
-		Kind    string `json:"kind"`
-		Config  any    `json:"config"`
-		Enabled bool   `json:"enabled"`
+func (a *App) handleMarkNotificationRead(c fiber.Ctx) error {
+	ok, err := a.store.MarkNotificationRead(c.Context(), c.Params("id"))
+	if err != nil {
+		return err
 	}
+	if !ok {
+		return fiber.NewError(fiber.StatusNotFound, "notification not found")
+	}
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (a *App) handleMarkAllNotificationsRead(c fiber.Ctx) error {
+	n, err := a.store.MarkAllNotificationsRead(c.Context())
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"ok": true, "updated": n})
+}
+
+type notifyChannelBody struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+	Config  any    `json:"config"`
+	Enabled bool   `json:"enabled"`
+}
+
+func parseNotifyChannelBody(body notifyChannelBody) (id, name, kind string, cfg json.RawMessage, err error) {
+	name = strings.TrimSpace(body.Name)
+	kind = strings.TrimSpace(body.Kind)
+	id = strings.TrimSpace(body.ID)
+	if name == "" {
+		return "", "", "", nil, fiber.NewError(fiber.StatusBadRequest, "name required")
+	}
+	if !validNotifyKind(kind) {
+		return "", "", "", nil, fiber.NewError(fiber.StatusBadRequest, "kind must be inapp, webhook, ntfy, or email")
+	}
+	cfgMap, err := notifyConfigFromBody(kind, body.Config)
+	if err != nil {
+		return "", "", "", nil, err
+	}
+	cfg, err = sonic.Marshal(cfgMap)
+	if err != nil {
+		return "", "", "", nil, fiber.NewError(fiber.StatusBadRequest, "invalid config")
+	}
+	return id, name, kind, cfg, nil
+}
+
+func validNotifyKind(kind string) bool {
+	switch notify.ChannelKind(kind) {
+	case notify.KindInApp, notify.KindWebhook, notify.KindNtfy, notify.KindEmail:
+		return true
+	default:
+		return false
+	}
+}
+
+func notifyConfigFromBody(kind string, config any) (map[string]any, error) {
+	raw := []byte("{}")
+	if config != nil {
+		var err error
+		raw, err = sonic.Marshal(config)
+		if err != nil {
+			return nil, fiber.NewError(fiber.StatusBadRequest, "invalid config")
+		}
+	}
+	var cfgMap map[string]any
+	if err := sonic.Unmarshal(raw, &cfgMap); err != nil {
+		return nil, fiber.NewError(fiber.StatusBadRequest, "invalid config")
+	}
+	if cfgMap == nil {
+		cfgMap = map[string]any{}
+	}
+	return normalizeNotifyConfig(kind, cfgMap, config)
+}
+
+func configString(cfg map[string]any, key string) string {
+	v, _ := cfg[key].(string)
+	return strings.TrimSpace(v)
+}
+
+func normalizeNotifyConfig(kind string, cfg map[string]any, raw any) (map[string]any, error) {
+	switch notify.ChannelKind(kind) {
+	case notify.KindInApp:
+		return map[string]any{}, nil
+	case notify.KindWebhook:
+		if configString(cfg, "url") == "" {
+			return nil, fiber.NewError(fiber.StatusBadRequest, "webhook url required")
+		}
+		return map[string]any{"url": configString(cfg, "url")}, nil
+	case notify.KindNtfy:
+		if configString(cfg, "url") == "" || configString(cfg, "topic") == "" {
+			return nil, fiber.NewError(fiber.StatusBadRequest, "ntfy url and topic required")
+		}
+		return map[string]any{"url": configString(cfg, "url"), "topic": configString(cfg, "topic")}, nil
+	case notify.KindEmail:
+		if configString(cfg, "smtp") == "" || configString(cfg, "from") == "" || configString(cfg, "to") == "" {
+			return nil, fiber.NewError(fiber.StatusBadRequest, "email smtp, from, and to are required")
+		}
+		out := map[string]any{
+			"smtp":     configString(cfg, "smtp"),
+			"from":     configString(cfg, "from"),
+			"to":       configString(cfg, "to"),
+			"username": configString(cfg, "username"),
+			"password": "",
+		}
+		if v, ok := raw.(map[string]any); ok {
+			if pwd, ok := v["password"].(string); ok {
+				out["password"] = pwd
+			}
+		}
+		return out, nil
+	default:
+		return nil, fiber.NewError(fiber.StatusBadRequest, "kind must be inapp, webhook, ntfy, or email")
+	}
+}
+
+func redactNotifyConfig(kind string, cfg json.RawMessage) json.RawMessage {
+	if notify.ChannelKind(kind) != notify.KindEmail || len(cfg) == 0 {
+		return cfg
+	}
+	var m map[string]any
+	if err := sonic.Unmarshal(cfg, &m); err != nil || m == nil {
+		return cfg
+	}
+	if _, ok := m["password"]; ok {
+		m["password"] = ""
+	}
+	out, err := sonic.Marshal(m)
+	if err != nil {
+		return cfg
+	}
+	return out
+}
+
+func emailConfigPassword(cfg json.RawMessage) string {
+	var m map[string]any
+	if err := sonic.Unmarshal(cfg, &m); err != nil {
+		return ""
+	}
+	pwd, _ := m["password"].(string)
+	return pwd
+}
+
+func (a *App) handleListNotifyChannels(c fiber.Ctx) error {
+	items, err := a.store.ListNotifyChannels(c.Context())
+	if err != nil {
+		return err
+	}
+	out := make([]fiber.Map, 0, len(items))
+	for _, ch := range items {
+		out = append(out, fiber.Map{
+			"id":           ch.ID,
+			"name":         ch.Name,
+			"kind":         ch.Kind,
+			"config":       json.RawMessage(redactNotifyConfig(ch.Kind, ch.Config)),
+			"enabled":      ch.Enabled,
+			"has_password": emailConfigPassword(ch.Config) != "",
+		})
+	}
+	return c.JSON(fiber.Map{"channels": out})
+}
+
+func (a *App) handleSaveNotifyChannel(c fiber.Ctx) error {
+	var body notifyChannelBody
 	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
 	}
-	cfg, err := sonic.Marshal(body.Config)
+	id, name, kind, cfg, err := parseNotifyChannelBody(body)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid config")
-	}
-	if err := a.store.SaveNotifyChannel(c.Context(), "", body.Name, body.Kind, cfg, body.Enabled); err != nil {
 		return err
 	}
-	flog.Module("server").Info().Str("channel", body.Name).Str("kind", body.Kind).Bool("enabled", body.Enabled).Msg("notify channel saved")
+	if id != "" {
+		existing, err := a.store.GetNotifyChannel(c.Context(), id)
+		if err != nil {
+			return err
+		}
+		if existing == nil {
+			return fiber.NewError(fiber.StatusNotFound, "channel not found")
+		}
+		if notify.ChannelKind(kind) == notify.KindEmail && emailConfigPassword(cfg) == "" {
+			merged := map[string]any{}
+			if err := sonic.Unmarshal(cfg, &merged); err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, "invalid config")
+			}
+			merged["password"] = emailConfigPassword(existing.Config)
+			cfg, err = sonic.Marshal(merged)
+			if err != nil {
+				return fiber.NewError(fiber.StatusBadRequest, "invalid config")
+			}
+		}
+	}
+	if err := a.store.SaveNotifyChannel(c.Context(), id, name, kind, cfg, body.Enabled); err != nil {
+		return err
+	}
+	flog.Module("server").Info().Str("channel", name).Str("kind", kind).Bool("enabled", body.Enabled).Msg("notify channel saved")
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (a *App) handleDeleteNotifyChannel(c fiber.Ctx) error {
+	deleted, err := a.store.DeleteNotifyChannel(c.Context(), c.Params("id"))
+	if err != nil {
+		return err
+	}
+	if !deleted {
+		return fiber.NewError(fiber.StatusNotFound, "channel not found")
+	}
+	flog.Module("server").Info().Str("channel_id", c.Params("id")).Msg("notify channel deleted")
 	return c.JSON(fiber.Map{"ok": true})
 }

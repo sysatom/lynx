@@ -248,13 +248,39 @@ func (a *App) handleNotificationsPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	channels, err := a.store.ListNotifyChannels(c.Context())
+	if err != nil {
+		return err
+	}
 	rows := make([]views.NotificationRow, 0, len(items))
+	unread := 0
 	for _, n := range items {
 		rows = append(rows, views.NotificationRow{
-			Title: n.Title, Body: n.Body, Read: n.Read, CreatedAt: n.CreatedAt,
+			ID: n.ID, Title: n.Title, Body: n.Body, Read: n.Read, CreatedAt: n.CreatedAt,
+		})
+		if !n.Read {
+			unread++
+		}
+	}
+	channelRows := make([]views.NotifyChannelRow, 0, len(channels))
+	for _, ch := range channels {
+		redacted := views.RedactNotifyChannelConfig(ch.Kind, ch.Config)
+		channelRows = append(channelRows, views.NotifyChannelRow{
+			ID:          ch.ID,
+			Name:        ch.Name,
+			Kind:        ch.Kind,
+			Summary:     views.NotifyChannelSummary(ch.Kind, ch.Config),
+			ConfigJSON:  string(redacted),
+			Enabled:     ch.Enabled,
+			HasPassword: views.NotifyChannelHasPassword(ch.Kind, ch.Config),
 		})
 	}
-	return a.render(c, views.NotificationsPage(views.NotificationsPageData{CSRFToken: csrfFromLocals(c), Rows: rows}))
+	return a.render(c, views.NotificationsPage(views.NotificationsPageData{
+		CSRFToken:   csrfFromLocals(c),
+		Channels:    channelRows,
+		Rows:        rows,
+		UnreadCount: unread,
+	}))
 }
 
 func (a *App) handleHealthPage(c fiber.Ctx) error {

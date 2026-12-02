@@ -34,7 +34,11 @@ func (a *App) routes() {
 	api.Post("/pipelines/:name/enabled", a.requireSession, a.requireCSRF, a.handleSetPipelineEnabledAPI)
 	api.Delete("/pipelines/:name", a.requireSession, a.requireCSRF, a.handleDeletePipelineAPI)
 	api.Get("/notifications", a.requireSession, a.handleNotificationsAPI)
+	api.Post("/notifications/read-all", a.requireSession, a.requireCSRF, a.handleMarkAllNotificationsRead)
+	api.Post("/notifications/:id/read", a.requireSession, a.requireCSRF, a.handleMarkNotificationRead)
+	api.Get("/notify/channels", a.requireSession, a.handleListNotifyChannels)
 	api.Post("/notify/channels", a.requireSession, a.requireCSRF, a.handleSaveNotifyChannel)
+	api.Delete("/notify/channels/:id", a.requireSession, a.requireCSRF, a.handleDeleteNotifyChannel)
 
 	api.Get("/oauth/github/start", a.requireSession, a.requireCSRF, a.handleGitHubStart)
 	api.Get("/oauth/github/callback", a.handleGitHubCallback)

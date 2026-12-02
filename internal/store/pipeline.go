@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/sysatom/lynx/internal/store/ent/gen"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notification"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifychannel"
 	entpipeline "github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
 	entpipelinerun "github.com/sysatom/lynx/internal/store/ent/gen/pipelinerun"
 	"github.com/sysatom/lynx/pkg/pipeline"
@@ -205,26 +206,57 @@ type NotifyChannel struct {
 	Enabled bool
 }
 
-// SaveNotifyChannel upserts a channel.
+// SaveNotifyChannel creates a channel, or updates one when id is set.
+// A create that collides on name updates the existing row and keeps its id.
 func (s *Store) SaveNotifyChannel(ctx context.Context, id, name, kind string, config json.RawMessage, enabled bool) error {
-	if id == "" {
-		id = uuid.NewString()
-	}
 	cfg := payloadMap(config)
+	if id != "" {
+		return s.client.NotifyChannel.UpdateOneID(id).
+			SetName(name).
+			SetKind(kind).
+			SetConfig(cfg).
+			SetEnabled(enabled).
+			Exec(ctx)
+	}
 	return s.client.NotifyChannel.Create().
-		SetID(id).
+		SetID(uuid.NewString()).
 		SetName(name).
 		SetKind(kind).
 		SetConfig(cfg).
 		SetEnabled(enabled).
-		OnConflictColumns("name").
-		UpdateNewValues().
+		OnConflictColumns(notifychannel.FieldName).
+		Update(func(u *gen.NotifyChannelUpsert) {
+			u.SetKind(kind).SetConfig(cfg).SetEnabled(enabled)
+		}).
 		Exec(ctx)
+}
+
+// GetNotifyChannel loads one channel by id.
+func (s *Store) GetNotifyChannel(ctx context.Context, id string) (*NotifyChannel, error) {
+	row, err := s.client.NotifyChannel.Get(ctx, id)
+	if err != nil {
+		if gen.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &NotifyChannel{
+		ID: row.ID, Name: row.Name, Kind: row.Kind, Config: payloadRaw(row.Config), Enabled: row.Enabled,
+	}, nil
+}
+
+// DeleteNotifyChannel removes a channel by id and reports whether a row existed.
+func (s *Store) DeleteNotifyChannel(ctx context.Context, id string) (bool, error) {
+	n, err := s.client.NotifyChannel.Delete().Where(notifychannel.IDEQ(id)).Exec(ctx)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 // ListNotifyChannels lists channels.
 func (s *Store) ListNotifyChannels(ctx context.Context) ([]NotifyChannel, error) {
-	rows, err := s.client.NotifyChannel.Query().All(ctx)
+	rows, err := s.client.NotifyChannel.Query().Order(notifychannel.ByName()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -272,4 +304,18 @@ func (s *Store) ListNotifications(ctx context.Context, limit int) ([]Notificatio
 		out = append(out, Notification{ID: r.ID, Title: r.Title, Body: r.Body, Read: r.Read, CreatedAt: r.CreatedAt})
 	}
 	return out, nil
+}
+
+// MarkNotificationRead sets a notice as read and reports whether a row existed.
+func (s *Store) MarkNotificationRead(ctx context.Context, id string) (bool, error) {
+	n, err := s.client.Notification.Update().Where(notification.IDEQ(id)).SetRead(true).Save(ctx)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// MarkAllNotificationsRead marks every unread in-app notice as read.
+func (s *Store) MarkAllNotificationsRead(ctx context.Context) (int, error) {
+	return s.client.Notification.Update().Where(notification.ReadEQ(false)).SetRead(true).Save(ctx)
 }

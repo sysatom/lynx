@@ -156,30 +156,167 @@ templ StatBreakdownCard(title string, slices []StatSlice, severity bool) {
 	</section>
 }
 
-// NotificationsPage renders recent in-app notifications.
+// NotificationsPage renders notify channels and recent in-app notifications.
 templ NotificationsPage(d NotificationsPageData) {
 	@Layout("Notifications", d.CSRFToken, true, "notifications") {
-		@PageHeader("Notifications", "Notices delivered by pipeline notify actions.")
-		if len(d.Rows) == 0 {
-			@EmptyState("No notifications yet", "Notifications appear when a pipeline notify action delivers a notice.")
-		} else {
-			<ul class="notice-list">
-				for _, n := range d.Rows {
-					<li class="card notice-item">
-						<div class="card-body">
-							<div class="notice-head">
-								<h2>{ n.Title }</h2>
-								if !n.Read {
-									<span class="badge badge-new">New</span>
+		<div class="page-header-row">
+			@PageHeader("Notifications", "Delivery channels and notices from pipeline notify actions.")
+			<button class="btn btn-primary" type="button" onclick="lynxOpenCreateChannel()">New channel</button>
+		</div>
+		<section class="section-block" aria-labelledby="channels-heading">
+			<div class="section-header-row">
+				<h2 id="channels-heading">Channels</h2>
+			</div>
+			if len(d.Channels) == 0 {
+				<div class="empty-state">
+					<h2>No channels yet</h2>
+					<p>Add an in-app, webhook, ntfy, or email channel so pipeline notify actions can deliver notices.</p>
+					<p class="empty-state-action"><button class="btn btn-primary" type="button" onclick="lynxOpenCreateChannel()">Create channel</button></p>
+				</div>
+			} else {
+				<div class="card">
+					<div class="table-wrap">
+						<table class="table">
+							<thead>
+								<tr>
+									<th>Name</th>
+									<th>Kind</th>
+									<th>Destination</th>
+									<th>Status</th>
+									<th class="actions-col">Actions</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, ch := range d.Channels {
+									<tr>
+										<td class="cell-strong">{ ch.Name }</td>
+										<td><code class="code-chip">{ NotifyKindLabel(ch.Kind) }</code></td>
+										<td>{ ch.Summary }</td>
+										<td>
+											if ch.Enabled {
+												<span class="badge badge-success">Enabled</span>
+											} else {
+												<span class="badge badge-muted">Disabled</span>
+											}
+										</td>
+										<td class="actions-col">
+											<div class="row-actions">
+												<button class="btn btn-ghost btn-sm" type="button" data-channel-id={ ch.ID } data-channel-name={ ch.Name } data-channel-kind={ ch.Kind } data-channel-config={ ch.ConfigJSON } data-channel-enabled={ enabledAttr(ch.Enabled) } data-channel-has-password={ enabledAttr(ch.HasPassword) } onclick="lynxEditChannel(this)">Edit</button>
+												<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-channel-id={ ch.ID } data-channel-name={ ch.Name } onclick="lynxDeleteChannel(this)">Delete</button>
+											</div>
+										</td>
+									</tr>
 								}
-							</div>
-							<p>{ n.Body }</p>
-							<p class="notice-time"><time datetime={ FormatDateTimeAttr(n.CreatedAt) }>{ FormatDateTime(n.CreatedAt) }</time></p>
-						</div>
-					</li>
+							</tbody>
+						</table>
+					</div>
+				</div>
+			}
+		</section>
+		<section class="section-block" aria-labelledby="notices-heading">
+			<div class="section-header-row">
+				<h2 id="notices-heading">Notices</h2>
+				if d.UnreadCount > 0 {
+					<button id="mark-all-read" class="btn btn-ghost btn-sm" type="button" onclick="lynxMarkAllNotificationsRead(this)">Mark all as read</button>
 				}
-			</ul>
-		}
+			</div>
+			if len(d.Rows) == 0 {
+				@EmptyState("No notifications yet", "Notifications appear when a pipeline notify action delivers a notice.")
+			} else {
+				<ul class="notice-list">
+					for _, n := range d.Rows {
+						<li class={ noticeItemClass(n.Read) } data-notification-id={ n.ID }>
+							<div class="card-body">
+								<div class="notice-head">
+									<h2>{ n.Title }</h2>
+									if !n.Read {
+										<span class="badge badge-new">New</span>
+										<div class="notice-actions">
+											<button class="btn btn-ghost btn-sm" type="button" data-mark-read onclick="lynxMarkNotificationRead(this)">Mark as read</button>
+										</div>
+									}
+								</div>
+								<p>{ n.Body }</p>
+								<p class="notice-time"><time datetime={ FormatDateTimeAttr(n.CreatedAt) }>{ FormatDateTime(n.CreatedAt) }</time></p>
+							</div>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		<dialog id="channel-dialog" class="dialog" aria-labelledby="channel-dialog-title">
+			<div class="dialog-body">
+				<h2 id="channel-dialog-title">New channel</h2>
+				<form id="channel-form" onsubmit="return lynxSaveChannel(event)">
+					<input id="channel-id" type="hidden"/>
+					<div class="field">
+						<label class="field-label" for="channel-name">Name</label>
+						<input id="channel-name" class="input" type="text" required maxlength="128" placeholder="e.g. ntfy-alerts" autocomplete="off"/>
+						<p class="field-hint">Unique name. Pipeline notify steps can use this name or the channel id.</p>
+					</div>
+					<div class="field">
+						<label class="field-label" for="channel-kind">Kind</label>
+						<select id="channel-kind" class="input" onchange="lynxOnChannelKindChange(this)">
+							<option value="inapp">In-app</option>
+							<option value="webhook">Webhook</option>
+							<option value="ntfy">ntfy</option>
+							<option value="email">Email</option>
+						</select>
+					</div>
+					<div data-channel-kind-fields="inapp">
+						<p class="field-hint">Deliveries appear as notices on this page.</p>
+					</div>
+					<div data-channel-kind-fields="webhook" hidden>
+						<div class="field">
+							<label class="field-label" for="channel-webhook-url">URL</label>
+							<input id="channel-webhook-url" class="input mono" type="url" maxlength="2048" placeholder="https://example.com/hook" autocomplete="off"/>
+						</div>
+					</div>
+					<div data-channel-kind-fields="ntfy" hidden>
+						<div class="field">
+							<label class="field-label" for="channel-ntfy-url">Server URL</label>
+							<input id="channel-ntfy-url" class="input mono" type="url" maxlength="2048" placeholder="https://ntfy.sh" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-ntfy-topic">Topic</label>
+							<input id="channel-ntfy-topic" class="input mono" type="text" maxlength="256" placeholder="alerts" autocomplete="off"/>
+						</div>
+					</div>
+					<div data-channel-kind-fields="email" hidden>
+						<div class="field">
+							<label class="field-label" for="channel-email-smtp">SMTP host</label>
+							<input id="channel-email-smtp" class="input mono" type="text" maxlength="256" placeholder="smtp.example.com:587" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-email-from">From</label>
+							<input id="channel-email-from" class="input" type="text" maxlength="256" placeholder="lynx@example.com" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-email-to">To</label>
+							<input id="channel-email-to" class="input" type="text" maxlength="256" placeholder="ops@example.com" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-email-username">Username (optional)</label>
+							<input id="channel-email-username" class="input" type="text" maxlength="256" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-password">Password</label>
+							<input id="channel-password" class="input" type="password" maxlength="256" autocomplete="new-password"/>
+						</div>
+					</div>
+					<label class="check">
+						<input id="channel-enabled" type="checkbox" checked/>
+						<span>Enabled</span>
+					</label>
+					<div id="channel-form-error" class="alert alert-error" role="alert" hidden></div>
+					<div class="dialog-actions">
+						<button class="btn btn-ghost" type="button" onclick="lynxCloseChannelDialog()">Cancel</button>
+						<button id="channel-form-submit" class="btn btn-primary" type="submit">Save</button>
+					</div>
+				</form>
+			</div>
+		</dialog>
+		<script src="/static/js/notifications.js"></script>
 	}
 }
 
