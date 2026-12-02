@@ -171,6 +171,8 @@ func Init(cfg Config) {
 	stateMu.Lock()
 	defaultLvl = zerologLevel(cfg.Level)
 	l = zerolog.New(multi).With().Timestamp().Logger().Level(defaultLvl)
+	moduleLogs.Clear()
+	moduleLvls.Clear()
 	inited.Store(true)
 	for name, lvlStr := range cfg.ModuleLevel {
 		setModuleLevelLocked(name, lvlStr)
@@ -203,7 +205,8 @@ func GetLogger() zerolog.Logger {
 	return l
 }
 
-// Module returns a logger with the configured per-module log level.
+// Module returns a logger tagged with a module field carrying name, at
+// the configured per-module log level.
 func Module(name string) *zerolog.Logger {
 	if lgr, ok := moduleLogs.Load(name); ok {
 		if log, ok := lgr.(*zerolog.Logger); ok {
@@ -211,7 +214,7 @@ func Module(name string) *zerolog.Logger {
 		}
 	}
 	stateMu.RLock()
-	lg := l
+	lg := l.With().Str("module", name).Logger()
 	stateMu.RUnlock()
 	return &lg
 }
@@ -237,7 +240,7 @@ const (
 func setModuleLevelLocked(name, lvlStr string) {
 	lvl := zerologLevel(lvlStr)
 	moduleLvls.Store(name, lvl)
-	ml := l.Level(lvl)
+	ml := l.With().Str("module", name).Logger().Level(lvl)
 	moduleLogs.Store(name, &ml)
 }
 
