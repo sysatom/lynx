@@ -39,7 +39,7 @@ Until 1.0, prefer the correct foundation over compatibility shims. Domain names 
 * pkg must not import internal. Gate: `go test ./internal/server -run TestPkgMustNotImportInternal`.
 * Never write database query code outside `internal/store`.
 * Never edit generated Ent code under `internal/store/ent/gen`.
-* Persist RawEvent to PostgreSQL; Redis is for outbox delivery, not the sole event store.
+* Persist RawEvent to PostgreSQL; Redis is for outbox delivery and the pipeline DLQ, not the event store.
 * Cross-source side effects go through Pipeline actions, not ad-hoc handlers.
 * Never use `encoding/json` Marshal/Unmarshal — use `github.com/bytedance/sonic` (`json.RawMessage` from stdlib is allowed).
 * Never use `panic` outside initialization; never ignore errors.
@@ -63,6 +63,7 @@ go tool task ent
 * Build: `taskfile.yaml`
 * Lint: `revive.toml`
 * CI: `.github/workflows/build.yml`
+* Image publish: `.github/workflows/docker.yml`
 
 ## See also
 
