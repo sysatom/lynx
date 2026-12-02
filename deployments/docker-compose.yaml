@@ -1,3 +1,11 @@
+# Lynx self-hosted stack (PostgreSQL + Redis + Lynx).
+# From the repository root:
+#   export LYNX_MASTER_KEY=...   # 32+ byte secret, required
+#   docker compose -f deployments/docker-compose.yaml up -d --build
+# Listen is 0.0.0.0:6123 inside the container. Do not port-forward to the
+# public Internet without a TLS reverse proxy.
+# Config: docs/reference/config.compose.yaml (service hostnames, not localhost).
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -9,11 +17,44 @@ services:
       - "5432:5432"
     volumes:
       - lynx_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lynx -d lynx"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  lynx:
+    image: lynx:local
+    build:
+      context: ..
+      dockerfile: deployments/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "6123:6123"
+    environment:
+      LYNX_MASTER_KEY: ${LYNX_MASTER_KEY:?set LYNX_MASTER_KEY to a 32+ byte secret}
+    volumes:
+      - ../docs/reference/config.compose.yaml:/opt/app/lynx.yaml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:6123/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
 
 volumes:
   lynx_pg:

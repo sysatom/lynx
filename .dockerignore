@@ -1,0 +1,15 @@
+.git
+.github
+.agents
+.bin
+bin
+*.exe
+*.test
+*.out
+coverage.out
+.idea
+.vscode
+.env
+lynx.yaml
+node_modules
+specs-report.xml

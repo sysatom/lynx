@@ -1,0 +1,78 @@
+# Getting started
+
+Lynx is a LAN event hub. By default it listens on `0.0.0.0:6123`. Do not
+port-forward it to the public Internet without a TLS reverse proxy.
+
+You need PostgreSQL and Redis, a `lynx.yaml`, and `LYNX_MASTER_KEY` (32+
+bytes). The master key seals TOTP and OAuth secrets; keep it stable after
+setup. Rotating it invalidates those secrets. See
+[`docs/reference/config.yaml`](../reference/config.yaml) for the full
+template.
+
+## Run with Docker Compose
+
+`deployments/docker-compose.yaml` starts PostgreSQL, Redis, and the Lynx
+server image built from `deployments/Dockerfile`. The compose file mounts
+[`docs/reference/config.compose.yaml`](../reference/config.compose.yaml),
+which points Postgres and Redis at the compose service names.
+
+From the repository root (bash):
+
+```bash
+export LYNX_MASTER_KEY=dev-master-key-change-me-32bytes!!
+docker compose -f deployments/docker-compose.yaml up -d --build
+```
+
+PowerShell:
+
+```powershell
+$env:LYNX_MASTER_KEY = "dev-master-key-change-me-32bytes!!"
+docker compose -f deployments/docker-compose.yaml up -d --build
+```
+
+Compose fails to start Lynx if `LYNX_MASTER_KEY` is unset. To customize
+config, copy `docs/reference/config.compose.yaml` and point the Lynx
+service volume at your file.
+
+Build the server image on its own:
+
+```bash
+docker build -f deployments/Dockerfile -t lynx:local .
+```
+
+## Run the binary locally
+
+You can still start only the dependencies with Compose and run the
+server on the host (the default template uses `localhost` for Postgres
+and Redis):
+
+```bash
+docker compose -f deployments/docker-compose.yaml up -d postgres redis
+cp docs/reference/config.yaml lynx.yaml
+# set LYNX_MASTER_KEY, then:
+go run ./cmd/lynx --config lynx.yaml
+```
+
+The binary looks for `lynx.yaml` in the working directory unless you pass
+`--config`.
+
+## First-time setup
+
+Open `http://127.0.0.1:6123/app/setup` (or the host you published). Setup
+creates the single owner account, enrolls TOTP, prints recovery codes,
+and issues a bootstrap ingest token. Save all of those before you leave
+the page; the plaintext token is shown only once.
+
+Then sign in at `/app/login` with the password and a TOTP (or recovery)
+code. You can issue more ingest tokens later on the Auth page; see
+[Ingest and tokens](./ingest.md).
+
+If TOTP and recovery codes are lost, follow
+[break-glass auth reset](../developer-guide/break-glass.md).
+
+## The panel
+
+After sign-in the top navigation is Events, Stats, Pipelines,
+Notifications, Health, Auth, and OAuth. Health shows outbox and store
+counters; `/healthz` and `/readyz` are unauthenticated JSON probes used
+by the container health check.

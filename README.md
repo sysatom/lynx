@@ -10,15 +10,25 @@ Module: `github.com/sysatom/lynx`
 
 ## Quick start
 
+Docker Compose can run PostgreSQL, Redis, and the Lynx server (image from
+`deployments/Dockerfile`). Set a 32+ byte `LYNX_MASTER_KEY` first:
+
 ```bash
-docker compose -f deployments/docker-compose.yaml up -d
-cp docs/reference/config.yaml lynx.yaml
-# set a long secret:
-set LYNX_MASTER_KEY=dev-master-key-change-me-32bytes!!
-go run ./cmd/lynx -config lynx.yaml
+export LYNX_MASTER_KEY=dev-master-key-change-me-32bytes!!
+docker compose -f deployments/docker-compose.yaml up -d --build
 ```
 
-Open `http://127.0.0.1:6123/app/setup`, then `/app/login`.
+Or start only the dependencies and run the binary on the host:
+
+```bash
+docker compose -f deployments/docker-compose.yaml up -d postgres redis
+cp docs/reference/config.yaml lynx.yaml
+export LYNX_MASTER_KEY=dev-master-key-change-me-32bytes!!
+go run ./cmd/lynx --config lynx.yaml
+```
+
+Open `http://127.0.0.1:6123/app/setup`, then `/app/login`. Operator
+guides: [docs/user-guide](docs/user-guide/README.md).
 
 Ingest:
 

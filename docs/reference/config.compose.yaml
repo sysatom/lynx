@@ -1,0 +1,158 @@
+# Lynx runtime config for Docker Compose.
+# Mounted at /opt/app/lynx.yaml by deployments/docker-compose.yaml.
+# Postgres and Redis use compose service hostnames, not localhost.
+# Copy this file if you need a customized compose config.
+listen: "0.0.0.0:6123"
+# Do not port-forward this service to the public Internet without a TLS reverse proxy.
+trusted_proxies: []
+allowed_hosts: []
+
+postgres:
+  dsn: "postgres://lynx:lynx@postgres:5432/lynx?sslmode=disable"
+
+redis:
+  addr: "redis:6379"
+  password: ""
+  db: 0
+
+security:
+  master_key_env: "LYNX_MASTER_KEY"
+
+retention:
+  event_days: 60
+  # raw_events: no TTL (partition later)
+
+ingest:
+  max_body_bytes: 1048576
+  max_batch: 500
+  rate_per_minute: 600
+  max_payload_json: 262144
+
+panel:
+  default_days: 7
+
+action:
+  # http_request denies private/metadata IPs unless listed here.
+  http_allow_cidrs: []
+  http_allow_hosts: []
+  http_timeout: "10s"
+
+connectors:
+  # GitHub is the webhook exception: OAuth + webhook, no polling.
+  github:
+    enabled: false
+    client_id: ""
+    client_secret: ""
+    webhook_secret: ""
+    redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"
+  # Polling connectors. Credentials may use ${VAR} expansion.
+  # interval/backfill are durations; empty interval uses the connector
+  # default (floored at 30s), empty backfill means the first poll only
+  # establishes a silent baseline.
+  miniflux:
+    enabled: false
+    endpoint: "http://miniflux:8080"
+    api_key: "${LYNX_MINIFLUX_API_KEY}"
+    interval: "5m"
+    backfill: ""
+  transmission:
+    enabled: false
+    endpoint: "http://nas:9091"
+    username: ""
+    password: "${LYNX_TRANSMISSION_PASSWORD}"
+    interval: "1m"
+    backfill: ""
+  memos:
+    enabled: false
+    endpoint: "http://memos:5230"
+    token: "${LYNX_MEMOS_TOKEN}"
+    interval: "5m"
+    backfill: ""
+  gitea:
+    enabled: false
+    endpoint: "http://gitea:3000"
+    token: "${LYNX_GITEA_TOKEN}"
+    repos: ["owner/repo"]
+    interval: "5m"
+    backfill: ""
+  shiori:
+    enabled: false
+    endpoint: "http://shiori:8080"
+    username: "admin"
+    password: "${LYNX_SHIORI_PASSWORD}"
+    interval: "5m"
+    backfill: ""
+  karakeep:
+    enabled: false
+    endpoint: "http://karakeep:3000"
+    api_key: "${LYNX_KARAKEEP_API_KEY}"
+    interval: "5m"
+    backfill: ""
+  kanboard:
+    enabled: false
+    endpoint: "http://kanboard"
+    token: "${LYNX_KANBOARD_TOKEN}"
+    project_id: 1
+    interval: "5m"
+    backfill: ""
+  fireflyiii:
+    enabled: false
+    endpoint: "http://fireflyiii:8080"
+    token: "${LYNX_FIREFLYIII_TOKEN}"
+    interval: "5m"
+    backfill: ""
+  drone:
+    enabled: false
+    endpoint: "http://drone:80"
+    token: "${LYNX_DRONE_TOKEN}"
+    repos: ["owner/repo"]
+    interval: "1m"
+    backfill: ""
+  trilium:
+    enabled: false
+    endpoint: "http://trilium:8080"
+    token: "${LYNX_TRILIUM_TOKEN}"
+    interval: "5m"
+    backfill: ""
+  nocodb:
+    enabled: false
+    endpoint: "http://nocodb:8080"
+    token: "${LYNX_NOCODB_TOKEN}"
+    table_id: ""
+    view_id: ""
+    interval: "5m"
+    backfill: ""
+  uptimekuma:
+    # Reads the published status page's heartbeat feed (no API token).
+    enabled: false
+    endpoint: "http://uptimekuma:3001"
+    slug: "default"
+    interval: "1m"
+    backfill: ""
+  netalertx:
+    # Endpoint is the NetAlertX API server (GRAPHQL_PORT), not the web UI.
+    enabled: false
+    endpoint: "http://netalertx:20212"
+    token: "${LYNX_NETALERTX_TOKEN}"
+    interval: "1m"
+    backfill: ""
+  wakapi:
+    enabled: false
+    endpoint: "http://wakapi:3000"
+    api_key: "${LYNX_WAKAPI_API_KEY}"
+    interval: "1h"
+    backfill: ""
+
+mcp:
+  enabled: false
+
+log:
+  level: "info" # debug, info, warn, error, fatal, panic
+  caller: false
+  stack_trace: false
+  json_output: false
+  file_log: false
+  file_log_path: ""
+  # module_level: { server: "debug", outbox: "warn" }
+  # sampling: { burst: 100, period: 1 }
+  # rotation: { max_size: 100, max_age: 7, max_backups: 3, compress: true }
