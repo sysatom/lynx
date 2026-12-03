@@ -9,7 +9,7 @@ templ StatsPage(d StatsPageData) {
 	@Layout("Stats", d.CSRFToken, true, "stats") {
 		@PageHeader("Stats", "Event volume by time, type, source, and severity.")
 		if len(d.Rows) == 0 {
-			@EmptyState("No stats yet", "Rollups appear after events are ingested and aggregated.")
+			@EmptyState("No stats yet", "Stats are built from Events. Ingest events first with an Auth token or a connector in lynx.yaml, and this page will fill in.")
 		} else {
 			<div class="stat-grid">
 				<div class="card stat-card">
@@ -55,7 +55,7 @@ templ StatsPage(d StatsPageData) {
 									<tr>
 										<td class="event-time"><time datetime={ FormatDateTimeAttr(r.Bucket) }>{ FormatDateTime(r.Bucket) }</time></td>
 										<td><code class="code-chip">{ r.Type }</code></td>
-										<td>@SourceLabel(r.Source)</td>
+										<td>@SourceLabel(r.Source, "")</td>
 										<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
 										<td class="num">{ r.Count }</td>
 									</tr>
@@ -137,7 +137,7 @@ templ StatBreakdownCard(title string, slices []StatSlice, severity bool, source 
 			<h2>{ title }</h2>
 		</div>
 		if len(slices) == 0 {
-			<p class="muted">No data.</p>
+			<p class="muted">No events in this breakdown.</p>
 		} else {
 			<ul class="hbar-list">
 				for _, s := range slices {
@@ -145,7 +145,7 @@ templ StatBreakdownCard(title string, slices []StatSlice, severity bool, source 
 						if severity {
 							<span class="hbar-label"><span class={ SeverityClass(s.Label) }>{ s.Label }</span></span>
 						} else if source {
-							<span class="hbar-label" title={ s.Label }>@SourceLabel(s.Label)</span>
+							<span class="hbar-label" title={ s.Label }>@SourceLabel(s.Label, "")</span>
 						} else {
 							<span class="hbar-label" title={ s.Label }>{ s.Label }</span>
 						}
@@ -223,7 +223,7 @@ templ NotificationsPage(d NotificationsPageData) {
 				}
 			</div>
 			if len(d.Rows) == 0 {
-				@EmptyState("No notifications yet", "Notifications appear when a pipeline notify action delivers a notice.")
+				@EmptyState("No notifications yet", "Add a notify step to a pipeline. Leave the channel blank to deliver to this in-app inbox, or create a channel above. Notices from those runs will show up here.")
 			} else {
 				<ul class="notice-list">
 					for _, n := range d.Rows {
@@ -350,7 +350,7 @@ templ HealthPage(d HealthPageData) {
 		</div>
 		<h2>Recent errors</h2>
 		if len(d.RecentErrors) == 0 {
-			@EmptyState("No recent errors", "Errors recorded by the server log appear here.")
+			@EmptyState("No recent errors", "No action needed. If the server logs an error, it will be listed here.")
 		} else {
 			<div class="card">
 				<div class="table-wrap">

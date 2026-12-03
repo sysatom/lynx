@@ -520,7 +520,7 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 			</div>
 		</div>
 		if len(d.Rows) == 0 {
-			@EmptyState("No runs yet", "Runs appear after a matching RawEvent is ingested and the pipeline executes.")
+			@EmptyState("No runs yet", "Enable this pipeline, then ingest a RawEvent whose type matches the trigger. Runs will appear here after it executes.")
 		} else {
 			<div class="card">
 				<div class="table-wrap">

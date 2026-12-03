@@ -2033,7 +2033,7 @@ func PipelineRunsPage(d PipelineRunsPageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(d.Rows) == 0 {
-				templ_7745c5c3_Err = EmptyState("No runs yet", "Runs appear after a matching RawEvent is ingested and the pipeline executes.").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = EmptyState("No runs yet", "Enable this pipeline, then ingest a RawEvent whose type matches the trigger. Runs will appear here after it executes.").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

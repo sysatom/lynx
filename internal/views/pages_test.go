@@ -137,6 +137,9 @@ func TestEventsPage_ShowsEmptyStateWhenNoEvents(t *testing.T) {
 	require.NoError(t, EventsPage(EventsPageData{}).Render(context.Background(), &buf))
 	html := buf.String()
 	require.Contains(t, html, "No events yet")
+	require.Contains(t, html, "Create an ingest token on Auth")
+	require.Contains(t, html, "/api/v1/ingest/events")
+	require.Contains(t, html, "lynx.yaml")
 	require.NotContains(t, html, `id="events-tbody"`)
 }
 
@@ -161,6 +164,23 @@ func TestEventsPage_RendersSeverityBadgeAndTimestamp(t *testing.T) {
 	require.Contains(t, html, ">Source</th>")
 	require.NotContains(t, html, `class="event-icon"`)
 	require.NotContains(t, html, `>D</span>`)
+	require.NotContains(t, html, `class="source-link"`)
+}
+
+func TestEventsPage_LinksSourceWhenUpstreamURLPresent(t *testing.T) {
+	var buf bytes.Buffer
+	page := EventsPage(EventsPageData{Rows: []EventRow{{
+		ID: "e1", Source: "miniflux", Icon: "miniflux", Title: "Example", Type: "miniflux.entry.created",
+		Severity: "info", Status: "read", UpstreamURL: "https://example.com/1",
+	}}})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `class="source-name source-link"`)
+	require.Contains(t, html, `href="https://example.com/1"`)
+	require.Contains(t, html, `target="_blank"`)
+	require.Contains(t, html, `rel="noopener noreferrer"`)
+	require.Contains(t, html, `>miniflux</a>`)
+	require.Contains(t, html, `--source-icon:url(/static/img/sources/miniflux.svg)`)
 }
 
 func TestSourceDisplayNameAndMaskStyle(t *testing.T) {
@@ -275,6 +295,21 @@ func TestEventDetailPage_ShowsSourceWithIcon(t *testing.T) {
 		require.Contains(t, html, `class="source-name">docker</span>`)
 		require.NotContains(t, html, "<dt>Icon</dt>")
 		require.NotContains(t, html, `>D</span>`)
+		require.NotContains(t, html, `class="source-link"`)
+	})
+	t.Run("upstream url makes source a safe external link", func(t *testing.T) {
+		var buf bytes.Buffer
+		page := EventDetailPage(EventDetailData{
+			ID: "e1", Title: "Example", Source: "miniflux", Icon: "miniflux",
+			UpstreamURL: "https://example.com/1",
+		})
+		require.NoError(t, page.Render(context.Background(), &buf))
+		html := buf.String()
+		require.Contains(t, html, `class="source-name source-link"`)
+		require.Contains(t, html, `href="https://example.com/1"`)
+		require.Contains(t, html, `target="_blank"`)
+		require.Contains(t, html, `rel="noopener noreferrer"`)
+		require.Contains(t, html, `>miniflux</a>`)
 	})
 	t.Run("unknown source keeps its name", func(t *testing.T) {
 		var buf bytes.Buffer
@@ -446,6 +481,7 @@ func TestStatsPage_RendersChartsAndDetailsTable(t *testing.T) {
 	require.Contains(t, html, `--source-icon:url(/static/img/sources/miniflux.svg)`)
 	require.Contains(t, html, `class="source-name">miniflux</span>`)
 	require.NotContains(t, html, `>M</span>`)
+	require.NotContains(t, html, `class="source-link"`)
 }
 
 func TestStatsPage_ShowsEmptyStateWithoutCharts(t *testing.T) {
@@ -453,6 +489,8 @@ func TestStatsPage_ShowsEmptyStateWithoutCharts(t *testing.T) {
 	require.NoError(t, StatsPage(StatsPageData{}).Render(context.Background(), &buf))
 	html := buf.String()
 	require.Contains(t, html, "No stats yet")
+	require.Contains(t, html, "Stats are built from Events")
+	require.Contains(t, html, "Auth token")
 	require.NotContains(t, html, `class="chart-bars"`)
 	require.NotContains(t, html, "Total events")
 }
@@ -470,6 +508,7 @@ func TestHealthPage_RendersCounters(t *testing.T) {
 	require.Contains(t, html, ">10<")
 	require.Contains(t, html, ">9<")
 	require.Contains(t, html, "No recent errors")
+	require.Contains(t, html, "No action needed")
 }
 
 func TestHealthPage_RendersRecentErrors(t *testing.T) {
@@ -634,7 +673,10 @@ func TestPipelineEditorPage_MarksAdvancedAndVisualFieldsForLastEditWins(t *testi
 func TestPipelineRunsPage_ShowsEmptyStateWhenNoRuns(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, PipelineRunsPage(PipelineRunsPageData{Name: "disk-full"}).Render(context.Background(), &buf))
-	require.Contains(t, buf.String(), "No runs yet")
+	html := buf.String()
+	require.Contains(t, html, "No runs yet")
+	require.Contains(t, html, "Enable this pipeline")
+	require.Contains(t, html, "whose type matches the trigger")
 }
 
 func TestOAuthPage_ShowsDisabledStateWhenIntegrationOff(t *testing.T) {
@@ -719,6 +761,8 @@ func TestNotificationsPage_ShowsChannelManagement(t *testing.T) {
 	require.NoError(t, NotificationsPage(NotificationsPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &empty))
 	emptyHTML := empty.String()
 	require.Contains(t, emptyHTML, "No channels yet")
+	require.Contains(t, emptyHTML, "No notifications yet")
+	require.Contains(t, emptyHTML, "Add a notify step to a pipeline")
 	require.Contains(t, emptyHTML, `onclick="lynxOpenCreateChannel()"`)
 	require.Contains(t, emptyHTML, `id="channel-dialog"`)
 	require.Contains(t, emptyHTML, `value="inapp"`)

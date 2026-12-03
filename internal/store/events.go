@@ -105,6 +105,37 @@ func (s *Store) GetRawEvent(ctx context.Context, id string) (*domevent.RawEvent,
 	return &re, nil
 }
 
+// GetRawEvents loads the given ids. Missing rows are omitted.
+func (s *Store) GetRawEvents(ctx context.Context, ids []string) (map[string]domevent.RawEvent, error) {
+	out := make(map[string]domevent.RawEvent, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	seen := make(map[string]struct{}, len(ids))
+	uniq := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniq = append(uniq, id)
+	}
+	if len(uniq) == 0 {
+		return out, nil
+	}
+	rows, err := s.client.RawEvent.Query().Where(rawevent.IDIn(uniq...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.ID] = toDomainRaw(row)
+	}
+	return out, nil
+}
+
 // CountRawEvents returns row count.
 func (s *Store) CountRawEvents(ctx context.Context) (int64, error) {
 	n, err := s.client.RawEvent.Query().Count(ctx)

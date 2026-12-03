@@ -48,7 +48,7 @@ func StatsPage(d StatsPageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(d.Rows) == 0 {
-				templ_7745c5c3_Err = EmptyState("No stats yet", "Rollups appear after events are ingested and aggregated.").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = EmptyState("No stats yet", "Stats are built from Events. Ingest events first with an Auth token or a connector in lynx.yaml, and this page will fill in.").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -203,7 +203,7 @@ func StatsPage(d StatsPageData) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = SourceLabel(r.Source).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = SourceLabel(r.Source, "").Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -602,7 +602,7 @@ func StatBreakdownCard(title string, slices []StatSlice, severity bool, source b
 			return templ_7745c5c3_Err
 		}
 		if len(slices) == 0 {
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<p class=\"muted\">No data.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 49, "<p class=\"muted\">No events in this breakdown.</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -692,7 +692,7 @@ func StatBreakdownCard(title string, slices []StatSlice, severity bool, source b
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					templ_7745c5c3_Err = SourceLabel(s.Label).Render(ctx, templ_7745c5c3_Buffer)
+					templ_7745c5c3_Err = SourceLabel(s.Label, "").Render(ctx, templ_7745c5c3_Buffer)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
@@ -1052,7 +1052,7 @@ func NotificationsPage(d NotificationsPageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(d.Rows) == 0 {
-				templ_7745c5c3_Err = EmptyState("No notifications yet", "Notifications appear when a pipeline notify action delivers a notice.").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = EmptyState("No notifications yet", "Add a notify step to a pipeline. Leave the channel blank to deliver to this in-app inbox, or create a channel above. Notices from those runs will show up here.").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -1301,7 +1301,7 @@ func HealthPage(d HealthPageData) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			if len(d.RecentErrors) == 0 {
-				templ_7745c5c3_Err = EmptyState("No recent errors", "Errors recorded by the server log appear here.").Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = EmptyState("No recent errors", "No action needed. If the server logs an error, it will be listed here.").Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

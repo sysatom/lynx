@@ -16,7 +16,10 @@ import (
 // EventRow is a list row for the events table.
 type EventRow struct {
 	ID, Source, Icon, Title, Type, Severity, Status string
-	OccurredAt                                      time.Time
+	// UpstreamURL is a payload-derived http(s) link to the upstream
+	// object, or empty when the event has no usable link.
+	UpstreamURL string
+	OccurredAt  time.Time
 }
 
 // SourceIconMaskStyle is the inline CSS that paints the monochrome
@@ -153,14 +156,17 @@ func EventPageLinks(f EventFilter, page, totalPages int) []EventPageLink {
 
 // EventDetailData is the single-event page model.
 type EventDetailData struct {
-	CSRFToken  string
-	ID         string
-	Title      string
-	Type       string
-	Severity   string
-	Source     string
-	Icon       string
-	RawEventID string
+	CSRFToken string
+	ID        string
+	Title     string
+	Type      string
+	Severity  string
+	Source    string
+	Icon      string
+	// UpstreamURL is a payload-derived http(s) link to the upstream
+	// object, or empty when the event has no usable link.
+	UpstreamURL string
+	RawEventID  string
 	// Payload is the RawEvent payload, pretty-printed for display;
 	// empty when the RawEvent no longer exists.
 	Payload    string

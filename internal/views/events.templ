@@ -2,10 +2,15 @@ package views
 
 // SourceLabel shows the monochrome source SVG next to the source name.
 // The graphic is decorative; the name (or the fallback icon label) stays visible.
-templ SourceLabel(source string) {
+// href is a validated upstream http(s) URL, or empty to keep the name plain text.
+templ SourceLabel(source string, href string) {
 	<span class="source-with-icon">
 		<span class="source-icon" style={ SourceIconMaskStyle(source) } aria-hidden="true"></span>
-		<span class="source-name">{ SourceDisplayName(source) }</span>
+		if href != "" {
+			<a class="source-name source-link" href={ templ.URL(href) } target="_blank" rel="noopener noreferrer">{ SourceDisplayName(source) }</a>
+		} else {
+			<span class="source-name">{ SourceDisplayName(source) }</span>
+		}
 	</span>
 }
 
@@ -13,7 +18,7 @@ templ SourceLabel(source string) {
 // HTMX results fragment.
 templ EventTableRow(r EventRow) {
 	<tr class={ EventRowClass(r.Status) }>
-		<td class="event-source">@SourceLabel(r.Source)</td>
+		<td class="event-source">@SourceLabel(r.Source, r.UpstreamURL)</td>
 		<td class="event-title">
 			<a class="event-link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a>
 			if r.Status == "unread" {
@@ -136,7 +141,7 @@ templ EventsResults(d EventsPageData) {
 		if d.Filter.IsActive() {
 			@EmptyState("No events match your filters", "Try a different search, or clear the filters to see every event.")
 		} else {
-			@EmptyState("No events yet", "Events appear here after exporters or agents ingest RawEvents with an ingest token.")
+			@EmptyState("No events yet", "Create an ingest token on Auth and POST to /api/v1/ingest/events, or enable a connector in lynx.yaml. GitHub arrives through webhooks on the OAuth page.")
 		}
 	} else {
 		<div class="card">
@@ -196,7 +201,7 @@ templ EventDetailPage(d EventDetailData) {
 					</div>
 					<div>
 						<dt>Source</dt>
-						<dd>@SourceLabel(d.Source)</dd>
+						<dd>@SourceLabel(d.Source, d.UpstreamURL)</dd>
 					</div>
 					<div>
 						<dt>RawEvent</dt>

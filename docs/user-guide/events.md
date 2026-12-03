@@ -11,6 +11,16 @@ empty source uses the generic `event` mark; the source name stays
 visible beside the icon (an empty source shows the fallback label
 `event`).
 
+When the RawEvent payload already contains a specific upstream http(s)
+address (the article, issue, pull request, task page, and similar), the
+Source name on the list and detail pages is a link that opens that page
+in a new tab. Sources without a usable URL stay plain text. Stats
+aggregations are not linked: they are not a single event.
+
+An empty Events list explains the next step: create an ingest token on
+Auth and POST to `/api/v1/ingest/events`, or enable a connector in
+`lynx.yaml`.
+
 Use the page filters to narrow by search text, type, source, severity, or
 read status. Unread Events show a **New** badge. Event status can be
 marked read through `POST /api/v1/events/:id/read`.
