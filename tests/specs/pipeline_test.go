@@ -43,7 +43,7 @@ func (e *bddEnv) getHTML(sess *session, path string) (int, string) {
 
 func (e *bddEnv) waitForPipelineRunStatus(sess *session, name, label string) {
 	Eventually(func() string {
-		status, body := e.getHTML(sess, "/pipelines/"+name+"/runs")
+		status, body := e.getHTML(sess, "/app/pipelines/"+name+"/runs")
 		if status != http.StatusOK {
 			return ""
 		}
@@ -53,7 +53,7 @@ func (e *bddEnv) waitForPipelineRunStatus(sess *session, name, label string) {
 }
 
 func (e *bddEnv) dlqListsPipeline(sess *session, name string) bool {
-	status, body := e.getHTML(sess, "/pipeline-dlq")
+	status, body := e.getHTML(sess, "/app/pipeline-dlq")
 	Expect(status).To(Equal(http.StatusOK), "dlq page: %s", body)
 	return strings.Contains(body, name)
 }
