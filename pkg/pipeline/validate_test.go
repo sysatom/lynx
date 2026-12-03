@@ -102,3 +102,16 @@ func TestValidateSteps_SetAndConditionRules(t *testing.T) {
 		require.Contains(t, err.Error(), "only valid when on_false is goto")
 	})
 }
+
+func TestValidateSteps_StepErrorPointsAtIndex(t *testing.T) {
+	err := ValidateSteps([]Step{
+		{Name: "ok", Action: ActionNotify, Config: mustConfig(t, NotifyConfig{})},
+		{Name: "if-down", Action: ActionCondition, Config: mustConfig(t, ConditionConfig{})},
+	})
+	require.Error(t, err)
+	var stepErr *StepError
+	require.ErrorAs(t, err, &stepErr)
+	require.Equal(t, 1, stepErr.Index)
+	require.Equal(t, "if-down", stepErr.Name)
+	require.Contains(t, stepErr.Error(), "when is required")
+}

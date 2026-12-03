@@ -1,12 +1,15 @@
 package server
 
 import (
+	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/internal/views"
+	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
@@ -31,6 +34,19 @@ func (a *App) handlePipelineEditorPage(c fiber.Ctx) error {
 		}
 		steps = append(steps, view)
 	}
+	until := time.Now().UTC()
+	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
+	recent, err := a.store.ListEvents(c.Context(), event.ListEventsQuery{Since: since, Until: until, Limit: 50})
+	if err != nil {
+		return err
+	}
+	tryEvents := make([]views.PipelineTryEvent, 0, len(recent))
+	for _, ev := range recent {
+		tryEvents = append(tryEvents, views.PipelineTryEvent{
+			EventID: ev.ID, RawEventID: ev.RawEventID, Title: ev.Title,
+			Type: ev.Type, Source: ev.Source, OccurredAt: ev.OccurredAt,
+		})
+	}
 	return a.render(c, views.PipelineEditorPage(views.PipelineEditorData{
 		CSRFToken:      csrfFromLocals(c),
 		Name:           def.Name,
@@ -38,6 +54,7 @@ func (a *App) handlePipelineEditorPage(c fiber.Ctx) error {
 		TriggerType:    def.Trigger.Type,
 		Steps:          steps,
 		DefinitionJSON: string(defJSON),
+		RecentEvents:   tryEvents,
 	}))
 }
 
@@ -117,19 +134,49 @@ func prettyJSON(raw []byte) string {
 
 const pipelineRunsPageLimit = 50
 
-func (a *App) listPipelineRunsPage(c fiber.Ctx, name string, cursorTime *time.Time, cursorID string) ([]views.PipelineRunRow, string, bool, error) {
-	items, err := a.store.ListPipelineRuns(c.Context(), name, cursorTime, cursorID, pipelineRunsPageLimit)
+func normalizePipelineRunStatus(v string) pipeline.RunStatus {
+	status := pipeline.RunStatus(strings.TrimSpace(v))
+	switch status {
+	case pipeline.RunStatusOK, pipeline.RunStatusFailed, pipeline.RunStatusStopped:
+		return status
+	default:
+		return ""
+	}
+}
+
+func (a *App) eventIDsByRawEvent(ctx context.Context, rawIDs []string) (map[string]string, error) {
+	events, err := a.store.GetEventsByRawIDs(ctx, rawIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(events))
+	for raw, ev := range events {
+		out[raw] = ev.ID
+	}
+	return out, nil
+}
+
+func (a *App) listPipelineRunsPage(c fiber.Ctx, name string, status pipeline.RunStatus, cursorTime *time.Time, cursorID string) ([]views.PipelineRunRow, string, bool, error) {
+	items, err := a.store.ListPipelineRuns(c.Context(), name, status, cursorTime, cursorID, pipelineRunsPageLimit)
+	if err != nil {
+		return nil, "", false, err
+	}
+	rawIDs := make([]string, 0, len(items))
+	for _, run := range items {
+		rawIDs = append(rawIDs, run.RawEventID)
+	}
+	eventIDs, err := a.eventIDsByRawEvent(c.Context(), rawIDs)
 	if err != nil {
 		return nil, "", false, err
 	}
 	rows := make([]views.PipelineRunRow, 0, len(items))
 	for _, run := range items {
 		rows = append(rows, views.PipelineRunRow{
-			ID: run.ID, RawEventID: run.RawEventID, Status: run.Status,
-			Error: run.Error, CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt,
+			ID: run.ID, Pipeline: name, RawEventID: run.RawEventID, EventID: eventIDs[run.RawEventID],
+			Status: run.Status, Error: run.Error, CreatedAt: run.CreatedAt, FinishedAt: run.FinishedAt,
 		})
 	}
-	next, hasMore := views.NextCursorFromRunRows(name, rows, pipelineRunsPageLimit)
+	next, hasMore := views.NextCursorFromRunRows(name, rows, pipelineRunsPageLimit, status)
 	return rows, next, hasMore, nil
 }
 
@@ -142,7 +189,8 @@ func (a *App) handlePipelineRunsPage(c fiber.Ctx) error {
 	if def == nil {
 		return fiber.NewError(fiber.StatusNotFound, "pipeline not found")
 	}
-	rows, next, hasMore, err := a.listPipelineRunsPage(c, name, nil, "")
+	status := normalizePipelineRunStatus(c.Query("status"))
+	rows, next, hasMore, err := a.listPipelineRunsPage(c, name, status, nil, "")
 	if err != nil {
 		return err
 	}
@@ -154,6 +202,7 @@ func (a *App) handlePipelineRunsPage(c fiber.Ctx) error {
 	return a.render(c, views.PipelineRunsPage(views.PipelineRunsPageData{
 		CSRFToken: csrfFromLocals(c),
 		Name:      name,
+		Status:    status,
 		Rows:      rows,
 		Summary: views.RunSummary{
 			Total: summary.Total, Successful: summary.Successful, Failed: summary.Failed, Stopped: summary.Stopped,
@@ -172,6 +221,7 @@ func (a *App) handlePipelineRunsRows(c fiber.Ctx) error {
 	if def == nil {
 		return fiber.NewError(fiber.StatusNotFound, "pipeline not found")
 	}
+	status := normalizePipelineRunStatus(c.Query("status"))
 	cursorID := c.Query("cursor_id")
 	cursorTimeRaw := c.Query("cursor_time")
 	if cursorID == "" || cursorTimeRaw == "" {
@@ -185,7 +235,7 @@ func (a *App) handlePipelineRunsRows(c fiber.Ctx) error {
 		}
 	}
 	ct := cursorTime.UTC()
-	rows, next, hasMore, err := a.listPipelineRunsPage(c, name, &ct, cursorID)
+	rows, next, hasMore, err := a.listPipelineRunsPage(c, name, status, &ct, cursorID)
 	if err != nil {
 		return err
 	}
@@ -198,10 +248,7 @@ func (a *App) handlePipelineRunsRows(c fiber.Ctx) error {
 }
 
 func validatePipelineSteps(def pipeline.Definition) error {
-	if err := pipeline.ValidateSteps(def.Steps); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	}
-	return nil
+	return pipeline.ValidateSteps(def.Steps)
 }
 
 // handleCreatePipelineAPI creates a pipeline only when the name is free;
@@ -308,10 +355,19 @@ func (a *App) listPipelineDLQPage(c fiber.Ctx, beforeID string) ([]views.Pipelin
 	if hasMore {
 		entries = entries[:pipelineDLQPageLimit]
 	}
+	rawIDs := make([]string, 0, len(entries))
+	for _, e := range entries {
+		rawIDs = append(rawIDs, e.RawEventID)
+	}
+	eventIDs, err := a.eventIDsByRawEvent(c.Context(), rawIDs)
+	if err != nil {
+		return nil, "", false, err
+	}
 	rows := make([]views.PipelineDLQRow, 0, len(entries))
 	for _, e := range entries {
 		rows = append(rows, views.PipelineDLQRow{
-			ID: e.ID, Pipeline: e.Pipeline, RawEventID: e.RawEventID, Error: e.Error, Time: e.Time,
+			ID: e.ID, Pipeline: e.Pipeline, RawEventID: e.RawEventID, EventID: eventIDs[e.RawEventID],
+			Error: e.Error, Time: e.Time,
 		})
 	}
 	next := ""

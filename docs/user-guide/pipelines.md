@@ -45,9 +45,40 @@ then open the editor to set the trigger and steps.
   Combined with `condition` + `goto`, this is enough for a simple
   then/else branch without nested graphs.
 
-Save from the editor. The list can pause, resume, or delete a pipeline.
+Save from the editor. If a step is missing a required field or fails
+validation, the editor highlights that step and scrolls to it, in
+addition to the error at the top of the page. The list can pause,
+resume, or delete a pipeline.
+
+### Try a run in the editor
+
+The editor can try the **current unsaved** definition against a sample
+event, without waiting for a real ingest.
+
+- Choose a recent RawEvent from the panel time window, or paste a JSON
+  payload (with optional type, source, and title).
+- Run from the start **through** a chosen step, or run **only** that
+  step (earlier steps still run first so `set` variables are available,
+  but they are not delivered).
+- The result shows rendered templates, condition true/false, the HTTP
+  request that would be sent, and any error. Nothing is written to run
+  history or the DLQ.
+- By default, `notify` is not delivered and `http_request` is not sent.
+  The private-network policy is still applied to a rendered URL, so a
+  blocked address fails the try the same way a real run would. A **Live
+  delivery** checkbox actually sends notify and HTTP; it is off by
+  default and warns that the side effects are real. Allowed private
+  destinations still require `action.http_allow_cidrs` or
+  `action.http_allow_hosts`.
+
+## Runs and dead letters
+
 **Runs** shows recent executions, including `stopped` runs and their
-reasons.
+reasons. The page can be narrowed with `?status=ok`, `?status=failed`,
+or `?status=stopped`; the summary counters still cover every recorded
+run. RawEvent ids on the list (and on **Dead letters**) link to the
+Event detail page when that Event is still retained. If the Event has
+been deleted, the id stays plain text rather than becoming a dead link.
 
 Failed runs are also published to the Redis stream `lynx.pipeline_dlq`.
 There is no consumer; the stream is an inspection queue. **Dead letters**
@@ -55,13 +86,18 @@ on the Pipelines page lists those messages (time, pipeline, RawEvent id,
 and error). The same error text is still stored on the run history in
 Postgres. A `stopped` run is not published to the DLQ.
 
-**Retry** runs that named pipeline against the stored RawEvent, even if
-the pipeline is currently disabled or its trigger would not match. A
-successful retry (including a deliberate stop) removes the message from
-the stream. A failed retry writes a new DLQ entry with the new error,
-then deletes the old one, so the failure is not silently dropped.
-**Delete** removes one message; **Clear all** empties the stream. Missing
-pipelines or RawEvents leave the DLQ row in place.
+**Retry** (on a failed run, or on a dead letter) loads the **current**
+definition with `GetPipelineByName` and runs it against the stored
+RawEvent with `RunDefinition`, even if the pipeline is currently
+disabled or its trigger would not match. It does not replay a snapshot
+of the definition from when the run failed. A successful retry from the
+DLQ (including a deliberate stop) removes the message from the stream.
+A failed DLQ retry writes a new DLQ entry with the new error, then
+deletes the old one, so the failure is not silently dropped. Retrying
+from the Runs page records the new outcome on the same run id and does
+not change the DLQ stream. **Delete** removes one DLQ message;
+**Clear all** empties the stream. Missing pipelines or RawEvents leave
+the DLQ row in place.
 
 The stream is trimmed automatically. Defaults are
 `retention.pipeline_dlq_maxlen: 1000` and

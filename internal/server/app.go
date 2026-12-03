@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -209,7 +210,14 @@ func (a *App) retentionLoop(ctx context.Context) {
 // errors instead of logging them, so server errors land here once.
 func jsonError(c fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
-	if e, ok := err.(*fiber.Error); ok {
+	payload := fiber.Map{"error": err.Error()}
+	var stepErr *pipeline.StepError
+	if errors.As(err, &stepErr) {
+		code = fiber.StatusBadRequest
+		payload["error"] = stepErr.Error()
+		payload["step_index"] = stepErr.Index
+		payload["step_name"] = stepErr.Name
+	} else if e, ok := err.(*fiber.Error); ok {
 		code = e.Code
 	}
 	if code >= fiber.StatusInternalServerError {
@@ -221,7 +229,7 @@ func jsonError(c fiber.Ctx, err error) error {
 			Str("method", c.Method()).Str("path", c.Path()).Int("status", code).
 			Msg("http handler rejected")
 	}
-	return c.Status(code).JSON(fiber.Map{"error": err.Error()})
+	return c.Status(code).JSON(payload)
 }
 
 func newID() string { return uuid.NewString() }

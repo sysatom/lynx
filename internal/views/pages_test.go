@@ -629,7 +629,8 @@ func TestPipelineRunsPage_RendersSummaryAndRunError(t *testing.T) {
 	page := PipelineRunsPage(PipelineRunsPageData{
 		Name: "disk-full", Summary: RunSummary{Total: 2, Successful: 1, Failed: 1},
 		Rows: []PipelineRunRow{{
-			ID: "re1:disk-full", RawEventID: "re1", Status: pipeline.RunStatusFailed,
+			ID: "re1:disk-full", Pipeline: "disk-full", RawEventID: "re1", EventID: "ev-1",
+			Status: pipeline.RunStatusFailed,
 			Error: "step notify-me: boom", CreatedAt: finished.Add(-time.Second), FinishedAt: &finished,
 		}},
 	})
@@ -641,6 +642,10 @@ func TestPipelineRunsPage_RendersSummaryAndRunError(t *testing.T) {
 	require.Contains(t, html, `class="badge badge-error"`)
 	require.Contains(t, html, `href="/app/pipelines/disk-full"`)
 	require.Contains(t, html, `id="pipeline-runs-tbody"`)
+	require.Contains(t, html, `href="/app/events/ev-1"`)
+	require.Contains(t, html, "Retry with current definition")
+	require.Contains(t, html, `name="status"`)
+	require.Contains(t, html, `id="pipeline-runs-status"`)
 }
 
 func TestPipelineRunsPage_ShowsLoadMoreWithCursorWhenFullPage(t *testing.T) {
@@ -648,7 +653,7 @@ func TestPipelineRunsPage_ShowsLoadMoreWithCursorWhenFullPage(t *testing.T) {
 	rows := []PipelineRunRow{{
 		ID: "re1:disk-full", RawEventID: "re1", Status: pipeline.RunStatusOK, CreatedAt: created,
 	}}
-	next, hasMore := NextCursorFromRunRows("disk-full", rows, 1)
+	next, hasMore := NextCursorFromRunRows("disk-full", rows, 1, "")
 	require.True(t, hasMore)
 	require.Contains(t, next, "/app/pipelines/disk-full/runs/rows?")
 	require.Contains(t, next, "cursor_id=re1%3Adisk-full")
@@ -848,7 +853,7 @@ func TestPipelineDLQPage_RendersEntriesAndRunsLink(t *testing.T) {
 	page := PipelineDLQPage(PipelineDLQPageData{
 		Depth: 1,
 		Rows: []PipelineDLQRow{{
-			ID: "1733126400000-0", Pipeline: "disk-full", RawEventID: "re-1",
+			ID: "1733126400000-0", Pipeline: "disk-full", RawEventID: "re-1", EventID: "ev-9",
 			Error: "webhook 502", Time: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC),
 		}},
 	})
@@ -858,6 +863,7 @@ func TestPipelineDLQPage_RendersEntriesAndRunsLink(t *testing.T) {
 	require.Contains(t, html, "disk-full")
 	require.Contains(t, html, `href="/app/pipelines/disk-full/runs"`)
 	require.Contains(t, html, "re-1")
+	require.Contains(t, html, `href="/app/events/ev-9"`)
 	require.Contains(t, html, "webhook 502")
 	require.Contains(t, html, "lynxRetryDLQ")
 	require.Contains(t, html, "lynxDeleteDLQ")
@@ -875,4 +881,71 @@ func TestPipelineDLQPage_ShowsLoadMoreWithCursor(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, "Load more")
 	require.Contains(t, html, "/app/pipeline-dlq/rows?cursor=1733126400000-0")
+}
+
+func TestPipelineRunsPage_StatusFilterAndMissingEvent(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineRunsPage(PipelineRunsPageData{
+		Name: "disk-full", Status: pipeline.RunStatusFailed,
+		Rows: []PipelineRunRow{{
+			ID: "re2:disk-full", Pipeline: "disk-full", RawEventID: "re2",
+			Status: pipeline.RunStatusFailed,
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `<option value="failed" selected>`)
+	require.Contains(t, html, `href="/app/pipelines/disk-full"`)
+	require.Contains(t, html, `>re2</code>`)
+	require.NotContains(t, html, "/app/events/")
+	require.Contains(t, html, "Retry with current definition")
+}
+
+func TestPipelineRunsPage_ShowsNoMatchStateWhenFilteredAndEmpty(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineRunsPage(PipelineRunsPageData{Name: "disk-full", Status: pipeline.RunStatusOK, Summary: RunSummary{Total: 3, Failed: 3}})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "No runs match this status")
+	require.NotContains(t, html, "No runs yet")
+}
+
+func TestPipelineEditorPage_RendersTryRunControls(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineEditorPage(PipelineEditorData{
+		Name: "disk-full", Enabled: true, TriggerType: "docker.health",
+		RecentEvents: []PipelineTryEvent{{
+			EventID: "ev-1", RawEventID: "re-1", Title: "Disk full", Type: "docker.health", Source: "docker",
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `id="pipeline-try-event"`)
+	require.Contains(t, html, `value="re-1"`)
+	require.Contains(t, html, `id="pipeline-try-payload"`)
+	require.Contains(t, html, `id="pipeline-try-deliver"`)
+	require.Contains(t, html, "Live delivery")
+	require.Contains(t, html, "lynxTryPipeline")
+}
+
+func TestPipelineDLQPage_LeavesRawEventUnlinkedWhenEventMissing(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelineDLQPage(PipelineDLQPageData{
+		Depth: 1,
+		Rows: []PipelineDLQRow{{
+			ID: "1-0", Pipeline: "disk-full", RawEventID: "re-gone",
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, ">re-gone</code>")
+	require.NotContains(t, html, "/app/events/")
+	require.Contains(t, html, `href="/app/pipelines/disk-full/runs"`)
+}
+
+func TestEventURL(t *testing.T) {
+	require.Equal(t, "/app/events/ev-1", EventURL("ev-1"))
+	require.Empty(t, EventURL(""))
+	require.Equal(t, "/app/pipelines/disk-full/runs?status=failed", PipelineRunsPageURL("disk-full", pipeline.RunStatusFailed))
+	require.Equal(t, "/app/pipelines/disk-full/runs", PipelineRunsPageURL("disk-full", ""))
 }

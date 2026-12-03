@@ -28,6 +28,32 @@ func decodeStepConfig(raw []byte, dest any) error {
 	return sonic.Unmarshal(raw, dest)
 }
 
+// StepError is a validation error that points at one pipeline step so the
+// editor can scroll to it. Index is 0-based.
+type StepError struct {
+	Index int
+	Name  string
+	Msg   string
+}
+
+func (e *StepError) Error() string {
+	if e == nil {
+		return "step error"
+	}
+	label := e.Name
+	if label == "" {
+		label = fmt.Sprintf("%d", e.Index+1)
+	}
+	if e.Msg == "" {
+		return "step " + label
+	}
+	return "step " + label + ": " + e.Msg
+}
+
+func stepErrorf(step Step, index int, format string, args ...any) *StepError {
+	return &StepError{Index: index, Name: step.Name, Msg: fmt.Sprintf(format, args...)}
+}
+
 // ValidateVarName reports whether name may be assigned by a set step.
 func ValidateVarName(name string) error {
 	if name == "" {
@@ -48,7 +74,7 @@ func ValidateVarName(name string) error {
 func ValidateSteps(steps []Step) error {
 	for i, step := range steps {
 		if !KnownAction(step.Action) {
-			return fmt.Errorf("step %s: unknown action %q", stepLabel(step, i), step.Action)
+			return stepErrorf(step, i, "unknown action %q", step.Action)
 		}
 		if err := validateStepConfig(steps, i, step); err != nil {
 			return err
@@ -77,10 +103,10 @@ func validateStepConfig(steps []Step, i int, step Step) error {
 func validateSetConfig(step Step, i int) error {
 	var cfg SetConfig
 	if err := decodeStepConfig(step.Config, &cfg); err != nil {
-		return fmt.Errorf("step %s: decode set config: %w", stepLabel(step, i), err)
+		return stepErrorf(step, i, "decode set config: %v", err)
 	}
 	if err := ValidateVarName(cfg.Name); err != nil {
-		return fmt.Errorf("step %s: %w", stepLabel(step, i), err)
+		return stepErrorf(step, i, "%s", err.Error())
 	}
 	return nil
 }
@@ -88,10 +114,10 @@ func validateSetConfig(step Step, i int) error {
 func validateConditionConfig(steps []Step, i int, step Step) error {
 	var cfg ConditionConfig
 	if err := decodeStepConfig(step.Config, &cfg); err != nil {
-		return fmt.Errorf("step %s: decode condition config: %w", stepLabel(step, i), err)
+		return stepErrorf(step, i, "decode condition config: %v", err)
 	}
 	if cfg.When == "" {
-		return fmt.Errorf("step %s: condition when is required", stepLabel(step, i))
+		return stepErrorf(step, i, "condition when is required")
 	}
 	return validateOnFalse(steps, i, step, cfg)
 }
@@ -104,26 +130,26 @@ func validateOnFalse(steps []Step, i int, step Step, cfg ConditionConfig) error 
 	switch onFalse {
 	case OnFalseStop, OnFalseFail, OnFalseSkipNext:
 		if cfg.Goto != "" {
-			return fmt.Errorf("step %s: goto is only valid when on_false is goto", stepLabel(step, i))
+			return stepErrorf(step, i, "goto is only valid when on_false is goto")
 		}
 		return nil
 	case OnFalseGoto:
 		if cfg.Goto == "" {
-			return fmt.Errorf("step %s: goto step name is required when on_false is goto", stepLabel(step, i))
+			return stepErrorf(step, i, "goto step name is required when on_false is goto")
 		}
 		if _, err := gotoIndex(steps, i, cfg.Goto); err != nil {
-			return fmt.Errorf("step %s: %w", stepLabel(step, i), err)
+			return stepErrorf(step, i, "%s", err.Error())
 		}
 		return nil
 	default:
-		return fmt.Errorf("step %s: unknown on_false %q", stepLabel(step, i), cfg.OnFalse)
+		return stepErrorf(step, i, "unknown on_false %q", cfg.OnFalse)
 	}
 }
 
 func validateStopConfig(step Step, i int) error {
 	var cfg StopConfig
 	if err := decodeStepConfig(step.Config, &cfg); err != nil {
-		return fmt.Errorf("step %s: decode stop config: %w", stepLabel(step, i), err)
+		return stepErrorf(step, i, "decode stop config: %v", err)
 	}
 	return nil
 }
@@ -131,7 +157,7 @@ func validateStopConfig(step Step, i int) error {
 func validateNotifyConfig(step Step, i int) error {
 	var cfg NotifyConfig
 	if err := decodeStepConfig(step.Config, &cfg); err != nil {
-		return fmt.Errorf("step %s: decode notify config: %w", stepLabel(step, i), err)
+		return stepErrorf(step, i, "decode notify config: %v", err)
 	}
 	return nil
 }
@@ -139,16 +165,9 @@ func validateNotifyConfig(step Step, i int) error {
 func validateHTTPConfig(step Step, i int) error {
 	var cfg HTTPRequestConfig
 	if err := decodeStepConfig(step.Config, &cfg); err != nil {
-		return fmt.Errorf("step %s: decode http_request config: %w", stepLabel(step, i), err)
+		return stepErrorf(step, i, "decode http_request config: %v", err)
 	}
 	return nil
-}
-
-func stepLabel(step Step, index int) string {
-	if step.Name != "" {
-		return step.Name
-	}
-	return fmt.Sprintf("%d", index+1)
 }
 
 // gotoIndex returns the index of a later step named target. The jump must

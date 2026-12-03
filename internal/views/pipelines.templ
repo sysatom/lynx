@@ -439,6 +439,59 @@ templ PipelineEditorPage(d PipelineEditorData) {
 					<p class="field-hint">Saving in code view stores this JSON as-is. Switch back to visual view to keep editing fields (unsaved code edits are discarded).</p>
 				</label>
 			</div>
+			<section class="card pipeline-try" aria-label="Try a run">
+				<div class="card-body">
+					<h2>Try a run</h2>
+					<p class="muted">Run the current unsaved definition against a sample event. By default, notify is not delivered and HTTP requests are not sent. Results are shown here only; they are not written to run history or the DLQ.</p>
+					<div class="pipeline-try-grid">
+						<div class="field">
+							<label class="field-label" for="pipeline-try-event">Existing RawEvent</label>
+							<select class="input" id="pipeline-try-event">
+								<option value="">Paste a payload instead</option>
+								for _, ev := range d.RecentEvents {
+									<option value={ ev.RawEventID }>{ FormatOccurred(ev.OccurredAt) } · { ev.Source } · { ev.Type } · { ev.Title }</option>
+								}
+							</select>
+							<p class="field-hint">Events from the current panel time window, newest first.</p>
+						</div>
+						<div class="field">
+							<label class="field-label" for="pipeline-try-payload">Payload JSON</label>
+							<textarea class="input mono" id="pipeline-try-payload" rows="6" spellcheck="false" placeholder={ `{"status":"down"}` }></textarea>
+						</div>
+						<div class="field">
+							<label class="field-label" for="pipeline-try-type">Type (pasted payload)</label>
+							<input class="input mono" id="pipeline-try-type" type="text" value={ d.TriggerType } autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="pipeline-try-source">Source (pasted payload)</label>
+							<input class="input mono" id="pipeline-try-source" type="text" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="pipeline-try-title">Title (pasted payload)</label>
+							<input class="input" id="pipeline-try-title" type="text" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="pipeline-try-mode">Run</label>
+							<select class="input" id="pipeline-try-mode">
+								<option value="through" selected>From the start through a step</option>
+								<option value="only">This step only (earlier steps still run to set variables)</option>
+							</select>
+						</div>
+						<div class="field">
+							<label class="field-label" for="pipeline-try-step">Step</label>
+							<select class="input" id="pipeline-try-step"></select>
+						</div>
+					</div>
+					<label class="check">
+						<input id="pipeline-try-deliver" type="checkbox"/>
+						<span>Live delivery: actually send notify and HTTP requests. Private URL rules still apply. Leave this off unless you intend the side effects.</span>
+					</label>
+					<div class="pipeline-try-actions">
+						<button class="btn btn-outline" type="button" id="pipeline-try-run" onclick="lynxTryPipeline()">Try run</button>
+					</div>
+					<div id="pipeline-try-result" class="pipeline-try-result" hidden></div>
+				</div>
+			</section>
 		</div>
 		@PipelineVariablePicker()
 		<template id="pipeline-step-template">
@@ -451,12 +504,24 @@ templ PipelineEditorPage(d PipelineEditorData) {
 	}
 }
 
+// RawEventRef links a RawEvent id to its Event detail when the Event is
+// still retained; otherwise the id stays plain text so it is not a dead link.
+templ RawEventRef(rawID string, eventID string) {
+	if rawID == "" {
+		<span class="muted">—</span>
+	} else if eventID != "" {
+		<a class="event-link" href={ templ.URL(EventURL(eventID)) }><code class="code-chip">{ rawID }</code></a>
+	} else {
+		<code class="code-chip">{ rawID }</code>
+	}
+}
+
 // PipelineRunTableRow renders one run row, shared by the full page and the
 // HTMX pagination fragment.
 templ PipelineRunTableRow(r PipelineRunRow) {
 	<tr>
 		<td><code class="code-chip">{ r.ID }</code></td>
-		<td><code class="code-chip">{ r.RawEventID }</code></td>
+		<td>@RawEventRef(r.RawEventID, r.EventID)</td>
 		<td><span class={ PipelineRunStatusClass(r.Status) }>{ PipelineRunStatusLabel(r.Status) }</span></td>
 		<td class="event-time"><time datetime={ FormatDateTimeAttr(r.CreatedAt) }>{ FormatDateTime(r.CreatedAt) }</time></td>
 		<td class="run-error">
@@ -464,6 +529,13 @@ templ PipelineRunTableRow(r PipelineRunRow) {
 				<span class="muted">—</span>
 			} else {
 				{ r.Error }
+			}
+		</td>
+		<td class="actions-col">
+			if IsFailedRunStatus(r.Status) && r.Pipeline != "" {
+				<button class="btn btn-ghost btn-sm" type="button" data-run-id={ r.ID } data-pipeline-name={ r.Pipeline } onclick="lynxRetryPipelineRun(this)">Retry with current definition</button>
+			} else {
+				<span class="muted">—</span>
 			}
 		</td>
 	</tr>
@@ -501,6 +573,41 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 	@Layout("Runs · "+d.Name, d.CSRFToken, true, "pipelines") {
 		<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a> · <a href={ templ.URL(PipelineEditorURL(d.Name)) }>{ d.Name }</a></p>
 		@PageHeader("Run history", d.Name)
+		<form class="card events-filter" method="get" action={ templ.URL(PipelineRunsURL(d.Name)) }>
+			<div class="events-filter-grid pipeline-runs-filter">
+				<div class="field">
+					<label class="field-label" for="pipeline-runs-status">Status</label>
+					<select class="input" id="pipeline-runs-status" name="status" onchange="this.form.submit()">
+						if d.Status == "" {
+							<option value="" selected>All statuses</option>
+						} else {
+							<option value="">All statuses</option>
+						}
+						if d.Status == "ok" {
+							<option value="ok" selected>Success</option>
+						} else {
+							<option value="ok">Success</option>
+						}
+						if d.Status == "failed" {
+							<option value="failed" selected>Failed</option>
+						} else {
+							<option value="failed">Failed</option>
+						}
+						if d.Status == "stopped" {
+							<option value="stopped" selected>Stopped</option>
+						} else {
+							<option value="stopped">Stopped</option>
+						}
+					</select>
+				</div>
+				<div class="events-filter-actions">
+					<button class="btn btn-primary" type="submit">Filter</button>
+					if d.Status != "" {
+						<a class="btn btn-ghost" href={ templ.URL(PipelineRunsURL(d.Name)) }>Clear</a>
+					}
+				</div>
+			</div>
+		</form>
 		<div class="stat-grid">
 			<div class="card stat-card">
 				<p class="stat-label">Total runs</p>
@@ -520,7 +627,11 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 			</div>
 		</div>
 		if len(d.Rows) == 0 {
-			@EmptyState("No runs yet", "Enable this pipeline, then ingest a RawEvent whose type matches the trigger. Runs will appear here after it executes.")
+			if d.Status != "" {
+				@EmptyState("No runs match this status", "Clear the status filter to see every recorded run. Summary counts above still include all statuses.")
+			} else {
+				@EmptyState("No runs yet", "Enable this pipeline, then ingest a RawEvent whose type matches the trigger. Runs will appear here after it executes.")
+			}
 		} else {
 			<div class="card">
 				<div class="table-wrap">
@@ -532,6 +643,7 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 								<th>Status</th>
 								<th>Recorded</th>
 								<th>Error</th>
+								<th>Actions</th>
 							</tr>
 						</thead>
 						<tbody id="pipeline-runs-tbody">
@@ -566,13 +678,7 @@ templ PipelineDLQTableRow(r PipelineDLQRow) {
 				<a class="event-link" href={ templ.URL(PipelineRunsURL(r.Pipeline)) }>{ r.Pipeline }</a>
 			}
 		</td>
-		<td>
-			if r.RawEventID == "" {
-				<span class="muted">—</span>
-			} else {
-				<code class="code-chip">{ r.RawEventID }</code>
-			}
-		</td>
+		<td>@RawEventRef(r.RawEventID, r.EventID)</td>
 		<td class="run-error">
 			if r.Error == "" {
 				<span class="muted">—</span>

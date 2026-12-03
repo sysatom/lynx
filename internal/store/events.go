@@ -197,6 +197,38 @@ func (s *Store) GetEventByRawID(ctx context.Context, rawID string) (*domevent.Ev
 	return &ev, nil
 }
 
+// GetEventsByRawIDs loads Events keyed by raw_event_id. Missing rows are omitted.
+func (s *Store) GetEventsByRawIDs(ctx context.Context, rawIDs []string) (map[string]domevent.Event, error) {
+	out := make(map[string]domevent.Event, len(rawIDs))
+	if len(rawIDs) == 0 {
+		return out, nil
+	}
+	seen := make(map[string]struct{}, len(rawIDs))
+	uniq := make([]string, 0, len(rawIDs))
+	for _, id := range rawIDs {
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniq = append(uniq, id)
+	}
+	if len(uniq) == 0 {
+		return out, nil
+	}
+	rows, err := s.client.Event.Query().Where(event.RawEventIDIn(uniq...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		ev := toDomainEvent(row)
+		out[ev.RawEventID] = ev
+	}
+	return out, nil
+}
+
 func listEventsPredicates(q domevent.ListEventsQuery) []predicate.Event {
 	ps := []predicate.Event{
 		event.OccurredAtGTE(q.Since),

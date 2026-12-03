@@ -16,7 +16,14 @@ async function lynxPipelineRequest(url, options) {
     data = {};
   }
   if (!res.ok) {
-    throw new Error(data.error || 'Request failed (' + res.status + ').');
+    const err = new Error(data.error || 'Request failed (' + res.status + ').');
+    if (Object.prototype.hasOwnProperty.call(data, 'step_index')) {
+      err.stepIndex = data.step_index;
+    }
+    if (data.step_name) {
+      err.stepName = data.step_name;
+    }
+    throw err;
   }
   return data;
 }
@@ -139,7 +146,7 @@ function lynxPipelineEditor() {
   return document.getElementById('pipeline-editor');
 }
 
-function lynxShowPipelineError(message) {
+function lynxShowPipelineError(message, stepIndex, stepName) {
   const box = document.getElementById('pipeline-editor-error');
   const ok = document.getElementById('pipeline-editor-ok');
   if (ok) {
@@ -147,11 +154,16 @@ function lynxShowPipelineError(message) {
   }
   box.textContent = message;
   box.hidden = false;
+  const parsed = lynxParseStepError(message);
+  const index = Number.isInteger(stepIndex) ? stepIndex : parsed.index;
+  const name = stepName || parsed.name;
+  lynxHighlightPipelineStep(index, name);
 }
 
 function lynxShowPipelineSaved(message) {
   const box = document.getElementById('pipeline-editor-error');
   const ok = document.getElementById('pipeline-editor-ok');
+  lynxClearPipelineStepHighlights();
   box.hidden = true;
   ok.textContent = message || 'Saved.';
   ok.hidden = false;
@@ -319,7 +331,7 @@ async function lynxSavePipeline() {
   try {
     definition = lynxCurrentDefinition();
   } catch (err) {
-    lynxShowPipelineError(err.message);
+    lynxShowPipelineError(err.message, err.stepIndex, err.stepName);
     return;
   }
   saveBtn.disabled = true;
@@ -333,7 +345,7 @@ async function lynxSavePipeline() {
   } catch (err) {
     saveBtn.disabled = false;
     saveBtn.textContent = 'Save';
-    lynxShowPipelineError(err.message);
+    lynxShowPipelineError(err.message, err.stepIndex, err.stepName);
     return;
   }
   if (lynxPipelineCodeMode) {
@@ -554,12 +566,14 @@ function lynxAddPipelineStep(btn) {
     btn.closest('.step-connector').before(wrap);
   }
   lynxRefreshStepsEmpty();
+  lynxRefreshTryStepOptions();
   wrap.querySelector('.step-name').focus();
 }
 
 function lynxRemovePipelineStep(btn) {
   btn.closest('.pipeline-step-wrap').remove();
   lynxRefreshStepsEmpty();
+  lynxRefreshTryStepOptions();
 }
 
 function lynxDuplicatePipelineStep(btn) {
@@ -569,6 +583,7 @@ function lynxDuplicatePipelineStep(btn) {
   wrap.after(copy);
   const name = copy.querySelector('.step-name');
   name.value = name.value ? name.value + '-copy' : 'step-copy';
+  lynxRefreshTryStepOptions();
   name.focus();
 }
 
@@ -587,6 +602,7 @@ function lynxMovePipelineStep(btn, direction) {
   } else {
     target.after(wrap);
   }
+  lynxRefreshTryStepOptions();
 }
 
 // Inline on* handlers in the templ templates resolve these through window;
@@ -598,7 +614,7 @@ async function lynxRetryDLQ(btn) {
     !window.confirm(
       'Retry pipeline "' +
         name +
-        '" for this RawEvent? A successful retry removes the message from the DLQ. A failed retry replaces it with the new error.',
+        '" with the current saved definition for this RawEvent? This does not replay the definition from when the run failed. A successful retry removes the message from the DLQ. A failed retry replaces it with the new error.',
     )
   ) {
     return;
@@ -667,6 +683,371 @@ async function lynxClearDLQ() {
   window.location.reload();
 }
 
+
+function lynxClearPipelineStepHighlights() {
+  document
+    .querySelectorAll('#pipeline-steps .pipeline-step.is-invalid')
+    .forEach((card) => {
+      card.classList.remove('is-invalid');
+    });
+}
+
+function lynxParseStepError(message) {
+  const text = String(message || '');
+  let match = /^Step (\d+) needs a name/.exec(text);
+  if (match) {
+    return { index: Number(match[1]) - 1 };
+  }
+  match = /^Step "([^"]+)" /.exec(text);
+  if (match) {
+    return { name: match[1] };
+  }
+  match = /^step ([^:]+):/.exec(text);
+  if (match) {
+    const label = match[1];
+    if (/^\d+$/.test(label)) {
+      return { index: Number(label) - 1 };
+    }
+    return { name: label };
+  }
+  return {};
+}
+
+function lynxHighlightPipelineStep(stepIndex, stepName) {
+  lynxClearPipelineStepHighlights();
+  if (lynxPipelineCodeMode) {
+    return;
+  }
+  const cards = Array.from(
+    document.querySelectorAll('#pipeline-steps .pipeline-step'),
+  );
+  let card = null;
+  if (Number.isInteger(stepIndex) && stepIndex >= 0 && cards[stepIndex]) {
+    card = cards[stepIndex];
+  } else if (stepName) {
+    card = cards.find(
+      (item) => item.querySelector('.step-name').value.trim() === stepName,
+    );
+  }
+  if (!card) {
+    return;
+  }
+  card.classList.add('is-invalid');
+  card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const field = card.querySelector(
+    'input:not([type="hidden"]), textarea, select',
+  );
+  if (field && typeof field.focus === 'function') {
+    field.focus();
+  }
+}
+
+function lynxRefreshTryStepOptions() {
+  const select = document.getElementById('pipeline-try-step');
+  if (!select) {
+    return;
+  }
+  const previous = select.value;
+  const cards = Array.from(
+    document.querySelectorAll('#pipeline-steps .pipeline-step'),
+  );
+  select.innerHTML = '';
+  if (cards.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'Add a step first';
+    select.appendChild(opt);
+    return;
+  }
+  cards.forEach((card, index) => {
+    const name = card.querySelector('.step-name').value.trim() || 'Step ' + (index + 1);
+    const action = card.querySelector('.step-action').value;
+    const opt = document.createElement('option');
+    opt.value = String(index);
+    opt.textContent = index + 1 + '. ' + name + ' (' + action + ')';
+    select.appendChild(opt);
+  });
+  if (previous !== '' && Array.from(select.options).some((o) => o.value === previous)) {
+    select.value = previous;
+  } else {
+    select.value = String(cards.length - 1);
+  }
+}
+
+function lynxTryDetailLines(detail) {
+  if (!detail || typeof detail !== 'object') {
+    return [];
+  }
+  const keys = [
+    'title',
+    'body',
+    'channel',
+    'method',
+    'url',
+    'headers',
+    'name',
+    'value',
+    'when',
+    'matched',
+    'on_false',
+    'goto',
+    'next_index',
+    'reason',
+    'status',
+  ];
+  const lines = [];
+  keys.forEach((key) => {
+    if (!Object.prototype.hasOwnProperty.call(detail, key)) {
+      return;
+    }
+    let value = detail[key];
+    if (value && typeof value === 'object') {
+      value = JSON.stringify(value);
+    }
+    lines.push({ key, value: String(value) });
+  });
+  return lines;
+}
+
+function lynxRenderTryResult(out) {
+  const box = document.getElementById('pipeline-try-result');
+  box.hidden = false;
+  box.replaceChildren();
+  const summary = document.createElement('p');
+  summary.className = 'pipeline-try-summary';
+  const status = out.status || 'ok';
+  const statusLabel =
+    status === 'ok' ? 'Completed' : status === 'stopped' ? 'Stopped' : 'Failed';
+  summary.appendChild(
+    Object.assign(document.createElement('span'), {
+      className: 'badge ' + (status === 'ok' ? 'badge-success' : status === 'stopped' ? 'badge-muted' : 'badge-error'),
+      textContent: statusLabel,
+    }),
+  );
+  if (out.delivered) {
+    summary.appendChild(document.createTextNode(' Live delivery was on; notify and HTTP steps may have been sent.'));
+  } else {
+    summary.appendChild(document.createTextNode(' Dry run: notify and HTTP were not sent.'));
+  }
+  box.appendChild(summary);
+  if (out.error) {
+    const err = document.createElement('p');
+    err.className = 'pipeline-try-error';
+    err.textContent = out.error;
+    box.appendChild(err);
+  }
+  const list = document.createElement('ol');
+  list.className = 'pipeline-try-steps';
+  (out.steps || []).forEach((step) => {
+    const item = document.createElement('li');
+    const head = document.createElement('div');
+    head.className = 'pipeline-try-step-head';
+    const title = document.createElement('strong');
+    title.textContent =
+      (step.index + 1) + '. ' + (step.name || 'step') + ' · ' + (step.action || '');
+    head.appendChild(title);
+    const badge = document.createElement('span');
+    badge.className = 'badge badge-muted';
+    badge.textContent = step.status || 'ran';
+    head.appendChild(badge);
+    if (step.detail && step.detail.sent === true) {
+      const sent = document.createElement('span');
+      sent.className = 'badge badge-error';
+      sent.textContent = 'sent';
+      head.appendChild(sent);
+    } else if (
+      step.action === 'notify' ||
+      step.action === 'http_request'
+    ) {
+      if (step.detail && step.detail.sent === false) {
+        const dry = document.createElement('span');
+        dry.className = 'badge badge-muted';
+        dry.textContent = 'not sent';
+        head.appendChild(dry);
+      }
+    }
+    item.appendChild(head);
+    if (step.error) {
+      const stepErr = document.createElement('p');
+      stepErr.className = 'pipeline-try-error';
+      stepErr.textContent = step.error;
+      item.appendChild(stepErr);
+    }
+    lynxTryDetailLines(step.detail).forEach((line) => {
+      const row = document.createElement('div');
+      row.className = 'pipeline-try-detail';
+      const dt = document.createElement('span');
+      dt.className = 'pipeline-try-k';
+      dt.textContent = line.key;
+      const dd = document.createElement('code');
+      dd.className = 'pipeline-try-v';
+      dd.textContent = line.value;
+      row.appendChild(dt);
+      row.appendChild(dd);
+      item.appendChild(row);
+    });
+    list.appendChild(item);
+  });
+  if (list.childElementCount > 0) {
+    box.appendChild(list);
+  }
+  const vars = out.vars || {};
+  const varKeys = Object.keys(vars);
+  if (varKeys.length > 0) {
+    const varsBlock = document.createElement('div');
+    varsBlock.className = 'pipeline-try-vars';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Variables';
+    varsBlock.appendChild(heading);
+    varKeys.forEach((key) => {
+      const row = document.createElement('div');
+      row.className = 'pipeline-try-detail';
+      const dt = document.createElement('span');
+      dt.className = 'pipeline-try-k';
+      dt.textContent = key;
+      const dd = document.createElement('code');
+      dd.className = 'pipeline-try-v';
+      dd.textContent = String(vars[key]);
+      row.appendChild(dt);
+      row.appendChild(dd);
+      varsBlock.appendChild(row);
+    });
+    box.appendChild(varsBlock);
+  }
+}
+
+async function lynxTryPipeline() {
+  const btn = document.getElementById('pipeline-try-run');
+  const resultBox = document.getElementById('pipeline-try-result');
+  let definition;
+  try {
+    definition = lynxCurrentDefinition();
+  } catch (err) {
+    lynxShowPipelineError(err.message, err.stepIndex, err.stepName);
+    return;
+  }
+  const rawEventId = (document.getElementById('pipeline-try-event') || {}).value || '';
+  const payloadText = (document.getElementById('pipeline-try-payload') || {}).value || '';
+  let payload = null;
+  if (!rawEventId) {
+    const trimmed = payloadText.trim();
+    if (!trimmed) {
+      lynxShowPipelineError('Choose a RawEvent or paste a payload JSON object.');
+      return;
+    }
+    try {
+      payload = JSON.parse(trimmed);
+    } catch {
+      lynxShowPipelineError('Payload is not valid JSON.');
+      return;
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      lynxShowPipelineError('Payload must be a JSON object.');
+      return;
+    }
+  }
+  const deliver = Boolean(
+    document.getElementById('pipeline-try-deliver') &&
+      document.getElementById('pipeline-try-deliver').checked,
+  );
+  if (
+    deliver &&
+    !window.confirm(
+      'Live delivery is on. This will actually send notify steps and HTTP requests (private URL rules still apply). Continue?',
+    )
+  ) {
+    return;
+  }
+  const stepIndexRaw = (document.getElementById('pipeline-try-step') || {}).value;
+  const stepIndex = stepIndexRaw === '' ? -1 : Number(stepIndexRaw);
+  const mode = (document.getElementById('pipeline-try-mode') || {}).value || 'through';
+  const name = definition.name;
+  btn.disabled = true;
+  btn.textContent = 'Trying...';
+  resultBox.hidden = true;
+  try {
+    const out = await lynxPipelineRequest(
+      '/api/v1/pipelines/' + encodeURIComponent(name) + '/try',
+      {
+        method: 'POST',
+        headers: lynxPipelineJSONHeaders(),
+        body: JSON.stringify({
+          definition: definition,
+          raw_event_id: rawEventId,
+          payload: payload,
+          type: (document.getElementById('pipeline-try-type') || {}).value || '',
+          source: (document.getElementById('pipeline-try-source') || {}).value || '',
+          title: (document.getElementById('pipeline-try-title') || {}).value || '',
+          mode: mode,
+          step_index: Number.isFinite(stepIndex) ? stepIndex : -1,
+          deliver: deliver,
+        }),
+      },
+    );
+    lynxClearPipelineStepHighlights();
+    document.getElementById('pipeline-editor-error').hidden = true;
+    lynxRenderTryResult(out);
+    const failed = (out.steps || []).find((step) => step.status === 'failed');
+    if (failed) {
+      lynxHighlightPipelineStep(failed.index, failed.name);
+    }
+  } catch (err) {
+    lynxShowPipelineError(err.message, err.stepIndex, err.stepName);
+  }
+  btn.disabled = false;
+  btn.textContent = 'Try run';
+}
+
+async function lynxRetryPipelineRun(btn) {
+  const name = btn.dataset.pipelineName;
+  const runId = btn.dataset.runId;
+  if (
+    !window.confirm(
+      'Retry pipeline "' +
+        name +
+        '" with the current saved definition against this RawEvent? This does not replay the definition from when the run failed. The pipeline may be disabled or no longer match the trigger.',
+    )
+  ) {
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const data = await lynxPipelineRequest(
+      '/api/v1/pipelines/' + encodeURIComponent(name) + '/runs/retry',
+      {
+        method: 'POST',
+        headers: lynxPipelineJSONHeaders(),
+        body: JSON.stringify({ run_id: runId }),
+      },
+    );
+    if (data && data.ok === false && data.error) {
+      window.alert('Retry failed: ' + data.error);
+    }
+  } catch (err) {
+    btn.disabled = false;
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  lynxRefreshTryStepOptions();
+  const steps = document.getElementById('pipeline-steps');
+  if (steps) {
+    steps.addEventListener('input', (event) => {
+      if (event.target && event.target.classList.contains('step-name')) {
+        lynxRefreshTryStepOptions();
+      }
+    });
+    steps.addEventListener('change', (event) => {
+      if (event.target && event.target.classList.contains('step-action')) {
+        lynxRefreshTryStepOptions();
+      }
+    });
+  }
+});
+
 Object.assign(window, {
   lynxOpenCreatePipeline,
   lynxCloseCreatePipeline,
@@ -686,6 +1067,8 @@ Object.assign(window, {
   lynxOpenVariablePicker,
   lynxCloseVariablePicker,
   lynxRetryDLQ,
+  lynxRetryPipelineRun,
+  lynxTryPipeline,
   lynxDeleteDLQ,
   lynxClearDLQ,
   lynxInsertVariable,

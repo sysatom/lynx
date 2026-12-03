@@ -101,6 +101,22 @@ func (s *Store) InsertRun(ctx context.Context, id, pipelineID, rawEventID, statu
 		Exec(ctx)
 }
 
+// GetPipelineRun loads one recorded run by id.
+func (s *Store) GetPipelineRun(ctx context.Context, id string) (*PipelineRun, error) {
+	row, err := s.client.PipelineRun.Get(ctx, id)
+	if err != nil {
+		if gen.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	run := PipelineRun{
+		ID: row.ID, PipelineName: row.PipelineID, RawEventID: row.RawEventID,
+		Status: pipeline.RunStatus(row.Status), Error: row.Error, CreatedAt: row.CreatedAt, FinishedAt: row.FinishedAt,
+	}
+	return &run, nil
+}
+
 // PipelineRun is one recorded pipeline execution. PipelineName is the
 // definition name; the pipeline_id column stores it (runs are inserted with
 // the definition name, not the row id).
@@ -127,13 +143,16 @@ type PipelineRunSummary struct {
 // ListPipelineRuns returns recorded runs, newest first. An empty
 // pipelineName returns runs for every pipeline. When cursorTime/cursorID
 // are set, only runs strictly older than that cursor are returned.
-func (s *Store) ListPipelineRuns(ctx context.Context, pipelineName string, cursorTime *time.Time, cursorID string, limit int) ([]PipelineRun, error) {
+func (s *Store) ListPipelineRuns(ctx context.Context, pipelineName string, status pipeline.RunStatus, cursorTime *time.Time, cursorID string, limit int) ([]PipelineRun, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
 	q := s.client.PipelineRun.Query()
 	if pipelineName != "" {
 		q = q.Where(entpipelinerun.PipelineIDEQ(pipelineName))
+	}
+	if status != "" {
+		q = q.Where(entpipelinerun.StatusEQ(string(status)))
 	}
 	if cursorTime != nil && cursorID != "" {
 		q = q.Where(entpipelinerun.Or(

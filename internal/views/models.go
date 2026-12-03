@@ -814,12 +814,25 @@ type PipelineEditorData struct {
 	TriggerType    string
 	Steps          []PipelineStepView
 	DefinitionJSON string
+	RecentEvents   []PipelineTryEvent
+}
+
+// PipelineTryEvent is one recent RawEvent the editor can try against.
+type PipelineTryEvent struct {
+	EventID    string
+	RawEventID string
+	Title      string
+	Type       string
+	Source     string
+	OccurredAt time.Time
 }
 
 // PipelineRunRow is one recorded pipeline run.
 type PipelineRunRow struct {
 	ID         string
+	Pipeline   string
 	RawEventID string
+	EventID    string // Event detail id when the Event is still retained
 	Status     pipeline.RunStatus
 	Error      string
 	CreatedAt  time.Time
@@ -830,6 +843,7 @@ type PipelineRunRow struct {
 type PipelineRunsPageData struct {
 	CSRFToken  string
 	Name       string
+	Status     pipeline.RunStatus // optional list filter; empty means all
 	Rows       []PipelineRunRow
 	Summary    RunSummary
 	NextCursor string // absolute URL for hx-get; empty when no more pages
@@ -849,6 +863,7 @@ type PipelineDLQRow struct {
 	ID         string
 	Pipeline   string
 	RawEventID string
+	EventID    string // Event detail id when the Event is still retained
 	Error      string
 	Time       time.Time
 }
@@ -1135,6 +1150,25 @@ func PipelineRunsURL(name string) string {
 	return PipelineEditorURL(name) + "/runs"
 }
 
+// PipelineRunsPageURL is the run-history path with an optional status filter.
+func PipelineRunsPageURL(name string, status pipeline.RunStatus) string {
+	path := PipelineRunsURL(name)
+	if status == "" {
+		return path
+	}
+	q := url.Values{}
+	q.Set("status", string(status))
+	return path + "?" + q.Encode()
+}
+
+// EventURL is the Event detail path.
+func EventURL(id string) string {
+	if id == "" {
+		return ""
+	}
+	return "/app/events/" + url.PathEscape(id)
+}
+
 // PipelineDLQURL returns the pipeline dead-letters page path.
 func PipelineDLQURL() string {
 	return "/app/pipeline-dlq"
@@ -1160,6 +1194,11 @@ func PipelineRunStatusClass(status pipeline.RunStatus) string {
 }
 
 // PipelineRunStatusLabel returns the display label for a run status.
+// IsFailedRunStatus reports whether a run can be retried from the Runs page.
+func IsFailedRunStatus(status pipeline.RunStatus) bool {
+	return status == pipeline.RunStatusFailed
+}
+
 func PipelineRunStatusLabel(status pipeline.RunStatus) string {
 	switch status {
 	case pipeline.RunStatusOK:
@@ -1172,20 +1211,23 @@ func PipelineRunStatusLabel(status pipeline.RunStatus) string {
 }
 
 // PipelineRunRowsURL builds the HTMX load-more URL for older runs.
-func PipelineRunRowsURL(name string, cursorTime time.Time, cursorID string) string {
+func PipelineRunRowsURL(name string, cursorTime time.Time, cursorID string, status pipeline.RunStatus) string {
 	q := url.Values{}
 	q.Set("cursor_time", cursorTime.UTC().Format(time.RFC3339Nano))
 	q.Set("cursor_id", cursorID)
+	if status != "" {
+		q.Set("status", string(status))
+	}
 	return PipelineRunsURL(name) + "/rows?" + q.Encode()
 }
 
 // NextCursorFromRunRows returns the load-more URL from the last row when a full page was returned.
-func NextCursorFromRunRows(name string, rows []PipelineRunRow, pageLimit int) (next string, hasMore bool) {
+func NextCursorFromRunRows(name string, rows []PipelineRunRow, pageLimit int, status pipeline.RunStatus) (next string, hasMore bool) {
 	if len(rows) == 0 || len(rows) < pageLimit {
 		return "", false
 	}
 	last := rows[len(rows)-1]
-	return PipelineRunRowsURL(name, last.CreatedAt, last.ID), true
+	return PipelineRunRowsURL(name, last.CreatedAt, last.ID, status), true
 }
 
 func formatOptionalTime(t *time.Time, format func(time.Time) string) string {

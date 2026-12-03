@@ -1690,6 +1690,96 @@ a.hbar-filter-link:hover {
   margin-top: 14px;
 }
 
+.pipeline-step.is-invalid {
+  border-color: var(--lynx-danger, var(--lynx-error, #8a3a32));
+}
+
+.pipeline-runs-filter {
+  grid-template-columns: minmax(10rem, 16rem) auto;
+}
+
+.pipeline-try {
+  margin-top: 24px;
+}
+
+.pipeline-try h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pipeline-try-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 12px 16px;
+  margin: 14px 0;
+}
+
+.pipeline-try-actions {
+  margin-top: 12px;
+}
+
+.pipeline-try-result {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--lynx-border);
+}
+
+.pipeline-try-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.pipeline-try-error {
+  margin: 0 0 8px;
+  color: var(--lynx-danger, var(--lynx-error, #8a3a32));
+}
+
+.pipeline-try-steps {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.pipeline-try-steps li {
+  margin: 0 0 12px;
+}
+
+.pipeline-try-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pipeline-try-detail {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 6px 10px;
+  margin: 2px 0;
+  font-size: 13px;
+}
+
+.pipeline-try-k {
+  color: var(--lynx-muted);
+}
+
+.pipeline-try-v {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--lynx-mono);
+  font-size: 12.5px;
+}
+
+.pipeline-try-vars h3 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .template-field {
   display: flex;
   gap: 8px;

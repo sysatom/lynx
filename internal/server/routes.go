@@ -31,6 +31,8 @@ func (a *App) routes() {
 	api.Get("/pipelines", a.requireSession, a.handleListPipelinesAPI)
 	api.Post("/pipelines", a.requireSession, a.requireCSRF, a.handleSavePipelineAPI)
 	api.Post("/pipelines/create", a.requireSession, a.requireCSRF, a.handleCreatePipelineAPI)
+	api.Post("/pipelines/:name/try", a.requireSession, a.requireCSRF, a.handleTryPipelineAPI)
+	api.Post("/pipelines/:name/runs/retry", a.requireSession, a.requireCSRF, a.handleRetryPipelineRun)
 	api.Post("/pipelines/:name/enabled", a.requireSession, a.requireCSRF, a.handleSetPipelineEnabledAPI)
 	api.Delete("/pipelines/:name", a.requireSession, a.requireCSRF, a.handleDeletePipelineAPI)
 	api.Post("/pipeline-dlq/clear", a.requireSession, a.requireCSRF, a.handleClearPipelineDLQ)
