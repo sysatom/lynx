@@ -333,7 +333,8 @@ var _ = Describe("Connector: Navidrome polling", func() {
 		title := "BDD navidrome " + uniqueSuffix()
 		e.fakes.Navidrome.Add(map[string]any{"id": "al-bdd", "name": title, "artist": "Example", "created": time.Now().UTC().Format(time.RFC3339)})
 		e.pollConnectors()
-		ev := e.waitForEvent(sess.client, "navidrome.album.added", title, "new album is projected")
+		ev := e.waitForType(sess.client, "navidrome.album.added", "new album is projected")
+		Expect(ev.Title).To(Equal("Example – " + title))
 		Expect(ev.Status).To(Equal("unread"))
 		before := e.health().Events
 		e.pollConnectors()
