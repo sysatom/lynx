@@ -75,7 +75,7 @@ var _ = Describe("Connector: Gitea polling", func() {
 		e.fakes.Gitea.SetIssueState(11, "closed", now)
 		e.pollConnectors()
 		closed := e.waitForType(sess.client, "gitea.issue.closed", "closed issue is projected")
-		Expect(closed.Title).To(Equal("BDD baseline issue"))
+		Expect(closed.Title).To(Equal("Closed: BDD baseline issue"))
 		before := e.health().Events
 		e.pollConnectors()
 		Expect(e.health().Events).To(Equal(before))
