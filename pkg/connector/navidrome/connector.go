@@ -34,11 +34,11 @@ func New(cfg config.NavidromeConfig) (*Connector, error) {
 	if cfg.Username == "" {
 		return nil, errors.New("navidrome: username is required")
 	}
-	if cfg.APIKey == "" && cfg.Password == "" {
-		return nil, errors.New("navidrome: api_key or password is required")
+	if cfg.APIKey == "" {
+		return nil, errors.New("navidrome: api_key is required")
 	}
 	return &Connector{
-		client:   newClient(cfg.Endpoint, cfg.Username, cfg.APIKey, cfg.Password),
+		client:   newClient(cfg.Endpoint, cfg.Username, cfg.APIKey),
 		interval: cfg.IntervalDuration(DefaultInterval),
 		backfill: cfg.BackfillDuration(),
 	}, nil

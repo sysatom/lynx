@@ -2,9 +2,6 @@ package navidrome
 
 import (
 	"context"
-	"crypto/md5"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -47,15 +44,13 @@ type client struct {
 	rc       *resty.Client
 	username string
 	apiKey   string
-	password string
 }
 
-func newClient(endpoint, username, apiKey, password string) *client {
+func newClient(endpoint, username, apiKey string) *client {
 	return &client{
 		rc:       connector.NewHTTPClient(endpoint),
 		username: username,
 		apiKey:   apiKey,
-		password: password,
 	}
 }
 
@@ -68,10 +63,8 @@ func (c *client) newestAlbums(ctx context.Context) ([]album, error) {
 		"v":      "1.16.1",
 		"c":      "lynx",
 		"u":      c.username,
+		"apiKey": c.apiKey,
 	})
-	if err := c.applyAuth(req); err != nil {
-		return nil, err
-	}
 	resp, err := req.Get("/rest/getAlbumList2.view")
 	if err != nil {
 		return nil, fmt.Errorf("navidrome getAlbumList2: %w", err)
@@ -111,29 +104,6 @@ func (c *client) newestAlbums(ctx context.Context) ([]album, error) {
 }
 
 func errorsOr(msg string) error { return fmt.Errorf("%s", msg) }
-
-func (c *client) applyAuth(req *resty.Request) error {
-	if c.apiKey != "" {
-		req.SetQueryParam("apiKey", c.apiKey)
-		return nil
-	}
-	salt, err := randomSalt()
-	if err != nil {
-		return err
-	}
-	sum := md5.Sum([]byte(c.password + salt))
-	req.SetQueryParam("s", salt)
-	req.SetQueryParam("t", hex.EncodeToString(sum[:]))
-	return nil
-}
-
-func randomSalt() (string, error) {
-	var b [8]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", fmt.Errorf("navidrome salt: %w", err)
-	}
-	return hex.EncodeToString(b[:]), nil
-}
 
 func parseCreated(v any) time.Time {
 	switch t := v.(type) {

@@ -160,7 +160,6 @@ connectors:
     endpoint: "http://navidrome:4533"
     username: ""
     api_key: "${LYNX_NAVIDROME_API_KEY}"
-    password: ""
     interval: "5m"
     backfill: ""
   duplicati:

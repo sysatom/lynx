@@ -117,7 +117,7 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 	require.Equal(t, "album:recent", first.Items[0].ExternalID)
 }
 
-func TestNew_RequiresCredentials_Behavior(t *testing.T) {
+func TestNew_RequiresAPIKey_Behavior(t *testing.T) {
 	_, err := New(config.NavidromeConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}, Username: "u"})
 	require.Error(t, err)
 }

@@ -269,14 +269,12 @@ type MeTubeConfig struct {
 	Password        string `json:"password" yaml:"password" mapstructure:"password"`
 }
 
-// NavidromeConfig holds Navidrome connector settings. Prefer APIKey
-// (OpenSubsonic API key auth). Password enables classic Subsonic
-// token auth when no API key is set.
+// NavidromeConfig holds Navidrome connector settings. APIKey is
+// the OpenSubsonic API key used with Username.
 type NavidromeConfig struct {
 	ConnectorConfig `mapstructure:",squash"`
 	Username        string `json:"username" yaml:"username" mapstructure:"username"`
 	APIKey          string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
-	Password        string `json:"password" yaml:"password" mapstructure:"password"`
 }
 
 // DuplicatiConfig holds Duplicati connector settings. Password is

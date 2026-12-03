@@ -337,7 +337,7 @@ Homepage-wave vendor mappings (checked against each vendor's public API or, for 
 |--------|----------|------|-----------------------|-----------------------|
 | komga | `POST /api/v1/books/list` and `POST /api/v1/series/list` with `sort=createdDate,desc` | `X-API-Key` | book/series `id` / `created` | paged at 100, newest first, time watermark with same-timestamp keys `book:<id>` / `series:<id>` |
 | metube | `GET /history` | optional HTTP basic auth | `done[].id` plus `timestamp` | full `done` list filtered by time watermark; queue/pending ignored |
-| navidrome | `GET /rest/getAlbumList2.view?type=newest&size=500&f=json` | OpenSubsonic `u`+`apiKey`, or classic `u`+`t`+`s` from username+password | album `id` / `created` | newest window filtered by time watermark |
+| navidrome | `GET /rest/getAlbumList2.view?type=newest&size=500&f=json` | OpenSubsonic `u`+`apiKey` | album `id` / `created` | newest window filtered by time watermark |
 | duplicati | `POST /api/v1/auth/login` then `GET /api/v1/backups` | server password → short-lived `AccessToken` Bearer | job `Backup.ID` / `Metadata.LastBackupFinished` and `LastErrorDate` | per-job stamp of those two fields; at most the latest run per job per poll |
 | n8n | `GET /api/v1/executions?limit=100` | `X-N8N-API-KEY` | execution `id` / `stoppedAt` | `nextCursor` pages, stop after the time watermark; only terminal statuses |
 | grafana | `GET /api/alertmanager/grafana/api/v2/alerts` | Grafana service-account Bearer token | alert `fingerprint` / `startsAt` | cursor state map of firing fingerprints; first sighting silent; disappear or leave `active`/`suppressed` emits resolved |
