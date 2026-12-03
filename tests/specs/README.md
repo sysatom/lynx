@@ -13,6 +13,9 @@ delivery, plus the setup/login/TOTP flow and the MCP surface.
 | Auth: setup, login, and TOTP | One-shot setup, single-use setup TOTP verification, one-shot pending login, wrong password/TOTP rejection, recovery-code login (single use), session + CSRF logout |
 | Pipeline: notify action | Closed action set, notify step renders templates into an in-app Notification, disabling a Pipeline stops delivery |
 | Pipeline: http_request action | http_request step performs a real call with rendered body and headers |
+| Pipeline: set action | set writes `{{ .vars.<name> }}` for later steps; reserved names (`raw_event`/`payload`/`type`/`source`/`title`/`vars`) and invalid names are rejected at save |
+| Pipeline: condition action | `when` must yield a recognizable boolean; `on_false` `stop` (default, status `stopped`, not sent to DLQ), `fail`, `skip_next`, and forward-only `goto`; a non-boolean `when` fails the run |
+| Pipeline: stop action | A `stop` step ends the run as `stopped` without later steps or a DLQ entry |
 | MCP: SDK surface with ingest-token auth | Ingest-token MCP access, `initialize` / `tools/list`, `list_events`, `trigger_pipeline` re-running one named pipeline, tool error for unknown RawEvent ids or missing pipeline names |
 | Connector: Miniflux polling | Silent baseline, then a new entry projects to `miniflux.entry.created` exactly once (duplicate poll is a no-op) |
 | Connector: Transmission polling | Silent baseline, then `torrent.completed` / `torrent.added` / `torrent.removed` |

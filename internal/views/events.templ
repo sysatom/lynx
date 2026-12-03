@@ -1,10 +1,19 @@
 package views
 
+// SourceLabel shows the monochrome source SVG next to the source name.
+// The graphic is decorative; the name (or the fallback icon label) stays visible.
+templ SourceLabel(source string) {
+	<span class="source-with-icon">
+		<span class="source-icon" style={ SourceIconMaskStyle(source) } aria-hidden="true"></span>
+		<span class="source-name">{ SourceDisplayName(source) }</span>
+	</span>
+}
+
 // EventTableRow renders a single event row, shared by the full page and the
 // HTMX results fragment.
 templ EventTableRow(r EventRow) {
 	<tr class={ EventRowClass(r.Status) }>
-		<td class="event-icon" aria-hidden="true">{ r.Icon }</td>
+		<td class="event-source">@SourceLabel(r.Source)</td>
 		<td class="event-title">
 			<a class="event-link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a>
 			if r.Status == "unread" {
@@ -135,7 +144,7 @@ templ EventsResults(d EventsPageData) {
 				<table class="table">
 					<thead>
 						<tr>
-							<th class="event-icon-col"><span class="sr-only">Icon</span></th>
+							<th class="event-source-col">Source</th>
 							<th>Title</th>
 							<th>Type</th>
 							<th>Severity</th>
@@ -187,11 +196,7 @@ templ EventDetailPage(d EventDetailData) {
 					</div>
 					<div>
 						<dt>Source</dt>
-						<dd><code class="code-chip">{ d.Source }</code></dd>
-					</div>
-					<div>
-						<dt>Icon</dt>
-						<dd>{ d.Icon }</dd>
+						<dd>@SourceLabel(d.Source)</dd>
 					</div>
 					<div>
 						<dt>RawEvent</dt>

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +34,28 @@ func (e *bddEnv) listPipelines(sess *session) []pipelineJSON {
 	}
 	unmarshal(body, &out)
 	return out.Pipelines
+}
+
+func (e *bddEnv) getHTML(sess *session, path string) (int, string) {
+	status, body := e.do(sess.client, http.MethodGet, path, "", "", nil)
+	return status, string(body)
+}
+
+func (e *bddEnv) waitForPipelineRunStatus(sess *session, name, label string) {
+	Eventually(func() string {
+		status, body := e.getHTML(sess, "/pipelines/"+name+"/runs")
+		if status != http.StatusOK {
+			return ""
+		}
+		return body
+	}).WithTimeout(15*time.Second).WithPolling(200*time.Millisecond).
+		Should(ContainSubstring(label), "pipeline %s should record a %s run", name, label)
+}
+
+func (e *bddEnv) dlqListsPipeline(sess *session, name string) bool {
+	status, body := e.getHTML(sess, "/pipeline-dlq")
+	Expect(status).To(Equal(http.StatusOK), "dlq page: %s", body)
+	return strings.Contains(body, name)
 }
 
 var _ = Describe("Pipeline: notify action", func() {

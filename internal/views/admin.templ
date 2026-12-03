@@ -32,9 +32,9 @@ templ StatsPage(d StatsPageData) {
 			</div>
 			@StatsTimelineCard(d)
 			<div class="stats-breakdowns">
-				@StatBreakdownCard("By type", d.ByType(), false)
-				@StatBreakdownCard("By source", d.BySource(), false)
-				@StatBreakdownCard("By severity", d.BySeverity(), true)
+				@StatBreakdownCard("By type", d.ByType(), false, false)
+				@StatBreakdownCard("By source", d.BySource(), false, true)
+				@StatBreakdownCard("By severity", d.BySeverity(), true, false)
 			</div>
 			<div id="stats-details">
 				<h2 class="stats-details-title">Details</h2>
@@ -55,7 +55,7 @@ templ StatsPage(d StatsPageData) {
 									<tr>
 										<td class="event-time"><time datetime={ FormatDateTimeAttr(r.Bucket) }>{ FormatDateTime(r.Bucket) }</time></td>
 										<td><code class="code-chip">{ r.Type }</code></td>
-										<td>{ r.Source }</td>
+										<td>@SourceLabel(r.Source)</td>
 										<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
 										<td class="num">{ r.Count }</td>
 									</tr>
@@ -131,7 +131,7 @@ templ StatsTimelineCard(d StatsPageData) {
 // StatBreakdownCard renders one horizontal bar chart for a dimension.
 // Severity slices are labelled with severity badges and colored by
 // severity; other dimensions use the accent color.
-templ StatBreakdownCard(title string, slices []StatSlice, severity bool) {
+templ StatBreakdownCard(title string, slices []StatSlice, severity bool, source bool) {
 	<section class="card chart-card">
 		<div class="chart-head">
 			<h2>{ title }</h2>
@@ -144,6 +144,8 @@ templ StatBreakdownCard(title string, slices []StatSlice, severity bool) {
 					<li class="hbar-row">
 						if severity {
 							<span class="hbar-label"><span class={ SeverityClass(s.Label) }>{ s.Label }</span></span>
+						} else if source {
+							<span class="hbar-label" title={ s.Label }>@SourceLabel(s.Label)</span>
 						} else {
 							<span class="hbar-label" title={ s.Label }>{ s.Label }</span>
 						}

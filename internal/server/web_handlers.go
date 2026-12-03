@@ -33,7 +33,7 @@ func toEventRows(items []event.Event) []views.EventRow {
 	rows := make([]views.EventRow, 0, len(items))
 	for _, e := range items {
 		rows = append(rows, views.EventRow{
-			ID: e.ID, Icon: event.IconForSource(e.Source), Title: e.Title, Type: e.Type,
+			ID: e.ID, Source: e.Source, Icon: event.IconForSource(e.Source), Title: e.Title, Type: e.Type,
 			Severity: string(e.Severity), Status: string(e.Status), OccurredAt: e.OccurredAt,
 		})
 	}

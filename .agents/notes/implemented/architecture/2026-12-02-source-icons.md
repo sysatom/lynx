@@ -44,6 +44,17 @@ re-backfilled the same way, and the leftover `icon` column is dropped.
 Fresh installs have no `events` table yet and skip this step; Ent
 creates the current shape (`source`, no `icon`).
 
+## Web UI
+
+The Events list (Source column), Event detail (Source field; the former
+standalone Icon row is merged into it), and Stats (By source breakdown and
+the details Source column) render a 16px monochrome SVG next to the
+source name. `IconForSource` is the stable key; `IconAssetPath` points at
+`/static/img/sources/<key>.svg`. The graphic is painted with `currentColor`
+via a CSS mask so it follows the light and dark ink tokens. Unknown and
+empty sources use the generic `event` mark; the source name remains visible
+(empty source shows the fallback label `event`).
+
 ## Verification
 
 - `go test ./pkg/event ./pkg/pipeline ./pkg/connector ./internal/views ./internal/server ./internal/store`

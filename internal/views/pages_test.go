@@ -132,7 +132,6 @@ func TestLayout_UsesLocalFaviconAndTuftedLMark(t *testing.T) {
 	require.NotContains(t, authedHTML, "M2.5 12h4l2.5-6.5")
 }
 
-
 func TestEventsPage_ShowsEmptyStateWhenNoEvents(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, EventsPage(EventsPageData{}).Render(context.Background(), &buf))
@@ -145,7 +144,7 @@ func TestEventsPage_RendersSeverityBadgeAndTimestamp(t *testing.T) {
 	occurred := time.Date(2026, 12, 2, 3, 4, 5, 0, time.UTC)
 	var buf bytes.Buffer
 	page := EventsPage(EventsPageData{Rows: []EventRow{{
-		ID: "e1", Icon: "i", Title: "Disk full", Type: "docker.health",
+		ID: "e1", Source: "docker", Icon: "i", Title: "Disk full", Type: "docker.health",
 		Severity: "critical", Status: "unread", OccurredAt: occurred,
 	}}})
 	require.NoError(t, page.Render(context.Background(), &buf))
@@ -154,6 +153,24 @@ func TestEventsPage_RendersSeverityBadgeAndTimestamp(t *testing.T) {
 	require.Contains(t, html, `datetime="2026-12-02T03:04:05Z"`)
 	require.Contains(t, html, "2026-12-02 03:04 UTC")
 	require.Contains(t, html, "New")
+	require.Contains(t, html, `class="source-with-icon"`)
+	require.Contains(t, html, `class="source-icon"`)
+	require.Contains(t, html, `aria-hidden="true"`)
+	require.Contains(t, html, `--source-icon:url(/static/img/sources/docker.svg)`)
+	require.Contains(t, html, `class="source-name">docker</span>`)
+	require.Contains(t, html, ">Source</th>")
+	require.NotContains(t, html, `class="event-icon"`)
+	require.NotContains(t, html, `>D</span>`)
+}
+
+func TestSourceDisplayNameAndMaskStyle(t *testing.T) {
+	require.Equal(t, "docker", SourceDisplayName("docker"))
+	require.Equal(t, "custom-exporter", SourceDisplayName("custom-exporter"))
+	require.Equal(t, "event", SourceDisplayName(""))
+	require.Equal(t, "--source-icon:url(/static/img/sources/docker.svg)", SourceIconMaskStyle("docker"))
+	require.Equal(t, "--source-icon:url(/static/img/sources/miniflux.svg)", SourceIconMaskStyle("miniflux"))
+	require.Equal(t, "--source-icon:url(/static/img/sources/event.svg)", SourceIconMaskStyle("custom-exporter"))
+	require.Equal(t, "--source-icon:url(/static/img/sources/event.svg)", SourceIconMaskStyle(""))
 }
 
 func TestEventsPage_RendersSearchFiltersAndPagination(t *testing.T) {
@@ -161,7 +178,7 @@ func TestEventsPage_RendersSearchFiltersAndPagination(t *testing.T) {
 	filter := EventFilter{Search: "disk", Type: "docker.health", Severity: "critical", Status: "unread"}
 	data := EventsPageData{
 		Rows: []EventRow{{
-			ID: "e51", Icon: "i", Title: "Disk full", Type: "docker.health",
+			ID: "e51", Source: "docker", Icon: "i", Title: "Disk full", Type: "docker.health",
 			Severity: "critical", Status: "unread", OccurredAt: occurred,
 		}},
 		Filter: filter,
@@ -242,6 +259,39 @@ func TestEventDetailPage_RendersPayloadEscaped(t *testing.T) {
 	require.Contains(t, html, "&lt;b&gt;disk&lt;/b&gt;")
 	require.NotContains(t, html, "<b>disk</b>")
 	require.Contains(t, html, `&#34;free&#34;: 0`)
+}
+
+func TestEventDetailPage_ShowsSourceWithIcon(t *testing.T) {
+	t.Run("known source", func(t *testing.T) {
+		var buf bytes.Buffer
+		page := EventDetailPage(EventDetailData{ID: "e1", Title: "Disk full", Source: "docker", Icon: "docker"})
+		require.NoError(t, page.Render(context.Background(), &buf))
+		html := buf.String()
+		require.Contains(t, html, "<dt>Source</dt>")
+		require.Contains(t, html, `class="source-with-icon"`)
+		require.Contains(t, html, `class="source-icon"`)
+		require.Contains(t, html, `aria-hidden="true"`)
+		require.Contains(t, html, `--source-icon:url(/static/img/sources/docker.svg)`)
+		require.Contains(t, html, `class="source-name">docker</span>`)
+		require.NotContains(t, html, "<dt>Icon</dt>")
+		require.NotContains(t, html, `>D</span>`)
+	})
+	t.Run("unknown source keeps its name", func(t *testing.T) {
+		var buf bytes.Buffer
+		page := EventDetailPage(EventDetailData{ID: "e1", Title: "Custom", Source: "custom-exporter"})
+		require.NoError(t, page.Render(context.Background(), &buf))
+		html := buf.String()
+		require.Contains(t, html, `--source-icon:url(/static/img/sources/event.svg)`)
+		require.Contains(t, html, `class="source-name">custom-exporter</span>`)
+	})
+	t.Run("empty source falls back to event", func(t *testing.T) {
+		var buf bytes.Buffer
+		page := EventDetailPage(EventDetailData{ID: "e1", Title: "Disk full"})
+		require.NoError(t, page.Render(context.Background(), &buf))
+		html := buf.String()
+		require.Contains(t, html, `--source-icon:url(/static/img/sources/event.svg)`)
+		require.Contains(t, html, `class="source-name">event</span>`)
+	})
 }
 
 func TestEventDetailPage_ShowsPayloadUnavailableWithoutRawEvent(t *testing.T) {
@@ -392,6 +442,10 @@ func TestStatsPage_RendersChartsAndDetailsTable(t *testing.T) {
 	require.Contains(t, html, "Details")
 	require.Contains(t, html, "miniflux.entry.created")
 	require.Contains(t, html, `<th>Bucket</th>`)
+	require.Contains(t, html, `class="source-with-icon"`)
+	require.Contains(t, html, `--source-icon:url(/static/img/sources/miniflux.svg)`)
+	require.Contains(t, html, `class="source-name">miniflux</span>`)
+	require.NotContains(t, html, `>M</span>`)
 }
 
 func TestStatsPage_ShowsEmptyStateWithoutCharts(t *testing.T) {

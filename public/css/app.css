@@ -694,9 +694,38 @@ a:hover {
   color: var(--lynx-ink);
 }
 
-.event-icon {
-  width: 34px;
-  text-align: center;
+.event-source-col,
+.event-source {
+  white-space: nowrap;
+}
+
+.source-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.source-icon {
+  flex: 0 0 auto;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  background-color: var(--lynx-ink);
+  -webkit-mask: var(--source-icon) center / contain no-repeat;
+  mask: var(--source-icon) center / contain no-repeat;
+}
+
+.source-name {
+  min-width: 0;
+  font-family: var(--lynx-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.hbar-label .source-name {
+  font-size: inherit;
 }
 
 .event-time {

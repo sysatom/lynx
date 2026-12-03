@@ -9,13 +9,30 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
 // EventRow is a list row for the events table.
 type EventRow struct {
-	ID, Icon, Title, Type, Severity, Status string
-	OccurredAt                              time.Time
+	ID, Source, Icon, Title, Type, Severity, Status string
+	OccurredAt                                      time.Time
+}
+
+// SourceIconMaskStyle is the inline CSS that paints the monochrome
+// source SVG via mask-image. The path always comes from IconAssetPath,
+// so it stays inside /static/img/sources/.
+func SourceIconMaskStyle(source string) string {
+	return "--source-icon:url(" + event.IconAssetPath(source) + ")"
+}
+
+// SourceDisplayName is the visible source label. An empty source shows
+// the fallback icon name so the graphic is never the only cue.
+func SourceDisplayName(source string) string {
+	if strings.TrimSpace(source) != "" {
+		return source
+	}
+	return event.IconForSource(source)
 }
 
 // EventFilter is the events list search and filter state.

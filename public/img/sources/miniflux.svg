@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <!-- Custom feed-reader mark for Miniflux (classic RSS fan). Not the official Miniflux wordmark. -->
+  <circle cx="6.2" cy="17.8" r="2.2"/>
+  <path d="M4.2 11.6a8.2 8.2 0 0 1 8.2 8.2h-2.8a5.4 5.4 0 0 0-5.4-5.4z"/>
+  <path d="M4.2 6.4A13.4 13.4 0 0 1 17.6 19.8h-2.8A10.6 10.6 0 0 0 4.2 9.2z"/>
+</svg>

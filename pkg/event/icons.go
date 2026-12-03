@@ -4,7 +4,8 @@ import "strings"
 
 // Display icons for well-known ingest sources (connector and exporter
 // names). Icons are not stored on RawEvent or Event rows; the panel and
-// API resolve them from Event.Source via IconForSource.
+// API resolve them from Event.Source via IconForSource. Each key names a
+// monochrome SVG served at /static/img/sources/<key>.svg (see IconAssetPath).
 const (
 	IconDefault      = "event"
 	IconDemo         = "demo"
@@ -63,10 +64,12 @@ var sourceIcons = map[string]string{
 	"wakapi":       IconWakapi,
 }
 
-// IconForSource returns the display icon for a source. Known connector
-// and exporter names use the constants above. An unknown non-empty
-// source is returned as-is so a custom exporter still has a label.
-// An empty source falls back to IconDefault.
+// IconForSource returns the display icon key for a source. Known
+// connector and exporter names use the constants above; each key
+// points at /static/img/sources/<key>.svg. An unknown non-empty
+// source is returned as-is so a custom exporter still has a label
+// (the panel then uses the default event mark). An empty source
+// falls back to IconDefault.
 func IconForSource(source string) string {
 	source = strings.ToLower(strings.TrimSpace(source))
 	if source == "" {
@@ -76,4 +79,17 @@ func IconForSource(source string) string {
 		return icon
 	}
 	return source
+}
+
+const iconAssetPrefix = "/static/img/sources/"
+
+// IconAssetPath returns the static URL of the monochrome SVG for a
+// source. Known keys map to their own file; unknown sources use the
+// default event mark so the panel always has a real graphic.
+func IconAssetPath(source string) string {
+	icon := IconForSource(source)
+	if _, ok := sourceIcons[icon]; !ok {
+		icon = IconDefault
+	}
+	return iconAssetPrefix + icon + ".svg"
 }
