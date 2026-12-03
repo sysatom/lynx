@@ -101,6 +101,9 @@ func (*memEvents) CountEventsMatching(context.Context, ListEventsQuery) (int64, 
 func (*memEvents) ListEventTypes(context.Context, time.Time, time.Time) ([]string, error) {
 	return nil, nil
 }
+func (*memEvents) ListEventSources(context.Context, time.Time, time.Time) ([]string, error) {
+	return nil, nil
+}
 func (*memEvents) UpdateEventStatus(context.Context, string, EventStatus) error { return nil }
 func (*memEvents) DeleteEventsOlderThan(context.Context, time.Time) (int64, error) {
 	return 0, nil

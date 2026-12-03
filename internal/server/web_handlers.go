@@ -61,14 +61,20 @@ func parseEventFilter(c fiber.Ctx) views.EventFilter {
 	f := views.EventFilter{
 		Search:   strings.TrimSpace(c.Query("q")),
 		Type:     strings.TrimSpace(c.Query("type")),
+		Source:   strings.TrimSpace(c.Query("source")),
 		Severity: strings.TrimSpace(c.Query("severity")),
 		Status:   strings.TrimSpace(c.Query("status")),
+		Group:    views.NormalizeEventGroup(c.Query("group")),
+		Hidden:   views.ParseHiddenGroups(c.Query("hide")),
 	}
 	if !slices.Contains(views.EventSeverities(), f.Severity) {
 		f.Severity = ""
 	}
 	if !slices.Contains(views.EventStatuses(), f.Status) {
 		f.Status = ""
+	}
+	if f.Group == "" {
+		f.Hidden = nil
 	}
 	return f
 }
@@ -90,6 +96,7 @@ func (a *App) eventsPageData(c fiber.Ctx) (views.EventsPageData, error) {
 		Since:    since,
 		Until:    until,
 		Type:     filter.Type,
+		Source:   filter.Source,
 		Severity: event.Severity(filter.Severity),
 		Status:   event.EventStatus(filter.Status),
 		Search:   filter.Search,
@@ -115,16 +122,31 @@ func (a *App) eventsPageData(c fiber.Ctx) (views.EventsPageData, error) {
 	if err != nil {
 		return views.EventsPageData{}, err
 	}
+	sources, err := a.store.ListEventSources(c.Context(), since, until)
+	if err != nil {
+		return views.EventsPageData{}, err
+	}
+	types = views.EnsureFilterOption(types, filter.Type)
+	sources = views.EnsureFilterOption(sources, filter.Source)
+	var groupCounts map[string]int64
+	if filter.Group != "" {
+		groupCounts, err = a.store.CountEventsGrouped(c.Context(), query, filter.Group)
+		if err != nil {
+			return views.EventsPageData{}, err
+		}
+	}
 	rawByID, err := a.store.GetRawEvents(c.Context(), rawEventIDs(items))
 	if err != nil {
 		return views.EventsPageData{}, err
 	}
 	data := views.EventsPageData{
-		CSRFToken:  csrfFromLocals(c),
-		Rows:       toEventRows(items, rawByID),
-		Filter:     filter,
-		Types:      types,
-		Page:       page,
+		CSRFToken:   csrfFromLocals(c),
+		Rows:        toEventRows(items, rawByID),
+		Filter:      filter,
+		Types:       types,
+		Sources:     sources,
+		GroupCounts: groupCounts,
+		Page:        page,
 		PageSize:   eventsPageLimit,
 		TotalPages: totalPages,
 		Total:      total,
@@ -173,9 +195,10 @@ func (a *App) handleEventsPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	// Filter and pagination controls target only the results region.
+	// Filter, chip, type-link, and pagination requests refresh the panel
+	// (form plus results) so the controls stay in sync with the URL.
 	if c.Get("HX-Request") == "true" {
-		return a.render(c, views.EventsResults(data))
+		return a.render(c, views.EventsPanel(data))
 	}
 	return a.render(c, views.EventsPage(data))
 }

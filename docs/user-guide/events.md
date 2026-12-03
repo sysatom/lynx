@@ -14,16 +14,39 @@ visible beside the icon (an empty source shows the fallback label
 When the RawEvent payload already contains a specific upstream http(s)
 address (the article, issue, pull request, task page, and similar), the
 Source name on the list and detail pages is a link that opens that page
-in a new tab. Sources without a usable URL stay plain text. Stats
-aggregations are not linked: they are not a single event.
+in a new tab. Sources without a usable URL stay plain text. To narrow
+the list to one source, use the Source dropdown, a dismissable Source
+chip, or the small filter control next to the name — not the name
+itself. Stats By type, By source, and the Type and Source cells in the
+details table link to the Events list with that filter applied.
 
 An empty Events list explains the next step: create an ingest token on
 Auth and POST to `/api/v1/ingest/events`, or enable a connector in
 `lynx.yaml`.
 
 Use the page filters to narrow by search text, type, source, severity, or
-read status. Unread Events show a **New** badge. Event status can be
-marked read through `POST /api/v1/events/:id/read`.
+read status. The Type and Source dropdowns list the distinct values
+seen in the current panel time window (`panel.default_days`), not just
+the current page or the other active filters. A value that is present
+in a shared URL but missing from that window still applies and stays
+visible in the control. Filters combine with the existing search box
+and are written to a shareable URL (`q`, `type`, `source`, `severity`,
+`status`, and `page`). Active filters also appear as chips beside the
+form; dismissing a chip removes only that dimension. Clear removes every
+filter and returns to page 1, but keeps the current view.
+
+The View control switches the list between a timeline (the default) and
+grouping by source or type. Grouping is display-only: each row is still
+one Event, in the same newest-first page as the timeline. Group headers
+show a count for the current filters over the whole time window and can
+be collapsed. Collapse state is stored in the `hide` query parameter
+(comma-separated keys) together with `group=source` or `group=type`.
+Do not treat this as a merged or deduplicated alert dashboard.
+
+Unread Events show a **New** badge. Event status can be marked read
+through `POST /api/v1/events/:id/read`. Clicking a type on an event
+row (or on the event detail page) opens the Events list filtered to
+that type, keeping any other active filters.
 
 The panel's default time window is `panel.default_days` in `lynx.yaml`
 (7 days in the template). Events older than `retention.event_days` (60

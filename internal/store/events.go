@@ -205,6 +205,9 @@ func listEventsPredicates(q domevent.ListEventsQuery) []predicate.Event {
 	if q.Type != "" {
 		ps = append(ps, event.TypeEQ(q.Type))
 	}
+	if q.Source != "" {
+		ps = append(ps, event.SourceEQ(q.Source))
+	}
 	if q.Severity != "" {
 		ps = append(ps, event.SeverityEQ(string(q.Severity)))
 	}
@@ -270,6 +273,63 @@ func (s *Store) ListEventTypes(ctx context.Context, since, until time.Time) ([]s
 	}
 	slices.Sort(types)
 	return types, nil
+}
+
+// ListEventSources returns the distinct Event sources in the window, sorted.
+func (s *Store) ListEventSources(ctx context.Context, since, until time.Time) ([]string, error) {
+	var rows []struct {
+		Source string `json:"source"`
+	}
+	err := s.client.Event.Query().
+		Where(event.OccurredAtGTE(since), event.OccurredAtLTE(until)).
+		GroupBy(event.FieldSource).
+		Scan(ctx, &rows)
+	if err != nil {
+		return nil, err
+	}
+	sources := make([]string, 0, len(rows))
+	for _, r := range rows {
+		if r.Source != "" {
+			sources = append(sources, r.Source)
+		}
+	}
+	slices.Sort(sources)
+	return sources, nil
+}
+
+// CountEventsGrouped returns filtered-window counts keyed by source or type.
+func (s *Store) CountEventsGrouped(ctx context.Context, q domevent.ListEventsQuery, by string) (map[string]int64, error) {
+	var field string
+	switch by {
+	case "source":
+		field = event.FieldSource
+	case "type":
+		field = event.FieldType
+	default:
+		return nil, fmt.Errorf("unsupported event group %q", by)
+	}
+	var rows []struct {
+		Source string `json:"source"`
+		Type   string `json:"type"`
+		Count  int64  `json:"count"`
+	}
+	err := s.client.Event.Query().
+		Where(listEventsPredicates(q)...).
+		GroupBy(field).
+		Aggregate(gen.Count()).
+		Scan(ctx, &rows)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int64, len(rows))
+	for _, r := range rows {
+		key := r.Source
+		if by == "type" {
+			key = r.Type
+		}
+		out[key] = r.Count
+	}
+	return out, nil
 }
 
 // UpdateEventStatus sets status.

@@ -54,8 +54,12 @@ templ StatsPage(d StatsPageData) {
 								for _, r := range d.DetailsRows() {
 									<tr>
 										<td class="event-time"><time datetime={ FormatDateTimeAttr(r.Bucket) }>{ FormatDateTime(r.Bucket) }</time></td>
-										<td><code class="code-chip">{ r.Type }</code></td>
-										<td>@SourceLabel(r.Source, "")</td>
+										<td>@EventTypeFilterLink(r.Type, EventsURL(EventFilter{Type: r.Type}, 1), false)</td>
+										<td>
+											<a class="hbar-filter-link" href={ templ.URL(EventsURL(EventFilter{Source: r.Source}, 1)) } title={ r.Source }>
+												@SourceLabel(r.Source, "")
+											</a>
+										</td>
 										<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
 										<td class="num">{ r.Count }</td>
 									</tr>
@@ -145,9 +149,15 @@ templ StatBreakdownCard(title string, slices []StatSlice, severity bool, source 
 						if severity {
 							<span class="hbar-label"><span class={ SeverityClass(s.Label) }>{ s.Label }</span></span>
 						} else if source {
-							<span class="hbar-label" title={ s.Label }>@SourceLabel(s.Label, "")</span>
+							<span class="hbar-label" title={ s.Label }>
+								<a class="hbar-filter-link" href={ templ.URL(EventsURL(EventFilter{Source: s.Label}, 1)) }>
+									@SourceLabel(s.Label, "")
+								</a>
+							</span>
 						} else {
-							<span class="hbar-label" title={ s.Label }>{ s.Label }</span>
+							<span class="hbar-label" title={ s.Label }>
+								<a class="hbar-filter-link" href={ templ.URL(EventsURL(EventFilter{Type: s.Label}, 1)) }>{ s.Label }</a>
+							</span>
 						}
 						<span class="hbar-track"><span class={ StatBarClass(severity, s.Label) } style={ StatWidthStyle(s.Percent) }></span></span>
 						<span class="hbar-count">{ s.Count }</span>

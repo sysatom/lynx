@@ -37,6 +37,9 @@ type EventStore interface {
 	// ListEventTypes returns the distinct Event types seen in [since, until],
 	// sorted ascending, for filter controls.
 	ListEventTypes(ctx context.Context, since, until time.Time) ([]string, error)
+	// ListEventSources returns the distinct Event sources seen in [since, until],
+	// sorted ascending, for filter controls.
+	ListEventSources(ctx context.Context, since, until time.Time) ([]string, error)
 	UpdateEventStatus(ctx context.Context, id string, status EventStatus) error
 	DeleteEventsOlderThan(ctx context.Context, cutoff time.Time) (int64, error)
 	CountEvents(ctx context.Context) (int64, error)
@@ -47,6 +50,7 @@ type ListEventsQuery struct {
 	Since    time.Time
 	Until    time.Time
 	Type     string
+	Source   string
 	Severity Severity
 	Status   EventStatus
 	// Search matches title or type, case-insensitively.

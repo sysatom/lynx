@@ -14,18 +14,59 @@ templ SourceLabel(source string, href string) {
 	</span>
 }
 
+// SourceFilterLink is a separate control that narrows the Events list
+// to this source. The Source name itself is reserved for the upstream link.
+templ SourceFilterLink(source string, href string, htmx bool) {
+	if source != "" && href != "" {
+		if htmx {
+			<a class="source-filter-link" href={ templ.URL(href) } hx-get={ templ.URL(href) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true" title={ "Show only " + source } aria-label={ "Filter by source " + source }>
+				@FilterGlyph()
+			</a>
+		} else {
+			<a class="source-filter-link" href={ templ.URL(href) } title={ "Show only " + source } aria-label={ "Filter by source " + source }>
+				@FilterGlyph()
+			</a>
+		}
+	}
+}
+
+templ FilterGlyph() {
+	<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+		<path d="M2 3h8L7.5 6.5V9L4.5 10.5V6.5L2 3z"></path>
+	</svg>
+}
+
+// EventTypeFilterLink turns a type into a shareable Events filter.
+// htmx is true on the list (swap the panel) and false on Stats or detail.
+templ EventTypeFilterLink(typ string, href string, htmx bool) {
+	if typ == "" {
+		<code class="code-chip"></code>
+	} else if href == "" {
+		<code class="code-chip">{ typ }</code>
+	} else if htmx {
+		<a class="code-chip event-filter-link" href={ templ.URL(href) } hx-get={ templ.URL(href) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true">{ typ }</a>
+	} else {
+		<a class="code-chip event-filter-link" href={ templ.URL(href) }>{ typ }</a>
+	}
+}
+
 // EventTableRow renders a single event row, shared by the full page and the
 // HTMX results fragment.
-templ EventTableRow(r EventRow) {
+templ EventTableRow(r EventRow, f EventFilter) {
 	<tr class={ EventRowClass(r.Status) }>
-		<td class="event-source">@SourceLabel(r.Source, r.UpstreamURL)</td>
+		<td class="event-source">
+			@SourceLabel(r.Source, r.UpstreamURL)
+			@SourceFilterLink(r.Source, EventsURL(f.WithSource(r.Source), 1), true)
+		</td>
 		<td class="event-title">
 			<a class="event-link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a>
 			if r.Status == "unread" {
 				<span class="badge badge-new">New</span>
 			}
 		</td>
-		<td><code class="code-chip">{ r.Type }</code></td>
+		<td>
+			@EventTypeFilterLink(r.Type, EventsURL(f.WithType(r.Type), 1), true)
+		</td>
 		<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
 		<td class="event-time"><time datetime={ FormatDateTimeAttr(r.OccurredAt) }>{ FormatOccurred(r.OccurredAt) }</time></td>
 	</tr>
@@ -33,7 +74,7 @@ templ EventTableRow(r EventRow) {
 
 // EventsFilterForm renders the search and filter controls. Submitting,
 // changing a select, or pausing while typing in the search box refreshes
-// only the results region via HTMX; without HTMX it is a plain GET form.
+// the filter form and results via HTMX; without HTMX it is a plain GET form.
 // Changing any control drops the page parameter, restarting at page 1.
 templ EventsFilterForm(d EventsPageData) {
 	<form
@@ -41,7 +82,7 @@ templ EventsFilterForm(d EventsPageData) {
 		method="get"
 		action="/app/events"
 		hx-get="/app/events"
-		hx-target="#events-results"
+		hx-target="#events-panel"
 		hx-swap="innerHTML"
 		hx-push-url="true"
 		hx-trigger="submit, change, keyup changed delay:300ms from:#events-search"
@@ -60,6 +101,19 @@ templ EventsFilterForm(d EventsPageData) {
 							<option value={ t } selected>{ t }</option>
 						} else {
 							<option value={ t }>{ t }</option>
+						}
+					}
+				</select>
+			</div>
+			<div class="field">
+				<label class="field-label" for="events-source">Source</label>
+				<select class="input" id="events-source" name="source">
+					<option value="">All sources</option>
+					for _, s := range d.Sources {
+						if d.Filter.Source == s {
+							<option value={ s } selected>{ s }</option>
+						} else {
+							<option value={ s }>{ s }</option>
 						}
 					}
 				</select>
@@ -93,15 +147,51 @@ templ EventsFilterForm(d EventsPageData) {
 			<div class="events-filter-actions">
 				<button class="btn btn-primary" type="submit">Filter</button>
 				if d.Filter.IsActive() {
-					<a class="btn btn-ghost" href="/app/events">Clear</a>
+					<a class="btn btn-ghost" href={ templ.URL(d.Filter.ClearFiltersURL()) }>Clear</a>
 				}
 			</div>
+		</div>
+		<div class="events-filter-meta">
+			<div class="field events-view-field">
+				<label class="field-label" for="events-group">View</label>
+				<select class="input" id="events-group" name="group">
+					if d.Filter.Group == "" {
+						<option value="" selected>Timeline</option>
+					} else {
+						<option value="">Timeline</option>
+					}
+					if d.Filter.Group == "source" {
+						<option value="source" selected>Group by source</option>
+					} else {
+						<option value="source">Group by source</option>
+					}
+					if d.Filter.Group == "type" {
+						<option value="type" selected>Group by type</option>
+					} else {
+						<option value="type">Group by type</option>
+					}
+				</select>
+			</div>
+			if d.Filter.IsActive() {
+				<div class="filter-chips" aria-label="Active filters">
+					for _, chip := range d.Filter.Chips() {
+						<span class="filter-chip">
+							<span class="filter-chip-k">{ chip.Label }</span>
+							<span class="filter-chip-v">{ chip.Value }</span>
+							<a class="filter-chip-remove" href={ templ.URL(chip.RemoveURL) } hx-get={ templ.URL(chip.RemoveURL) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true" aria-label={ "Remove " + chip.Label + " filter" }>&times;</a>
+						</span>
+					}
+				</div>
+			}
+			if d.Filter.Group != "" && d.Filter.HiddenQuery() != "" {
+				<input type="hidden" name="hide" value={ d.Filter.HiddenQuery() }/>
+			}
 		</div>
 	</form>
 }
 
 // EventsPagination renders the numbered pagination control. Links keep
-// working without HTMX and refresh only the results region with it.
+// working without HTMX and refresh the panel with it.
 templ EventsPagination(d EventsPageData) {
 	if d.Total > 0 {
 		<div class="pagination-bar">
@@ -109,7 +199,7 @@ templ EventsPagination(d EventsPageData) {
 			if d.TotalPages > 1 {
 				<nav class="pagination" aria-label="Event pages">
 					if d.PrevURL != "" {
-						<a class="btn btn-outline btn-sm" href={ templ.URL(d.PrevURL) } hx-get={ templ.URL(d.PrevURL) } hx-target="#events-results" hx-swap="innerHTML" hx-push-url="true">Previous</a>
+						<a class="btn btn-outline btn-sm" href={ templ.URL(d.PrevURL) } hx-get={ templ.URL(d.PrevURL) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true">Previous</a>
 					} else {
 						<button class="btn btn-outline btn-sm" type="button" disabled>Previous</button>
 					}
@@ -119,11 +209,11 @@ templ EventsPagination(d EventsPageData) {
 						} else if p.Current {
 							<span class="pagination-link is-current" aria-current="page">{ p.Number }</span>
 						} else {
-							<a class="pagination-link" href={ templ.URL(p.URL) } hx-get={ templ.URL(p.URL) } hx-target="#events-results" hx-swap="innerHTML" hx-push-url="true">{ p.Number }</a>
+							<a class="pagination-link" href={ templ.URL(p.URL) } hx-get={ templ.URL(p.URL) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true">{ p.Number }</a>
 						}
 					}
 					if d.NextURL != "" {
-						<a class="btn btn-outline btn-sm" href={ templ.URL(d.NextURL) } hx-get={ templ.URL(d.NextURL) } hx-target="#events-results" hx-swap="innerHTML" hx-push-url="true">Next</a>
+						<a class="btn btn-outline btn-sm" href={ templ.URL(d.NextURL) } hx-get={ templ.URL(d.NextURL) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true">Next</a>
 					} else {
 						<button class="btn btn-outline btn-sm" type="button" disabled>Next</button>
 					}
@@ -134,8 +224,7 @@ templ EventsPagination(d EventsPageData) {
 }
 
 // EventsResults renders the results region: the table for the current
-// page plus pagination, or the matching empty state. It is the HTMX
-// fragment returned for filter and pagination requests.
+// page plus pagination, or the matching empty state.
 templ EventsResults(d EventsPageData) {
 	if len(d.Rows) == 0 {
 		if d.Filter.IsActive() {
@@ -157,8 +246,43 @@ templ EventsResults(d EventsPageData) {
 						</tr>
 					</thead>
 					<tbody id="events-tbody">
-						for _, r := range d.Rows {
-							@EventTableRow(r)
+						if d.Filter.Group == "" {
+							for _, r := range d.Rows {
+								@EventTableRow(r, d.Filter)
+							}
+						} else {
+							for _, g := range d.EventGroups() {
+								<tr class="event-group-row">
+									<th class="event-group-head" colspan="5" scope="colgroup">
+										if g.Hidden {
+											<a class="event-group-toggle is-collapsed" href={ templ.URL(g.ToggleURL) } hx-get={ templ.URL(g.ToggleURL) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true" aria-expanded="false" aria-label={ "Show group " + g.Label }>
+												<span class="event-group-chevron" aria-hidden="true">▸</span>
+												if d.Filter.Group == "source" {
+													@SourceLabel(g.Key, "")
+												} else {
+													<code class="code-chip">{ g.Label }</code>
+												}
+												<span class="event-group-count">{ g.Count }</span>
+											</a>
+										} else {
+											<a class="event-group-toggle" href={ templ.URL(g.ToggleURL) } hx-get={ templ.URL(g.ToggleURL) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true" aria-expanded="true" aria-label={ "Hide group " + g.Label }>
+												<span class="event-group-chevron" aria-hidden="true">▾</span>
+												if d.Filter.Group == "source" {
+													@SourceLabel(g.Key, "")
+												} else {
+													<code class="code-chip">{ g.Label }</code>
+												}
+												<span class="event-group-count">{ g.Count }</span>
+											</a>
+										}
+									</th>
+								</tr>
+								if !g.Hidden {
+									for _, r := range g.Rows {
+										@EventTableRow(r, d.Filter)
+									}
+								}
+							}
 						}
 					</tbody>
 				</table>
@@ -168,13 +292,21 @@ templ EventsResults(d EventsPageData) {
 	}
 }
 
+// EventsPanel is the HTMX fragment: filter form plus results, so chips,
+// type links, and the view control stay in sync with the URL.
+templ EventsPanel(d EventsPageData) {
+	@EventsFilterForm(d)
+	<div id="events-results">
+		@EventsResults(d)
+	</div>
+}
+
 // EventsPage is the full events list with search, filters, and pagination.
 templ EventsPage(d EventsPageData) {
 	@Layout("Events", d.CSRFToken, true, "events") {
 		@PageHeader("Events", "The latest events projected from ingested RawEvents.")
-		@EventsFilterForm(d)
-		<div id="events-results">
-			@EventsResults(d)
+		<div id="events-panel">
+			@EventsPanel(d)
 		</div>
 	}
 }
@@ -189,7 +321,9 @@ templ EventDetailPage(d EventDetailData) {
 				<dl class="detail-list">
 					<div>
 						<dt>Type</dt>
-						<dd><code class="code-chip">{ d.Type }</code></dd>
+						<dd>
+							@EventTypeFilterLink(d.Type, EventsURL(EventFilter{Type: d.Type}, 1), false)
+						</dd>
 					</div>
 					<div>
 						<dt>Severity</dt>
@@ -201,7 +335,10 @@ templ EventDetailPage(d EventDetailData) {
 					</div>
 					<div>
 						<dt>Source</dt>
-						<dd>@SourceLabel(d.Source, d.UpstreamURL)</dd>
+						<dd class="event-source-detail">
+							@SourceLabel(d.Source, d.UpstreamURL)
+							@SourceFilterLink(d.Source, EventsURL(EventFilter{Source: d.Source}, 1), false)
+						</dd>
 					</div>
 					<div>
 						<dt>RawEvent</dt>
