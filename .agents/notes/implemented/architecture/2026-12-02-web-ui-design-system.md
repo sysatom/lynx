@@ -14,9 +14,12 @@ spacing, no empty states, and login errors surfaced as `alert()`.
 
 - One local design system in `public/css/app.css`: design tokens,
   semantic component classes (header/nav, cards, tables, badges, forms,
-  alerts, stat cards), light and dark via `prefers-color-scheme`,
-  responsive layout, `:focus-visible`, and `prefers-reduced-motion`.
-  No CDN assets anywhere; favicon is an inline SVG data URI.
+  alerts, stat cards), light and dark themes that follow
+  `prefers-color-scheme` until the operator uses the theme toggle, then
+  persist `light` or `dark` in `localStorage` (`lynx-theme`) and apply
+  the same tokens via `html[data-theme]`, responsive layout,
+  `:focus-visible`, and `prefers-reduced-motion`. No CDN assets anywhere;
+  favicon is `public/img/favicon.svg` (glyph source: `public/img/logo.svg`).
 - Every `/app` page is a templ component in `internal/views`
   (`EventsPage`, `EventDetailPage`, `StatsPage`, `PipelinesPage`,
   `NotificationsPage`, `HealthPage`, `AuthPage`, `OAuthPage`).
@@ -37,8 +40,6 @@ spacing, no empty states, and login errors surfaced as `alert()`.
   supersedes the CDN part of
   `2026-11-27-templ-htmx-ui.md`. A CSS build step was rejected: plain
   CSS keeps the module dependency-free and viewable in the repo.
-- Dark mode is automatic (system preference) with no manual toggle;
-  a theme switcher can be added later without changing components.
 
 ## How we know
 

@@ -26,9 +26,11 @@ template tells stacked together:
 ## Decisions
 
 - Keep the local CSS design tokens and class names. Light and dark themes
-  (`prefers-color-scheme`) stay in lockstep.
+  stay in lockstep, including when `data-theme` overrides the system
+  `prefers-color-scheme` preference.
 - Accent shifts off the Tailwind stops to `#15665f` / `#4db8ac`, with a 2px
-  solid header rule instead of glass. Favicon fill and corner radius follow.
+  solid header rule instead of glass. Favicon fill and corner radius follow
+  in `public/img/favicon.svg`.
 - Radii drop to 4px / 3px (marks and badges even tighter). Cards and tables
   use a hairline border and no drop shadow; dialogs keep a single elevation
   shadow so they sit clearly on the dimmed backdrop.

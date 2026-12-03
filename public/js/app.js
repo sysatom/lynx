@@ -1,3 +1,54 @@
+const lynxThemeKey = 'lynx-theme';
+
+function lynxStoredTheme() {
+  try {
+    const theme = localStorage.getItem(lynxThemeKey);
+    if (theme === 'light' || theme === 'dark') {
+      return theme;
+    }
+  } catch {
+    // private mode or disabled storage: stay with the system theme
+  }
+  return null;
+}
+
+function lynxSystemTheme() {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function lynxEffectiveTheme() {
+  return lynxStoredTheme() || lynxSystemTheme();
+}
+
+function lynxApplyTheme(theme, persist) {
+  const root = document.documentElement;
+  if (theme === 'light' || theme === 'dark') {
+    root.setAttribute('data-theme', theme);
+    root.style.colorScheme = theme;
+    if (persist) {
+      try {
+        localStorage.setItem(lynxThemeKey, theme);
+      } catch {
+        // ignore quota / private mode
+      }
+    }
+  }
+}
+
+function lynxToggleTheme() {
+  const next = lynxEffectiveTheme() === 'dark' ? 'light' : 'dark';
+  lynxApplyTheme(next, true);
+}
+
+document.addEventListener('click', (event) => {
+  const toggle = event.target.closest('[data-theme-toggle]');
+  if (!toggle) {
+    return;
+  }
+  event.preventDefault();
+  lynxToggleTheme();
+});
+
 function lynxCSRFHeaders(extra) {
   const headers = Object.assign({}, extra || {});
   const meta = document.querySelector('meta[name="csrf-token"]');

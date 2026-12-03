@@ -1,5 +1,7 @@
 # Lynx
 
+<img src="public/img/favicon.svg" width="32" height="32" alt="Lynx logomark">
+
 Event hub for homelab and LAN networks. Durable `RawEvent` facts project 1:1 into `Event` rows for the UI. Pipelines run lean actions (`notify`, `http_request`, `set`, `condition`, `stop`). Exporters are separate CLIs that POST to ingest.
 
 ## Stack

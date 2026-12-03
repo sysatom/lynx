@@ -5,9 +5,7 @@ package views
 templ LoginPage(csrfToken string, setupAvailable bool) {
 	@Layout("Login", csrfToken, false, "") {
 		<div class="auth-brand" aria-hidden="true">
-			<span class="brand-mark brand-mark-lg">
-				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4l2.5-6.5 4.5 13L16 12h5.5"></path></svg>
-			</span>
+			@BrandMark("lg")
 		</div>
 		<section class="card auth-card">
 			<div class="card-body">
@@ -30,7 +28,6 @@ templ LoginPage(csrfToken string, setupAvailable bool) {
 				}
 			</div>
 		</section>
-		<script src="/static/js/app.js"></script>
 	}
 }
 
@@ -39,9 +36,7 @@ templ LoginPage(csrfToken string, setupAvailable bool) {
 templ SetupPage(csrfToken string) {
 	@Layout("Setup", csrfToken, false, "") {
 		<div class="auth-brand" aria-hidden="true">
-			<span class="brand-mark brand-mark-lg">
-				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4l2.5-6.5 4.5 13L16 12h5.5"></path></svg>
-			</span>
+			@BrandMark("lg")
 		</div>
 		<section class="card">
 			<div class="card-body">
@@ -126,6 +121,5 @@ templ SetupPage(csrfToken string) {
 			</div>
 		</section>
 		<script src="/static/js/qrcode.js"></script>
-		<script src="/static/js/app.js"></script>
 	}
 }

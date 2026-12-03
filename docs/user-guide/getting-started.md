@@ -76,3 +76,9 @@ After sign-in the top navigation is Events, Stats, Pipelines,
 Notifications, Health, Auth, and OAuth. Health shows outbox and store
 counters. `/healthz` and `/readyz` are unauthenticated JSON probes; the
 container health check uses `/readyz`.
+
+The Light / Dark control in the top bar (and in the corner of the
+sign-in and setup pages) switches the panel theme immediately. Lynx
+follows the operating-system color scheme until you press the button;
+after that, the choice is stored in this browser (`localStorage` key
+`lynx-theme`) and is reused on the next visit.

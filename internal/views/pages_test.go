@@ -90,6 +90,49 @@ func TestLayout_UsesLocalAssetsOnlyAndMarksCurrentNav(t *testing.T) {
 	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/events"`)
 }
 
+func TestLayout_RendersThemeToggleOnAnonymousAndAuthenticatedPages(t *testing.T) {
+	var anon bytes.Buffer
+	require.NoError(t, LoginPage("", false).Render(context.Background(), &anon))
+	anonHTML := anon.String()
+	require.Contains(t, anonHTML, `data-theme-toggle`)
+	require.Contains(t, anonHTML, `aria-label="Toggle color theme"`)
+	require.Contains(t, anonHTML, "theme-toggle-corner")
+	require.Contains(t, anonHTML, "lynx-theme")
+	require.Contains(t, anonHTML, "/static/js/app.js")
+	require.Contains(t, anonHTML, "Light")
+	require.Contains(t, anonHTML, "Dark")
+	require.NotContains(t, anonHTML, "Log out")
+	require.NotContains(t, anonHTML, `class="site-header`)
+
+	var authed bytes.Buffer
+	require.NoError(t, HealthPage(HealthPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &authed))
+	authedHTML := authed.String()
+	require.Contains(t, authedHTML, `data-theme-toggle`)
+	require.Contains(t, authedHTML, `aria-label="Toggle color theme"`)
+	require.NotContains(t, authedHTML, "theme-toggle-corner")
+	require.Contains(t, authedHTML, "Log out")
+	require.Contains(t, authedHTML, "site-header-actions")
+}
+
+func TestLayout_UsesLocalFaviconAndTuftedLMark(t *testing.T) {
+	var anon bytes.Buffer
+	require.NoError(t, LoginPage("", false).Render(context.Background(), &anon))
+	anonHTML := anon.String()
+	require.Contains(t, anonHTML, `href="/static/img/favicon.svg"`)
+	require.Contains(t, anonHTML, `M2.4 2.2 9.8 7.2v9.6h8.8v3.8H5.8V7.2Z`)
+	require.NotContains(t, anonHTML, "data:image/svg+xml")
+	require.NotContains(t, anonHTML, "M2.5 12h4l2.5-6.5")
+
+	var authed bytes.Buffer
+	require.NoError(t, EventsPage(EventsPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &authed))
+	authedHTML := authed.String()
+	require.Contains(t, authedHTML, `href="/static/img/favicon.svg"`)
+	require.Contains(t, authedHTML, `M2.4 2.2 9.8 7.2v9.6h8.8v3.8H5.8V7.2Z`)
+	require.NotContains(t, authedHTML, "data:image/svg+xml")
+	require.NotContains(t, authedHTML, "M2.5 12h4l2.5-6.5")
+}
+
+
 func TestEventsPage_ShowsEmptyStateWhenNoEvents(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, EventsPage(EventsPageData{}).Render(context.Background(), &buf))
