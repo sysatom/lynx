@@ -14,6 +14,29 @@ delivery, plus the setup/login/TOTP flow and the MCP surface.
 | Pipeline: notify action | Closed action set, notify step renders templates into an in-app Notification, disabling a Pipeline stops delivery |
 | Pipeline: http_request action | http_request step performs a real call with rendered body and headers |
 | MCP: SDK surface with ingest-token auth | Ingest-token MCP access, `initialize` / `tools/list`, `list_events`, `trigger_pipeline` re-running one named pipeline, tool error for unknown RawEvent ids or missing pipeline names |
+| Connector: Miniflux polling | Silent baseline, then a new entry projects to `miniflux.entry.created` exactly once (duplicate poll is a no-op) |
+| Connector: Transmission polling | Silent baseline, then `torrent.completed` / `torrent.added` / `torrent.removed` |
+| Connector: Memos polling | Silent baseline, then `memos.memo.created` exactly once |
+| Connector: Gitea polling | Silent baseline, then `gitea.issue.created` and `gitea.issue.closed` |
+| Connector: Shiori polling | Silent baseline, then `shiori.bookmark.created` exactly once |
+| Connector: Karakeep polling | Silent baseline, then `karakeep.bookmark.created` exactly once |
+| Connector: Kanboard polling | Silent baseline, then `kanboard.task.created` / `task.closed` / `task.reopened` |
+| Connector: Firefly III polling | Silent baseline, then `fireflyiii.transaction.created` exactly once |
+| Connector: Drone polling | Silent baseline, then `drone.build.created` and `drone.build.failed` |
+| Connector: Trilium polling | Silent baseline, then `trilium.note.created` exactly once |
+| Connector: NocoDB polling | Silent baseline, then `nocodb.record.created` exactly once |
+| Connector: Uptime Kuma polling | Silent baseline, then `uptimekuma.monitor.went_down` and `monitor.recovered` |
+| Connector: NetAlertX polling | Silent baseline, then `netalertx.device.disconnected` and `device.connected` |
+| Connector: Wakapi polling | Silent baseline and same-day re-poll emit no `wakapi.day.summarized` (a new finished UTC day is covered in the package unit test) |
+| Connector: Komga polling | Silent baseline, then `komga.book.created` and `komga.series.created` |
+| Connector: MeTube polling | Silent baseline, then `metube.download.finished`; queue/pending rows are ignored |
+| Connector: Navidrome polling | Silent baseline, then `navidrome.album.added` exactly once |
+| Connector: Duplicati polling | Silent baseline, then `duplicati.backup.completed` and `duplicati.backup.failed` |
+| Connector: n8n polling | Silent baseline, then `n8n.execution.succeeded` / `execution.failed`; running executions are ignored |
+| Connector: Grafana polling | Silent baseline of an already-active alert, then `grafana.alert.resolved` and a new `grafana.alert.firing` |
+| Connector: Prometheus polling | Silent baseline of an already-firing alert, then `prometheus.alert.resolved` and a new `prometheus.alert.firing` |
+| Connector: Flowbot polling | Silent baseline, then `flowbot.pipeline.succeeded` / `pipeline.failed` and `flowbot.workflow.failed`; in-progress runs are ignored |
+| Connector: GitHub webhook mapping | Official issue/PR/push/release samples project to Events; redelivery is idempotent; unmapped `ping` / `issues.labeled` are acknowledged only; a bad signature is rejected |
 
 ## Running
 

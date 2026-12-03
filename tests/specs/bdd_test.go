@@ -34,6 +34,7 @@ import (
 	"github.com/sysatom/lynx/internal/server"
 	"github.com/sysatom/lynx/pkg/config"
 	"github.com/sysatom/lynx/pkg/connector/miniflux/minifluxtest"
+	"github.com/sysatom/lynx/tests/specs/fakes"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -55,6 +56,8 @@ type bddEnv struct {
 	ingestToken    string
 	recoveryCodes  []string
 	miniflux       *minifluxtest.Fake
+	fakes          *fakes.Stack
+	githubSecret   string
 }
 
 type session struct {
@@ -155,6 +158,11 @@ func startBDDEnv() (*bddEnv, error) {
 	cfg.Connectors.Miniflux.Endpoint = e.miniflux.URL()
 	cfg.Connectors.Miniflux.APIKey = "bdd-miniflux-token"
 	cfg.Connectors.Miniflux.Interval = "30s"
+	e.fakes = fakes.NewStack()
+	e.fakes.Apply(&cfg)
+	cfg.Connectors.GitHub.Enabled = true
+	cfg.Connectors.GitHub.WebhookSecret = bddGitHubWebhookSecret
+	e.githubSecret = bddGitHubWebhookSecret
 	cfg.Security.MasterKeyEnv = "LYNX_BDD_MASTER_KEY"
 	cfg.MCP.Enabled = true
 	cfg.Action.HTTPAllowCIDRs = []string{"127.0.0.0/8"}
@@ -194,6 +202,9 @@ func (e *bddEnv) close() {
 	}
 	if e.miniflux != nil {
 		e.miniflux.Close()
+	}
+	if e.fakes != nil {
+		e.fakes.Close()
 	}
 	ctx := context.Background()
 	if e.redisContainer != nil {

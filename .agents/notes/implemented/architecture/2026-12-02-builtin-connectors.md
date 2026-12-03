@@ -55,8 +55,11 @@ fifteen vendors.
   detection, and the Transmission session handshake; Runner tests
   cover write-then-advance, failure recording on load/poll/write/save
   errors, and credential redaction in stored errors.
-- A BDD spec runs the shared `minifluxtest` fake against the real
-  stack (PostgreSQL + Redis) through to a projected Event, with a
-  duplicate poll producing no second Event.
+- BDD specs run every polling connector and the GitHub webhook
+  against the real stack (PostgreSQL + Redis) through to a projected
+  Event, with a duplicate poll or redelivery producing no second
+  Event. Miniflux still uses the shared `minifluxtest` fake; the
+  other pollers use `tests/specs/fakes`. See
+  `2026-12-03-connector-bdd-coverage.md`.
 - `go tool task lint`, `go tool task test`, and
   `go tool task test:specs` pass with the local module cache.

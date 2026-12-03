@@ -364,6 +364,8 @@ Per testing policy: table-driven unit tests per vendor against
 session handshake, cursor advance, backfill windows, same-timestamp
 convergence); Runner behavior tests with a fake connector (cursor
 advances only after a successful write, any failure is recorded and
-leaves the cursor untouched, stored errors are sanitized); one BDD
-spec in `tests/specs` drives the shared `minifluxtest` fake through
-`PollConnectors` to a projected Event.
+leaves the cursor untouched, stored errors are sanitized); BDD
+specs in `tests/specs` drive every polling connector (Miniflux via
+the shared `minifluxtest` fake, the others via `tests/specs/fakes`)
+through `PollConnectors` to a projected Event, and post official
+GitHub webhook samples through the signed webhook path.
