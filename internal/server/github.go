@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -197,16 +198,19 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 	}
 	sig := c.Get("X-Hub-Signature-256")
 	body := c.Body()
-	if a.cfg.Connectors.GitHub.WebhookSecret != "" {
-		mac := hmac.New(sha256.New, []byte(a.cfg.Connectors.GitHub.WebhookSecret))
-		if _, err := mac.Write(body); err != nil {
-			return err
-		}
-		want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-		if !hmac.Equal([]byte(want), []byte(sig)) {
-			flog.Module("github").Warn().Str("ip", c.IP()).Msg("webhook signature invalid")
-			return fiber.NewError(fiber.StatusUnauthorized, "bad signature")
-		}
+	secret := strings.TrimSpace(a.cfg.Connectors.GitHub.WebhookSecret)
+	if secret == "" {
+		flog.Module("github").Warn().Str("ip", c.IP()).Msg("webhook rejected: webhook_secret is not configured")
+		return fiber.NewError(fiber.StatusUnauthorized, "webhook secret not configured")
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	if _, err := mac.Write(body); err != nil {
+		return err
+	}
+	want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	if !hmac.Equal([]byte(want), []byte(sig)) {
+		flog.Module("github").Warn().Str("ip", c.IP()).Msg("webhook signature invalid")
+		return fiber.NewError(fiber.StatusUnauthorized, "bad signature")
 	}
 	eventName := c.Get("X-GitHub-Event")
 	var payload map[string]any

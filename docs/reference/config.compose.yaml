@@ -88,6 +88,8 @@ connectors:
     enabled: false
     client_id: ""
     client_secret: ""
+    # Required for POST /api/v1/oauth/github/webhook. Empty (or
+    # whitespace-only) secret rejects deliveries with HTTP 401.
     webhook_secret: ""
     redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"
   # Polling connectors. Credentials may use ${VAR} expansion.

@@ -43,9 +43,13 @@ func bindAPITokenLocals(c fiber.Ctx, tok *store.APITokenMeta) {
 	c.Locals("token_allowed_sources", tok.AllowedSources)
 }
 
+func (a *App) allowIngestRate(key string) bool {
+	limAny, _ := ingestLimiters.LoadOrStore(key, rate.NewLimiter(rate.Limit(a.cfg.Ingest.RatePerMinute/60.0), int(a.cfg.Ingest.RatePerMinute/10)+1))
+	return limAny.(*rate.Limiter).Allow()
+}
+
 func (a *App) enforceAPITokenRateLimit(c fiber.Ctx, tokenID string) error {
-	limAny, _ := ingestLimiters.LoadOrStore(tokenID, rate.NewLimiter(rate.Limit(a.cfg.Ingest.RatePerMinute/60.0), int(a.cfg.Ingest.RatePerMinute/10)+1))
-	if !limAny.(*rate.Limiter).Allow() {
+	if !a.allowIngestRate(tokenID) {
 		flog.Module("auth").Warn().Str("token_id", tokenID).Str("ip", c.IP()).Str("path", c.Path()).Msg("api token rate limited")
 		return fiber.NewError(fiber.StatusTooManyRequests, "rate limit")
 	}

@@ -87,6 +87,12 @@ sealed token and stored identity. If no account is linked, that API
 returns 404. Repository events still come from webhooks, not from
 polling with that token.
 
+`POST /api/v1/oauth/github/webhook` requires
+`connectors.github.webhook_secret`. When the secret is empty, or only
+whitespace, deliveries are rejected with HTTP 401 and nothing is
+written. A present `X-Hub-Signature-256` header must match (constant-time
+compare); a bad signature is also HTTP 401.
+
 The webhook maps discrete repository facts: issue and discussion
 lifecycle (including deletion), push, pull request
 opened/closed/merged/reopened, approved or changes-requested

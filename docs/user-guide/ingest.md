@@ -184,7 +184,8 @@ When a token is used, source allowlists and rate limits apply, and
 **Last used** updates after a successful write (including all-duplicate
 batches and recognized `Idempotency-Key` replays). HMAC-only requests have no allowlist: any mapped `source`
 is accepted. Disable HMAC or also send a scoped token if you need
-that restriction.
+that restriction. HMAC-only requests are rate limited per client IP
+at `ingest.rate_per_minute` (the same cap as a single ingest token).
 
 ### Batch rule
 

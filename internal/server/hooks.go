@@ -9,7 +9,6 @@ import (
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/webhook"
-	"golang.org/x/time/rate"
 )
 
 func (a *App) handleIngestHook(c fiber.Ctx) error {
@@ -146,9 +145,15 @@ func (a *App) authenticateHook(c fiber.Ctx) (*store.APITokenMeta, bool, error) {
 			flog.Module("ingest").Warn().Str("ip", c.IP()).Str("path", c.Path()).Str("token_id", tok.ID).Msg("hook auth: read-only token cannot ingest")
 			return nil, false, fiber.NewError(fiber.StatusForbidden, "read-only token cannot ingest")
 		}
-		limAny, _ := ingestLimiters.LoadOrStore(tok.ID, rate.NewLimiter(rate.Limit(a.cfg.Ingest.RatePerMinute/60.0), int(a.cfg.Ingest.RatePerMinute/10)+1))
-		if !limAny.(*rate.Limiter).Allow() {
+		if !a.allowIngestRate(tok.ID) {
 			flog.Module("ingest").Warn().Str("token_id", tok.ID).Str("ip", c.IP()).Msg("hook rate limited")
+			return nil, false, fiber.NewError(fiber.StatusTooManyRequests, "rate limit")
+		}
+	}
+
+	if tok == nil && hmacOK {
+		if !a.allowIngestRate("hook-hmac:" + c.IP()) {
+			flog.Module("ingest").Warn().Str("ip", c.IP()).Msg("hook hmac rate limited")
 			return nil, false, fiber.NewError(fiber.StatusTooManyRequests, "rate limit")
 		}
 	}
