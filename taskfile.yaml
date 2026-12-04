@@ -163,10 +163,16 @@ tasks:
         env: {CGO_ENABLED: "0", GOOS: windows, GOARCH: amd64}
 
   check:
-    desc: Local quality gate (generate-sync, exporter vet, lint, race, Docker specs)
+    desc: Quality gate used locally and in CI (generate-sync, exporter vet, lint, race, Docker specs)
+    vars:
+      COUNT: '{{.COUNT | default "1"}}'
+      TIMEOUT: '{{.TIMEOUT | default "20m"}}'
     cmds:
       - task: check:generate
       - task: vet:exporters
       - task: lint
       - task: test:race
+        vars:
+          COUNT: '{{.COUNT}}'
+          TIMEOUT: '{{.TIMEOUT}}'
       - task: test:specs

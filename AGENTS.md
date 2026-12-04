@@ -93,6 +93,7 @@ go tool task build
 go tool task lint
 go tool task test
 go tool task test:race
+go tool task check
 go tool task format
 go tool task ent
 ```

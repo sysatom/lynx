@@ -10,9 +10,9 @@ Tests describe **behavior**, not correctness. Name tests after the observable ou
 
 Without Docker: run `go tool task test` (or package-scoped `go test`). Do not claim BDD passed if skipped.
 
-The full local quality gate is `go tool task check` (generate-sync,
-exporter cross-vet, lint, `go test -race ./...`, and Docker-backed
-specs). See the [developer guide](../developer-guide/README.md#quality-gate).
+The full quality gate, locally and in CI, is `go tool task check`
+(generate-sync, exporter cross-vet, lint, `go test -race ./...`, and
+Docker-backed specs). See the [developer guide](../developer-guide/README.md#quality-gate).
 
 Test naming: `Test<TypeOrFunc>_<Behavior>`.
 

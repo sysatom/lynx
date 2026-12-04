@@ -14,8 +14,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
+  # Official quality gate: the same `go tool task check` sequence used
+  # locally (templ/Ent generate-sync, exporter vet, lint, race, specs).
+  # Race and specs need CGO/gcc and Docker; ubuntu-latest provides both.
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
 
@@ -36,63 +40,10 @@ jobs:
       - name: Install oxlint
         run: npm install -g oxlint
 
-      - name: Lint
-        run: go tool task lint
-
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: "1.27.4"
-          cache: true
-
-      - name: Go mod download
-        run: go mod download
-
-      - name: Test
-        run: go tool task test
-
-  race:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: "1.27.4"
-          cache: true
-
-      - name: Go mod download
-        run: go mod download
-
-      - name: Race
-        run: go tool task test:race COUNT=10
-
-  bdd:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Set up Go
-        uses: actions/setup-go@v6
-        with:
-          go-version: "1.27.4"
-          cache: true
-
-      - name: Go mod download
-        run: go mod download
-
-      # The Ginkgo harness starts ephemeral PostgreSQL/Redis containers
-      # via testcontainers and fails when Docker is unavailable.
-      - name: BDD specs
-        run: go tool task test:specs:ci
+      # COUNT=10 keeps the previous race-job strength; local check defaults to 1.
+      # templ is invoked from the go.mod pin via `go run` (see check:generate).
+      - name: Check
+        run: go tool task check COUNT=10
 
   build:
     runs-on: ubuntu-latest
