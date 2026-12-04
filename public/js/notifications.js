@@ -293,6 +293,53 @@ async function lynxDeleteChannel(btn) {
   window.location.reload();
 }
 
+function lynxNavUnreadLabel(count) {
+  if (count <= 0) {
+    return 'Notifications';
+  }
+  if (count === 1) {
+    return 'Notifications, 1 unread';
+  }
+  if (count > 99) {
+    return 'Notifications, 99 or more unread';
+  }
+  return 'Notifications, ' + count + ' unread';
+}
+
+function lynxSetNavUnread(count) {
+  document.querySelectorAll('[data-nav="notifications"]').forEach((link) => {
+    let badge = link.querySelector('.nav-unread');
+    if (count <= 0) {
+      if (badge) {
+        badge.remove();
+      }
+      link.removeAttribute('aria-label');
+      return;
+    }
+    const text = count > 99 ? '99+' : String(count);
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'nav-unread';
+      badge.setAttribute('aria-hidden', 'true');
+      link.appendChild(badge);
+    }
+    badge.textContent = text;
+    link.setAttribute('aria-label', lynxNavUnreadLabel(count));
+  });
+}
+
+function lynxNavUnreadCount() {
+  const badge = document.querySelector('[data-nav="notifications"] .nav-unread');
+  if (!badge) {
+    return 0;
+  }
+  if (badge.textContent === '99+') {
+    return 99;
+  }
+  const n = parseInt(badge.textContent, 10);
+  return Number.isFinite(n) ? n : 0;
+}
+
 function lynxApplyNotificationRead(item) {
   item.classList.remove('is-unread');
   const badge = item.querySelector('.badge-new');
@@ -309,6 +356,8 @@ function lynxApplyNotificationRead(item) {
       markAll.hidden = true;
     }
   }
+  const remaining = lynxNavUnreadCount() - 1;
+  lynxSetNavUnread(remaining > 0 ? remaining : 0);
 }
 
 async function lynxMarkNotificationRead(btn) {
@@ -351,6 +400,7 @@ async function lynxMarkAllNotificationsRead(btn) {
   document
     .querySelectorAll('.notice-item.is-unread')
     .forEach((item) => lynxApplyNotificationRead(item));
+  lynxSetNavUnread(0);
 }
 
 function lynxNotifySettingsBody() {

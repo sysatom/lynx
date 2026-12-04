@@ -429,6 +429,11 @@ func (s *Store) MarkAllNotificationsRead(ctx context.Context) (int, error) {
 	return s.client.Notification.Update().Where(notification.ReadEQ(false)).SetRead(true).Save(ctx)
 }
 
+// CountUnreadNotifications returns how many in-app notices are unread.
+func (s *Store) CountUnreadNotifications(ctx context.Context) (int, error) {
+	return s.client.Notification.Query().Where(notification.ReadEQ(false)).Count(ctx)
+}
+
 // ClaimTrigger implements pipeline.CooldownStore. It persists the last
 // claimed trigger time in Postgres so a restart does not reset the window.
 func (s *Store) ClaimTrigger(ctx context.Context, pipelineName, typ, source string, window time.Duration) (bool, time.Time, error) {

@@ -7,9 +7,12 @@ package views
 // without CDN or JavaScript chart libraries.
 templ StatsPage(d StatsPageData) {
 	@Layout("Stats", d.CSRFToken, true, "stats") {
-		@PageHeader("Stats", "Event volume by time, type, source, and severity.")
+		<div class="page-header-row">
+			@PageHeader("Stats", "Event volume by time, type, source, and severity.")
+			@StatsRangeSwitch(d)
+		</div>
 		if len(d.Rows) == 0 {
-			@EmptyState("No stats yet", "Stats are built from Events. Ingest events first with a token from the Tokens page or a connector in lynx.yaml, and this page will fill in.")
+			@EmptyState(d.EmptyTitle(), d.EmptyDescription())
 		} else {
 			<div class="stat-grid stats-kpis">
 				<div class="card stat-card">
@@ -27,7 +30,11 @@ templ StatsPage(d StatsPageData) {
 				<div class="card stat-card">
 					<p class="stat-label">Peak bucket</p>
 					<p class="stat-value">{ d.Peak().Count }</p>
-					<p class="stat-sub">@LocalDateTimeMinutes(d.Peak().Bucket)</p>
+					if d.HasPeak() {
+						<p class="stat-sub">@LocalDateTimeMinutes(d.Peak().Bucket)</p>
+					} else {
+						<p class="stat-sub muted">—</p>
+					}
 				</div>
 			</div>
 			@StatsTimelineCard(d)
@@ -74,6 +81,21 @@ templ StatsPage(d StatsPageData) {
 	}
 }
 
+// StatsRangeSwitch is the 24 hours / 7 days / 30 days control. Each
+// option is a full-page GET so the charts and totals load the selected
+// window without JavaScript. The selection is kept in the range query.
+templ StatsRangeSwitch(d StatsPageData) {
+	<nav class="stats-range" aria-label="Stats time range">
+		for _, opt := range StatsRangeOptions() {
+			if opt.Value == d.SelectedRange() {
+				<a class="stats-range-option is-active" href={ templ.URL(d.RangeURL(opt.Value)) } aria-current="true" aria-label={ opt.Aria }>{ opt.Label }</a>
+			} else {
+				<a class="stats-range-option" href={ templ.URL(d.RangeURL(opt.Value)) } aria-label={ opt.Aria }>{ opt.Label }</a>
+			}
+		}
+	</nav>
+}
+
 // StatsDetailsPagination renders the numbered pagination control for
 // the details table. Links are plain full-page navigations (the charts
 // above do not change between details pages) targeting the details
@@ -116,13 +138,15 @@ templ StatsTimelineCard(d StatsPageData) {
 				<h2 id="stats-timeline-title">Events over time</h2>
 				<p>{ d.TimelineGranularityLabel() }</p>
 			</div>
-			<span class="chart-meta">
-				@LocalOccurred(d.TimelineStart())
-				if !d.TimelineRangeIsSingle() {
-					{ " — " }
-					@LocalOccurred(d.TimelineEnd())
-				}
-			</span>
+			if !d.TimelineStart().IsZero() {
+				<span class="chart-meta">
+					@LocalOccurred(d.TimelineStart())
+					if !d.TimelineRangeIsSingle() {
+						{ " — " }
+						@LocalOccurred(d.TimelineEnd())
+					}
+				</span>
+			}
 		</div>
 		<div class="chart-plot">
 			<div class="chart-y" aria-hidden="true">
@@ -130,12 +154,12 @@ templ StatsTimelineCard(d StatsPageData) {
 					<span class="chart-y-tick">{ tick }</span>
 				}
 			</div>
-			<div class="chart-plot-main">
-				<div class="chart-bars" role="img" aria-label={ d.TimelineAriaLabel() } data-local-aria="timeline" data-total={ d.Total() } data-buckets={ d.TimelineBucketCount() } data-peak-count={ d.Peak().Count } data-peak={ FormatDateTimeAttr(d.Peak().Bucket) }>
+			<div class={ "chart-plot-main", templ.KV("is-dense", d.TimelineIsDense()) }>
+				<div class="chart-bars" role="img" aria-label={ d.TimelineAriaLabel() } data-local-aria="timeline" data-total={ d.Total() } data-buckets={ d.TimelineBucketCount() } data-peak-count={ d.Peak().Count } data-peak={ d.PeakAttr() }>
 					for _, p := range d.Timeline() {
 						<div class="chart-col" data-local-title={ FormatDateTimeAttr(p.Bucket) } data-count={ p.Count }>
 							<div class="chart-bar" style={ StatHeightStyle(p.Count, d.TimelineMax()) }></div>
-							<span class="chart-tooltip">{ StatPointTitle(p) }</span>
+							<span class="chart-tooltip">{ d.statPointTitle(p) }</span>
 						</div>
 					}
 				</div>

@@ -25,6 +25,13 @@ type StatsPageData struct {
 	// DetailsPage is the requested 1-based details table page;
 	// out-of-range values are clamped when rendering.
 	DetailsPage int
+	// Range is the selected window (24h, 7d, or 30d). Empty
+	// means the switch highlights 7d and pagination omits range=.
+	Range string
+	// Since and Until bound the selected window. When both are
+	// set, Timeline pads empty hours across the whole window.
+	Since time.Time
+	Until time.Time
 }
 
 // StatPoint is one bucket total on the stats timeline chart.
@@ -69,54 +76,6 @@ func distinctStatKeys(rows []StatRow, key func(StatRow) string) map[string]struc
 	return seen
 }
 
-// Timeline returns per-bucket totals in bucket order, summing every
-// type, source, and severity recorded for the bucket. Rollup buckets
-// are hour-truncated (see pkg/event), so hours between the first and
-// last bucket without any rollup are filled with zero-count points;
-// without them the chart would silently compress empty hours away.
-func (d StatsPageData) Timeline() []StatPoint {
-	byBucket := make(map[time.Time]int64, len(d.Rows))
-	for _, r := range d.Rows {
-		byBucket[r.Bucket] += r.Count
-	}
-	points := make([]StatPoint, 0, len(byBucket))
-	for bucket, count := range byBucket {
-		points = append(points, StatPoint{Bucket: bucket, Count: count})
-	}
-	sort.Slice(points, func(i, j int) bool { return points[i].Bucket.Before(points[j].Bucket) })
-	if len(points) < 2 {
-		return points
-	}
-	first, last := points[0].Bucket, points[len(points)-1].Bucket
-	steps := int(last.Sub(first)/time.Hour) + 1
-	// The panel window is at most the retention window; refuse to
-	// synthesize an unbounded axis from out-of-window rows.
-	if steps > 24*32 {
-		return points
-	}
-	filled := make([]StatPoint, 0, steps)
-	for t := first; !t.After(last); t = t.Add(time.Hour) {
-		filled = append(filled, StatPoint{Bucket: t, Count: byBucket[t]})
-	}
-	return filled
-}
-
-// TimelineMax returns the largest per-bucket total, or 0 without rows.
-func (d StatsPageData) TimelineMax() int64 {
-	return d.Peak().Count
-}
-
-// Peak returns the busiest bucket; ties keep the earliest bucket.
-func (d StatsPageData) Peak() StatPoint {
-	var peak StatPoint
-	for _, p := range d.Timeline() {
-		if p.Count > peak.Count {
-			peak = p
-		}
-	}
-	return peak
-}
-
 // TimelineStart is the first charted bucket, or the zero time.
 func (d StatsPageData) TimelineStart() time.Time {
 	points := d.Timeline()
@@ -148,13 +107,6 @@ func (d StatsPageData) TimelineRangeIsSingle() bool {
 		return true
 	}
 	return FormatOccurred(points[0].Bucket) == FormatOccurred(points[len(points)-1].Bucket)
-}
-
-// TimelineGranularityLabel describes the chart bucket size.
-// Rollups are hour-truncated (see pkg/event), so this stays "Hourly
-// buckets" for the current store.
-func (StatsPageData) TimelineGranularityLabel() string {
-	return "Hourly buckets"
 }
 
 // TimelineYTicks returns top-to-bottom Y-axis labels, always including
@@ -317,27 +269,6 @@ func StatWidthStyle(percent int) string {
 	return fmt.Sprintf("width:%d%%", percent)
 }
 
-// StatBucketRange describes one hourly bucket as a start–end window.
-// The fallback is UTC minutes; the browser rewrites tooltips locally.
-func StatBucketRange(start time.Time) string {
-	end := start.Add(time.Hour)
-	left := FormatDateTimeMinutes(start)
-	right := FormatDateTimeMinutes(end)
-	if left[:10] == right[:10] {
-		return left + "–" + right[11:]
-	}
-	return left + " – " + right
-}
-
-// StatPointTitle returns the tooltip text for one timeline bar.
-func StatPointTitle(p StatPoint) string {
-	noun := "events"
-	if p.Count == 1 {
-		noun = "event"
-	}
-	return fmt.Sprintf("%s · %d %s", StatBucketRange(p.Bucket), p.Count, noun)
-}
-
 // statsDetailsPageSize is the number of rollup rows per details page.
 const statsDetailsPageSize = 20
 
@@ -411,16 +342,6 @@ func (d StatsPageData) DetailsShowingRange() string {
 	return fmt.Sprintf("Showing %d-%d of %d rows · Page %d of %d", start, end, len(d.Rows), d.detailsPage(), d.DetailsTotalPages())
 }
 
-// StatsDetailsURL builds the stats page URL for a details page.
-// Page 1 omits the query string; the fragment returns the reader to
-// the details section after the full-page navigation.
-func StatsDetailsURL(page int) string {
-	if page <= 1 {
-		return "/app/stats#stats-details"
-	}
-	return fmt.Sprintf("/app/stats?page=%d#stats-details", page)
-}
-
 // DetailsPageLinks returns numbered pagination links for the details
 // table, collapsing pages far from the current one into ellipses.
 func (d StatsPageData) DetailsPageLinks() []StatPageLink {
@@ -438,7 +359,7 @@ func (d StatsPageData) DetailsPageLinks() []StatPageLink {
 		if prev != 0 && n-prev > 1 {
 			links = append(links, StatPageLink{Ellipsis: true})
 		}
-		links = append(links, StatPageLink{Number: n, URL: StatsDetailsURL(n), Current: n == page})
+		links = append(links, StatPageLink{Number: n, URL: d.DetailsURL(n), Current: n == page})
 		prev = n
 	}
 	return links
@@ -449,7 +370,7 @@ func (d StatsPageData) DetailsPrevURL() string {
 	if d.detailsPage() <= 1 {
 		return ""
 	}
-	return StatsDetailsURL(d.detailsPage() - 1)
+	return d.DetailsURL(d.detailsPage() - 1)
 }
 
 // DetailsNextURL returns the next details page URL, empty on the last page.
@@ -457,7 +378,7 @@ func (d StatsPageData) DetailsNextURL() string {
 	if d.detailsPage() >= d.DetailsTotalPages() {
 		return ""
 	}
-	return StatsDetailsURL(d.detailsPage() + 1)
+	return d.DetailsURL(d.detailsPage() + 1)
 }
 
 // StatBarClass returns the fill class for a breakdown bar, coloring

@@ -285,6 +285,24 @@ a:hover {
   border-bottom-color: var(--lynx-accent);
 }
 
+.nav-unread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25em;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: var(--lynx-accent-soft);
+  color: var(--lynx-accent-strong);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+
 .site-logout {
   display: inline-flex;
   align-items: center;
@@ -1595,6 +1613,44 @@ a.hbar-filter-link:hover {
   white-space: pre;
 }
 
+.stats-range {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-top: 4px;
+  border: 1px solid var(--lynx-border-strong);
+  border-radius: var(--lynx-radius-sm);
+  overflow: hidden;
+  background: var(--lynx-surface);
+}
+
+.stats-range-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-right: 1px solid var(--lynx-border);
+  color: var(--lynx-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.stats-range-option:last-child {
+  border-right: 0;
+}
+
+.stats-range-option:hover {
+  color: var(--lynx-ink);
+  background: var(--lynx-surface-2);
+}
+
+.stats-range-option.is-active {
+  color: var(--lynx-ink);
+  background: var(--lynx-accent-soft);
+}
+
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -1925,6 +1981,16 @@ a.hbar-filter-link:hover {
 
 .chart-x-col:last-child {
   text-align: right;
+}
+
+.chart-plot-main.is-dense .chart-bars,
+.chart-plot-main.is-dense .chart-x {
+  gap: 1px;
+}
+
+.chart-plot-main.is-dense .chart-col,
+.chart-plot-main.is-dense .chart-x-col {
+  min-width: 0;
 }
 
 .stats-breakdowns {

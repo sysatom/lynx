@@ -49,15 +49,17 @@ curl -H "Authorization: Bearer $TOKEN"   "http://127.0.0.1:6123/api/v1/stats"
 curl -H "Authorization: Bearer $TOKEN"   "http://127.0.0.1:6123/api/v1/pipeline-dlq"
 ```
 
-Replace `http://127.0.0.1:6123` with your LAN URL. The list window is
-still `panel.default_days`. `limit` defaults to 50 and is capped at 50.
+Replace `http://127.0.0.1:6123` with your LAN URL. The Events list
+window is still `panel.default_days`. `GET /api/v1/stats` also uses
+that window unless you pass `range=24h`, `range=7d`, or `range=30d`.
+`limit` defaults to 50 and is capped at 50.
 Read HTTP APIs use the same per-token rate limit as ingest
 (`ingest.rate_per_minute`).
 
 Allowed HTTP methods for a read-only token:
 
 - `GET /api/v1/events`
-- `GET /api/v1/stats`
+- `GET /api/v1/stats` (optional `range=24h|7d|30d`)
 - `GET /api/v1/pipeline-dlq` (`{"depth": N}`)
 
 Denied (HTTP 401 or 403): ingest POST, webhook ingest, pipeline

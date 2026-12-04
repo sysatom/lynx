@@ -196,9 +196,15 @@ func TestStatsPage_ShowsEmptyStateWithoutCharts(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, StatsPage(StatsPageData{}).Render(context.Background(), &buf))
 	html := buf.String()
-	require.Contains(t, html, "No stats yet")
-	require.Contains(t, html, "Stats are built from Events")
+	require.Contains(t, html, "No events in this range")
+	require.Contains(t, html, "No event rollups in the last 7 days")
+	require.Contains(t, html, "Try a longer range")
 	require.Contains(t, html, "token from the Tokens page")
+	require.Contains(t, html, `aria-label="Stats time range"`)
+	require.Contains(t, html, `href="/app/stats?range=24h"`)
+	require.Contains(t, html, `href="/app/stats?range=30d"`)
+	require.Contains(t, html, `class="stats-range-option is-active"`)
+	require.Contains(t, html, `aria-current="true" aria-label="Last 7 days"`)
 	require.NotContains(t, html, `class="chart-bars"`)
 	require.NotContains(t, html, "Total events")
 }

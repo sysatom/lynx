@@ -16,9 +16,17 @@ import (
 
 const eventsPageLimit = 50
 
-func (*App) render(c fiber.Ctx, component templ.Component) error {
+func (a *App) render(c fiber.Ctx, component templ.Component) error {
 	c.Type("html")
-	return component.Render(c.Context(), c.Response().BodyWriter())
+	ctx := c.Context()
+	if _, ok := c.Locals("user_id").(string); ok && a.store != nil {
+		n, err := a.store.CountUnreadNotifications(ctx)
+		if err != nil {
+			return err
+		}
+		ctx = views.WithUnreadNotifications(ctx, n)
+	}
+	return component.Render(ctx, c.Response().BodyWriter())
 }
 
 func csrfFromLocals(c fiber.Ctx) string {
@@ -228,8 +236,9 @@ func (a *App) handleEventDetailPage(c fiber.Ctx) error {
 }
 
 func (a *App) handleStatsPage(c fiber.Ctx) error {
+	rng := views.ParseStatsRange(c.Query("range"), a.cfg.Panel.DefaultDays)
 	until := time.Now().UTC()
-	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
+	since := views.StatsRangeSince(rng, until)
 	items, err := a.store.ListRollups(c.Context(), since, until)
 	if err != nil {
 		return err
@@ -245,6 +254,9 @@ func (a *App) handleStatsPage(c fiber.Ctx) error {
 		CSRFToken:   csrfFromLocals(c),
 		Rows:        rows,
 		DetailsPage: parsePage(c),
+		Range:       rng,
+		Since:       since,
+		Until:       until,
 	}))
 }
 
@@ -293,15 +305,15 @@ func (a *App) handleNotificationsPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	unread, err := a.store.CountUnreadNotifications(c.Context())
+	if err != nil {
+		return err
+	}
 	rows := make([]views.NotificationRow, 0, len(items))
-	unread := 0
 	for _, n := range items {
 		rows = append(rows, views.NotificationRow{
 			ID: n.ID, Title: n.Title, Body: n.Body, Read: n.Read, CreatedAt: n.CreatedAt,
 		})
-		if !n.Read {
-			unread++
-		}
 	}
 	channelRows := make([]views.NotifyChannelRow, 0, len(channels))
 	for _, ch := range channels {

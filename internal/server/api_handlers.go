@@ -13,6 +13,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/internal/store"
+	"github.com/sysatom/lynx/internal/views"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/notify"
@@ -88,6 +89,9 @@ func (a *App) handleMarkRead(c fiber.Ctx) error {
 func (a *App) handleStatsAPI(c fiber.Ctx) error {
 	until := time.Now().UTC()
 	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
+	if rng, ok := views.ParseRequestedStatsRange(c.Query("range")); ok {
+		since = views.StatsRangeSince(rng, until)
+	}
 	rows, err := a.store.ListRollups(c.Context(), since, until)
 	if err != nil {
 		return err

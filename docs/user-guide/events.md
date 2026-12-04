@@ -57,8 +57,9 @@ notifications, Health, Tokens, and Stats) are shown in the browser's
 timezone. Values are stored in UTC. The Events When header shows the
 displayed offset (for example `When (GMT+8)`); cells use `MM-DD HH:mm`,
 with the full year and timezone on hover. On Stats, Events over time
-uses hourly buckets (oldest to newest, left to right) with axis ticks
-and a hover tooltip for the bucket range and count. The Details table
+uses hourly buckets for the 24-hour and 7-day ranges, and daily buckets
+for 30 days (oldest to newest, left to right), with axis ticks and a hover
+tooltip for the bucket range and count. The Details table
 lists newest buckets first. The Bucket header shows the displayed offset
 (for example `Bucket (GMT+8)`); cell values use `YYYY-MM-DD HH:mm`
 without a repeated zone or seconds.
@@ -66,6 +67,11 @@ without a repeated zone or seconds.
 The panel's default time window is `panel.default_days` in `lynx.yaml`
 (7 days in the template). Events older than `retention.event_days` (60
 in the template) are eligible for deletion. RawEvents have no TTL yet.
+
+The Stats page uses that default when `panel.default_days` is 1, 7, or
+30 (otherwise 7 days). A 24 hours / 7 days / 30 days control changes
+the charts and summary numbers for a real window and keeps the
+selection in the `range=24h|7d|30d` query parameter.
 
 Events arrive from [ingest](./ingest.md) (exporters or `POST /api/v1/ingest/events`)
 and from [connectors](./connectors.md).

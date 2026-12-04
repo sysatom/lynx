@@ -98,3 +98,51 @@ func TestLayout_UsesLocalFaviconAndTuftedLMark(t *testing.T) {
 	require.NotContains(t, authedHTML, "data:image/svg+xml")
 	require.NotContains(t, authedHTML, "M2.5 12h4l2.5-6.5")
 }
+
+func TestLayout_NotificationsUnreadBadgeOnly(t *testing.T) {
+	var hidden bytes.Buffer
+	require.NoError(t, HealthPage(HealthPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &hidden))
+	hiddenHTML := hidden.String()
+	require.Contains(t, hiddenHTML, `data-nav="notifications"`)
+	require.NotContains(t, hiddenHTML, `class="nav-unread"`)
+	require.NotContains(t, hiddenHTML, "Notifications,")
+	require.Contains(t, hiddenHTML, `href="/app/notifications" data-nav="notifications">Notifications</a>`)
+	require.NotContains(t, hiddenHTML, `data-nav="events"`)
+	require.NotContains(t, hiddenHTML, `data-nav="stats"`)
+	require.NotContains(t, hiddenHTML, `data-nav="pipelines"`)
+	require.NotContains(t, hiddenHTML, `data-nav="health"`)
+	require.NotContains(t, hiddenHTML, `data-nav="apps"`)
+	require.NotContains(t, hiddenHTML, `data-nav="audit"`)
+
+	var buf bytes.Buffer
+	ctx := WithUnreadNotifications(context.Background(), 3)
+	require.NoError(t, EventsPage(EventsPageData{CSRFToken: "csrf-token"}).Render(ctx, &buf))
+	html := buf.String()
+	require.Contains(t, html, `data-nav="notifications"`)
+	require.Contains(t, html, `aria-label="Notifications, 3 unread"`)
+	require.Contains(t, html, `<span class="nav-unread" aria-hidden="true">3</span>`)
+	// The badge appears only once: on Notifications, not on Events or other items.
+	require.Equal(t, 1, strings.Count(html, `class="nav-unread"`))
+	require.Equal(t, 1, strings.Count(html, "3 unread"))
+	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/events"`)
+	require.NotContains(t, html, `aria-label="Events`)
+	require.Less(t, strings.Index(html, `href="/app/notifications"`), strings.Index(html, `class="nav-unread"`))
+	require.Greater(t, strings.Index(html, `href="/app/health"`), strings.Index(html, `class="nav-unread"`))
+
+	var capped bytes.Buffer
+	ctx = WithUnreadNotifications(context.Background(), 100)
+	require.NoError(t, HealthPage(HealthPageData{CSRFToken: "csrf-token"}).Render(ctx, &capped))
+	cappedHTML := capped.String()
+	require.Contains(t, cappedHTML, `aria-label="Notifications, 99 or more unread"`)
+	require.Contains(t, cappedHTML, `<span class="nav-unread" aria-hidden="true">99+</span>`)
+	require.Equal(t, 1, strings.Count(cappedHTML, `class="nav-unread"`))
+}
+
+func TestNavNotificationsLabel(t *testing.T) {
+	require.Equal(t, "Notifications", NavNotificationsLabel(0))
+	require.Equal(t, "Notifications, 1 unread", NavNotificationsLabel(1))
+	require.Equal(t, "Notifications, 3 unread", NavNotificationsLabel(3))
+	require.Equal(t, "Notifications, 99 or more unread", NavNotificationsLabel(100))
+	require.Equal(t, "99+", NavUnreadText(100))
+	require.Equal(t, "1", NavUnreadText(1))
+}

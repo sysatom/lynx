@@ -49,7 +49,7 @@ templ Layout(title string, csrfToken string, authenticated bool, active string) 
 							@NavLink("/app/events", "events", active, "Events")
 							@NavLink("/app/stats", "stats", active, "Stats")
 							@NavLink("/app/pipelines", "pipelines", active, "Pipelines")
-							@NavLink("/app/notifications", "notifications", active, "Notifications")
+							@NavNotificationsLink("/app/notifications", active, UnreadNotificationsFromContext(ctx))
 							@NavLink("/app/health", "health", active, "Health")
 							@NavLink("/app/apps", "apps", active, "Apps")
 							@NavLink("/app/audit", "audit", active, "Audit")
@@ -126,6 +126,27 @@ templ NavLink(href string, key string, active string, label string) {
 		<a class="nav-link is-active" aria-current="page" href={ templ.URL(href) }>{ label }</a>
 	} else {
 		<a class="nav-link" href={ templ.URL(href) }>{ label }</a>
+	}
+}
+
+// NavNotificationsLink is the Notifications item. The unread badge is
+// the count of unread in-app notices; it is omitted when the count is
+// zero so the item does not shift when there is nothing to show.
+templ NavNotificationsLink(href string, active string, unread int) {
+	if unread > 0 && active == "notifications" {
+		<a class="nav-link is-active" aria-current="page" href={ templ.URL(href) } data-nav="notifications" aria-label={ NavNotificationsLabel(unread) }>
+			Notifications
+			<span class="nav-unread" aria-hidden="true">{ NavUnreadText(unread) }</span>
+		</a>
+	} else if unread > 0 {
+		<a class="nav-link" href={ templ.URL(href) } data-nav="notifications" aria-label={ NavNotificationsLabel(unread) }>
+			Notifications
+			<span class="nav-unread" aria-hidden="true">{ NavUnreadText(unread) }</span>
+		</a>
+	} else if active == "notifications" {
+		<a class="nav-link is-active" aria-current="page" href={ templ.URL(href) } data-nav="notifications">Notifications</a>
+	} else {
+		<a class="nav-link" href={ templ.URL(href) } data-nav="notifications">Notifications</a>
 	}
 }
 

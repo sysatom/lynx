@@ -3,7 +3,10 @@
 The Notifications page leads with delivery channels and in-app notices
 produced by pipeline `notify` actions (including the implicit in-app
 path when a step has no channel). Delivery rules are a secondary
-settings group at the bottom of the page.
+settings group at the bottom of the page. The top navigation shows an
+unread count on Notifications only (not Events or other items). The
+badge is the number of unread in-app notices, hides when the count is
+zero, and updates when you mark a notice (or all notices) as read.
 
 ## Delivery rules
 
