@@ -276,8 +276,11 @@ function lynxCollectPipeline() {
     enabled: document.getElementById('pipeline-enabled').checked,
     trigger: {
       type: document.getElementById('pipeline-trigger-type').value.trim(),
-      severity: document.getElementById('pipeline-trigger-severity').value.trim(),
-      cooldown_enabled: document.getElementById('pipeline-trigger-cooldown').checked,
+      severity: document
+        .getElementById('pipeline-trigger-severity')
+        .value.trim(),
+      cooldown_enabled: document.getElementById('pipeline-trigger-cooldown')
+        .checked,
       cooldown_seconds:
         parseInt(
           document.getElementById('pipeline-trigger-cooldown-seconds').value,
@@ -287,8 +290,10 @@ function lynxCollectPipeline() {
     retry: {
       enabled: document.getElementById('pipeline-retry').checked,
       attempts:
-        parseInt(document.getElementById('pipeline-retry-attempts').value, 10) ||
-        3,
+        parseInt(
+          document.getElementById('pipeline-retry-attempts').value,
+          10,
+        ) || 3,
     },
     steps,
   };
@@ -535,7 +540,8 @@ function lynxPipelineActionChange(select) {
       fields.hidden = kind !== action;
     }
   });
-  card.querySelector('.step-badge').textContent = LYNX_ACTION_LETTERS[action] || 'N';
+  card.querySelector('.step-badge').textContent =
+    LYNX_ACTION_LETTERS[action] || 'N';
 }
 
 function lynxCopyFieldValues(source, target) {
@@ -682,11 +688,13 @@ async function lynxClearDLQ() {
 function lynxDLQPageState() {
   const page = document.getElementById('pipeline-dlq-page');
   const ids = [];
-  document.querySelectorAll('#pipeline-dlq-tbody [data-dlq-id]').forEach((el) => {
-    if (el.dataset.dlqId) {
-      ids.push(el.dataset.dlqId);
-    }
-  });
+  document
+    .querySelectorAll('#pipeline-dlq-tbody [data-dlq-id]')
+    .forEach((el) => {
+      if (el.dataset.dlqId) {
+        ids.push(el.dataset.dlqId);
+      }
+    });
   const pipeline = page ? (page.dataset.pipeline || '').trim() : '';
   const depth = page ? parseInt(page.dataset.depth || '0', 10) : 0;
   let matched = page ? parseInt(page.dataset.matched || '0', 10) : 0;
@@ -793,7 +801,6 @@ async function lynxDeleteDLQBatch(all) {
   window.location.reload();
 }
 
-
 function lynxClearPipelineStepHighlights() {
   document
     .querySelectorAll('#pipeline-steps .pipeline-step.is-invalid')
@@ -870,14 +877,18 @@ function lynxRefreshTryStepOptions() {
     return;
   }
   cards.forEach((card, index) => {
-    const name = card.querySelector('.step-name').value.trim() || 'Step ' + (index + 1);
+    const name =
+      card.querySelector('.step-name').value.trim() || 'Step ' + (index + 1);
     const action = card.querySelector('.step-action').value;
     const opt = document.createElement('option');
     opt.value = String(index);
     opt.textContent = index + 1 + '. ' + name + ' (' + action + ')';
     select.appendChild(opt);
   });
-  if (previous !== '' && Array.from(select.options).some((o) => o.value === previous)) {
+  if (
+    previous !== '' &&
+    Array.from(select.options).some((o) => o.value === previous)
+  ) {
     select.value = previous;
   } else {
     select.value = String(cards.length - 1);
@@ -930,14 +941,26 @@ function lynxRenderTryResult(out) {
     status === 'ok' ? 'Completed' : status === 'stopped' ? 'Stopped' : 'Failed';
   summary.appendChild(
     Object.assign(document.createElement('span'), {
-      className: 'badge ' + (status === 'ok' ? 'badge-success' : status === 'stopped' ? 'badge-muted' : 'badge-error'),
+      className:
+        'badge ' +
+        (status === 'ok'
+          ? 'badge-success'
+          : status === 'stopped'
+            ? 'badge-muted'
+            : 'badge-error'),
       textContent: statusLabel,
     }),
   );
   if (out.delivered) {
-    summary.appendChild(document.createTextNode(' Live delivery was on; notify and HTTP steps may have been sent.'));
+    summary.appendChild(
+      document.createTextNode(
+        ' Live delivery was on; notify and HTTP steps may have been sent.',
+      ),
+    );
   } else {
-    summary.appendChild(document.createTextNode(' Dry run: notify and HTTP were not sent.'));
+    summary.appendChild(
+      document.createTextNode(' Dry run: notify and HTTP were not sent.'),
+    );
   }
   box.appendChild(summary);
   if (out.error) {
@@ -954,7 +977,12 @@ function lynxRenderTryResult(out) {
     head.className = 'pipeline-try-step-head';
     const title = document.createElement('strong');
     title.textContent =
-      (step.index + 1) + '. ' + (step.name || 'step') + ' · ' + (step.action || '');
+      step.index +
+      1 +
+      '. ' +
+      (step.name || 'step') +
+      ' · ' +
+      (step.action || '');
     head.appendChild(title);
     const badge = document.createElement('span');
     badge.className = 'badge badge-muted';
@@ -965,10 +993,7 @@ function lynxRenderTryResult(out) {
       sent.className = 'badge badge-error';
       sent.textContent = 'sent';
       head.appendChild(sent);
-    } else if (
-      step.action === 'notify' ||
-      step.action === 'http_request'
-    ) {
+    } else if (step.action === 'notify' || step.action === 'http_request') {
       if (step.detail && step.detail.sent === false) {
         const dry = document.createElement('span');
         dry.className = 'badge badge-muted';
@@ -1036,13 +1061,17 @@ async function lynxTryPipeline() {
     lynxShowPipelineError(err.message, err.stepIndex, err.stepName);
     return;
   }
-  const rawEventId = (document.getElementById('pipeline-try-event') || {}).value || '';
-  const payloadText = (document.getElementById('pipeline-try-payload') || {}).value || '';
+  const rawEventId =
+    (document.getElementById('pipeline-try-event') || {}).value || '';
+  const payloadText =
+    (document.getElementById('pipeline-try-payload') || {}).value || '';
   let payload = null;
   if (!rawEventId) {
     const trimmed = payloadText.trim();
     if (!trimmed) {
-      lynxShowPipelineError('Choose a RawEvent or paste a payload JSON object.');
+      lynxShowPipelineError(
+        'Choose a RawEvent or paste a payload JSON object.',
+      );
       return;
     }
     try {
@@ -1058,7 +1087,7 @@ async function lynxTryPipeline() {
   }
   const deliver = Boolean(
     document.getElementById('pipeline-try-deliver') &&
-      document.getElementById('pipeline-try-deliver').checked,
+    document.getElementById('pipeline-try-deliver').checked,
   );
   if (
     deliver &&
@@ -1068,9 +1097,11 @@ async function lynxTryPipeline() {
   ) {
     return;
   }
-  const stepIndexRaw = (document.getElementById('pipeline-try-step') || {}).value;
+  const stepIndexRaw = (document.getElementById('pipeline-try-step') || {})
+    .value;
   const stepIndex = stepIndexRaw === '' ? -1 : Number(stepIndexRaw);
-  const mode = (document.getElementById('pipeline-try-mode') || {}).value || 'through';
+  const mode =
+    (document.getElementById('pipeline-try-mode') || {}).value || 'through';
   const name = definition.name;
   btn.disabled = true;
   btn.textContent = 'Trying...';
@@ -1085,9 +1116,12 @@ async function lynxTryPipeline() {
           definition: definition,
           raw_event_id: rawEventId,
           payload: payload,
-          type: (document.getElementById('pipeline-try-type') || {}).value || '',
-          source: (document.getElementById('pipeline-try-source') || {}).value || '',
-          title: (document.getElementById('pipeline-try-title') || {}).value || '',
+          type:
+            (document.getElementById('pipeline-try-type') || {}).value || '',
+          source:
+            (document.getElementById('pipeline-try-source') || {}).value || '',
+          title:
+            (document.getElementById('pipeline-try-title') || {}).value || '',
           mode: mode,
           step_index: Number.isFinite(stepIndex) ? stepIndex : -1,
           deliver: deliver,

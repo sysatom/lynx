@@ -75,10 +75,7 @@ function lynxCloseAppSetup() {
 }
 
 function lynxCopyAppSetup(btn) {
-  lynxCopyText(
-    document.getElementById('app-setup-snippet').textContent,
-    btn,
-  );
+  lynxCopyText(document.getElementById('app-setup-snippet').textContent, btn);
 }
 
 Object.assign(window, {

@@ -15,39 +15,39 @@ visible in dark mode.
 
 ## Provenance
 
-| File | Source | Mark | Origin |
-|------|--------|------|--------|
-| `docker.svg` | `docker` | Docker | [Simple Icons](https://simpleicons.org) 16.39.0, CC0-1.0 |
-| `drone.svg` | `drone` | Drone | Simple Icons 16.39.0, CC0-1.0 |
-| `duplicati.svg` | `duplicati` | Duplicati | Simple Icons 16.39.0, CC0-1.0 |
-| `fireflyiii.svg` | `fireflyiii` | Firefly III | Simple Icons 16.39.0, CC0-1.0 |
-| `gitea.svg` | `gitea` | Gitea | Simple Icons 16.39.0, CC0-1.0 |
-| `github.svg` | `github` | GitHub | Simple Icons 16.39.0, CC0-1.0 |
-| `grafana.svg` | `grafana` | Grafana | Simple Icons 16.39.0, CC0-1.0 |
-| `karakeep.svg` | `karakeep` | Karakeep | Simple Icons 16.39.0, CC0-1.0 |
-| `n8n.svg` | `n8n` | n8n | Simple Icons 16.39.0, CC0-1.0 |
-| `prometheus.svg` | `prometheus` | Prometheus | Simple Icons 16.39.0, CC0-1.0 |
-| `slack.svg` | `slack` | Slack | Simple Icons 16.39.0, CC0-1.0 |
-| `transmission.svg` | `transmission` | Transmission | Simple Icons 16.39.0, CC0-1.0 |
-| `trello.svg` | `trello` | Trello | Simple Icons 16.39.0, CC0-1.0 |
-| `trilium.svg` | `trilium` | Trilium | Simple Icons 16.39.0, CC0-1.0 |
-| `uptimekuma.svg` | `uptimekuma` | Uptime Kuma | Simple Icons 16.39.0, CC0-1.0 |
-| `event.svg` | empty / unknown (fallback) | Three-bar activity pulse | Custom for Lynx |
-| `nut.svg` | `nut` | Battery | Custom for Lynx |
-| `smart.svg` | `smart` | Disk platter | Custom for Lynx |
-| `systemd.svg` | `systemd` | Service unit | Custom for Lynx |
-| `demo.svg` | `demo` | Play triangle | Custom for Lynx |
-| `flowbot.svg` | `flowbot` | Hub with three nodes | Custom monochrome of the Flowbot mark, no gradient tile |
-| `kanboard.svg` | `kanboard` | Two-column board | Custom for Lynx |
-| `komga.svg` | `komga` | Open book | Custom for Lynx |
-| `memos.svg` | `memos` | Sticky note | Custom for Lynx |
-| `metube.svg` | `metube` | Download arrow | Custom for Lynx |
-| `miniflux.svg` | `miniflux` | RSS fan | Custom for Lynx (not the official Miniflux wordmark) |
-| `navidrome.svg` | `navidrome` | Music note | Custom for Lynx |
-| `netalertx.svg` | `netalertx` | Network signal | Custom for Lynx |
-| `nocodb.svg` | `nocodb` | Spreadsheet grid | Custom for Lynx |
-| `shiori.svg` | `shiori` | Bookmark ribbon | Custom for Lynx |
-| `wakapi.svg` | `wakapi` | Heartbeat line | Custom for Lynx |
+| File               | Source                     | Mark                     | Origin                                                   |
+| ------------------ | -------------------------- | ------------------------ | -------------------------------------------------------- |
+| `docker.svg`       | `docker`                   | Docker                   | [Simple Icons](https://simpleicons.org) 16.39.0, CC0-1.0 |
+| `drone.svg`        | `drone`                    | Drone                    | Simple Icons 16.39.0, CC0-1.0                            |
+| `duplicati.svg`    | `duplicati`                | Duplicati                | Simple Icons 16.39.0, CC0-1.0                            |
+| `fireflyiii.svg`   | `fireflyiii`               | Firefly III              | Simple Icons 16.39.0, CC0-1.0                            |
+| `gitea.svg`        | `gitea`                    | Gitea                    | Simple Icons 16.39.0, CC0-1.0                            |
+| `github.svg`       | `github`                   | GitHub                   | Simple Icons 16.39.0, CC0-1.0                            |
+| `grafana.svg`      | `grafana`                  | Grafana                  | Simple Icons 16.39.0, CC0-1.0                            |
+| `karakeep.svg`     | `karakeep`                 | Karakeep                 | Simple Icons 16.39.0, CC0-1.0                            |
+| `n8n.svg`          | `n8n`                      | n8n                      | Simple Icons 16.39.0, CC0-1.0                            |
+| `prometheus.svg`   | `prometheus`               | Prometheus               | Simple Icons 16.39.0, CC0-1.0                            |
+| `slack.svg`        | `slack`                    | Slack                    | Simple Icons 16.39.0, CC0-1.0                            |
+| `transmission.svg` | `transmission`             | Transmission             | Simple Icons 16.39.0, CC0-1.0                            |
+| `trello.svg`       | `trello`                   | Trello                   | Simple Icons 16.39.0, CC0-1.0                            |
+| `trilium.svg`      | `trilium`                  | Trilium                  | Simple Icons 16.39.0, CC0-1.0                            |
+| `uptimekuma.svg`   | `uptimekuma`               | Uptime Kuma              | Simple Icons 16.39.0, CC0-1.0                            |
+| `event.svg`        | empty / unknown (fallback) | Three-bar activity pulse | Custom for Lynx                                          |
+| `nut.svg`          | `nut`                      | Battery                  | Custom for Lynx                                          |
+| `smart.svg`        | `smart`                    | Disk platter             | Custom for Lynx                                          |
+| `systemd.svg`      | `systemd`                  | Service unit             | Custom for Lynx                                          |
+| `demo.svg`         | `demo`                     | Play triangle            | Custom for Lynx                                          |
+| `flowbot.svg`      | `flowbot`                  | Hub with three nodes     | Custom monochrome of the Flowbot mark, no gradient tile  |
+| `kanboard.svg`     | `kanboard`                 | Two-column board         | Custom for Lynx                                          |
+| `komga.svg`        | `komga`                    | Open book                | Custom for Lynx                                          |
+| `memos.svg`        | `memos`                    | Sticky note              | Custom for Lynx                                          |
+| `metube.svg`       | `metube`                   | Download arrow           | Custom for Lynx                                          |
+| `miniflux.svg`     | `miniflux`                 | RSS fan                  | Custom for Lynx (not the official Miniflux wordmark)     |
+| `navidrome.svg`    | `navidrome`                | Music note               | Custom for Lynx                                          |
+| `netalertx.svg`    | `netalertx`                | Network signal           | Custom for Lynx                                          |
+| `nocodb.svg`       | `nocodb`                   | Spreadsheet grid         | Custom for Lynx                                          |
+| `shiori.svg`       | `shiori`                   | Bookmark ribbon          | Custom for Lynx                                          |
+| `wakapi.svg`       | `wakapi`                   | Heartbeat line           | Custom for Lynx                                          |
 
 Simple Icons were missing a reusable mark for Kanboard, Komga, Memos,
 MeTube, Miniflux, Navidrome, NetAlertX, NocoDB, Shiori, and Wakapi, so

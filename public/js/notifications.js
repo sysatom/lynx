@@ -112,7 +112,9 @@ function lynxChannelFormBody() {
   const body = {
     name: document.getElementById('channel-name').value.trim(),
     kind: document.getElementById('channel-kind').value,
-    config: lynxChannelFormConfig(document.getElementById('channel-kind').value),
+    config: lynxChannelFormConfig(
+      document.getElementById('channel-kind').value,
+    ),
     enabled: document.getElementById('channel-enabled').checked,
   };
   const id = document.getElementById('channel-id').value.trim();
@@ -329,7 +331,9 @@ function lynxSetNavUnread(count) {
 }
 
 function lynxNavUnreadCount() {
-  const badge = document.querySelector('[data-nav="notifications"] .nav-unread');
+  const badge = document.querySelector(
+    '[data-nav="notifications"] .nav-unread',
+  );
   if (!badge) {
     return 0;
   }
@@ -410,7 +414,9 @@ function lynxNotifySettingsBody() {
     quiet_end: document.getElementById('notify-quiet-end').value,
     timezone: document.getElementById('notify-timezone').value.trim(),
     storm_enabled: document.getElementById('notify-storm-enabled').checked,
-    storm_window_sec: Number(document.getElementById('notify-storm-window').value),
+    storm_window_sec: Number(
+      document.getElementById('notify-storm-window').value,
+    ),
     storm_max: Number(document.getElementById('notify-storm-max').value),
   };
 }
@@ -432,12 +438,14 @@ function lynxSyncNotifySettingsToggles() {
   if (stormFields) {
     stormFields.hidden = !stormOn;
   }
-  ['notify-quiet-start', 'notify-quiet-end', 'notify-timezone'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.required = !!quietOn;
-    }
-  });
+  ['notify-quiet-start', 'notify-quiet-end', 'notify-timezone'].forEach(
+    (id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.required = !!quietOn;
+      }
+    },
+  );
   ['notify-storm-window', 'notify-storm-max'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {

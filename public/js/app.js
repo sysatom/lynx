@@ -13,7 +13,9 @@ function lynxStoredTheme() {
 }
 
 function lynxSystemTheme() {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light';
 }
 
 function lynxEffectiveTheme() {
@@ -502,7 +504,9 @@ async function lynxTokenRequest(url, options) {
 }
 
 function lynxTokenIsRead(scope) {
-  const value = String(scope || '').trim().toLowerCase();
+  const value = String(scope || '')
+    .trim()
+    .toLowerCase();
   return value === 'read' || value === 'read-only' || value === 'readonly';
 }
 
@@ -592,7 +596,12 @@ async function lynxCreateToken(event) {
     data = await lynxTokenRequest('/api/v1/tokens', {
       method: 'POST',
       headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ name, note, scope, allowed_sources: allowedSources }),
+      body: JSON.stringify({
+        name,
+        note,
+        scope,
+        allowed_sources: allowedSources,
+      }),
     });
   } catch (err) {
     submit.disabled = false;
@@ -611,7 +620,9 @@ async function lynxCreateToken(event) {
   hint.hidden = false;
   const kindLabel = document.getElementById('created-token-kind-label');
   if (kindLabel) {
-    kindLabel.textContent = lynxTokenIsRead(data.scope || scope) ? 'Read-only token' : 'Ingest token';
+    kindLabel.textContent = lynxTokenIsRead(data.scope || scope)
+      ? 'Read-only token'
+      : 'Ingest token';
   }
   lynxShowDialog(document.getElementById('created-token-dialog'));
   return false;
@@ -647,8 +658,10 @@ function lynxOpenEditToken(btn) {
   errorBox.hidden = true;
   errorBox.textContent = '';
   document.getElementById('edit-token-id').value = btn.dataset.tokenId || '';
-  document.getElementById('edit-token-name').value = btn.dataset.tokenName || '';
-  document.getElementById('edit-token-note').value = btn.dataset.tokenNote || '';
+  document.getElementById('edit-token-name').value =
+    btn.dataset.tokenName || '';
+  document.getElementById('edit-token-note').value =
+    btn.dataset.tokenNote || '';
   const sources = btn.dataset.tokenSources || '';
   document.getElementById('edit-token-sources').value = sources;
   const isRead = lynxTokenIsRead(btn.dataset.tokenScope);
@@ -761,7 +774,6 @@ async function lynxUnlinkGitHub(btn) {
   window.location.reload();
 }
 
-
 async function lynxUnlinkSlack(btn) {
   const team = btn.dataset.slackTeam;
   const who = team ? '"' + team + '"' : 'the connected Slack workspace';
@@ -787,7 +799,6 @@ async function lynxUnlinkSlack(btn) {
   }
   window.location.reload();
 }
-
 
 async function lynxUnlinkTrello(btn) {
   const user = btn.dataset.trelloUser;
@@ -874,7 +885,8 @@ function lynxFormatInstant(iso, withSeconds) {
   if (withSeconds) {
     time += ':' + value('second');
   }
-  const formatted = value('year') + '-' + value('month') + '-' + value('day') + ' ' + time;
+  const formatted =
+    value('year') + '-' + value('month') + '-' + value('day') + ' ' + time;
   const zone = value('timeZoneName');
   return zone ? formatted + ' ' + zone : formatted;
 }
@@ -921,7 +933,17 @@ function lynxFormatInstantMinutes(iso) {
     return '';
   }
   const value = lynxFormatParts(date, false);
-  return value('year') + '-' + value('month') + '-' + value('day') + ' ' + value('hour') + ':' + value('minute');
+  return (
+    value('year') +
+    '-' +
+    value('month') +
+    '-' +
+    value('day') +
+    ' ' +
+    value('hour') +
+    ':' +
+    value('minute')
+  );
 }
 
 function lynxFormatMonthDay(iso) {
@@ -945,7 +967,15 @@ function lynxFormatMonthDayTime(iso) {
     return '';
   }
   const value = lynxFormatParts(date, false);
-  return value('month') + '-' + value('day') + ' ' + value('hour') + ':' + value('minute');
+  return (
+    value('month') +
+    '-' +
+    value('day') +
+    ' ' +
+    value('hour') +
+    ':' +
+    value('minute')
+  );
 }
 
 function lynxFormatGMTOffset(date) {
@@ -966,7 +996,9 @@ function lynxFormatBucketRange(iso) {
     return '';
   }
   const start = lynxFormatInstantMinutes(startDate);
-  const end = lynxFormatInstantMinutes(new Date(startDate.getTime() + 60 * 60 * 1000));
+  const end = lynxFormatInstantMinutes(
+    new Date(startDate.getTime() + 60 * 60 * 1000),
+  );
   if (start.slice(0, 10) === end.slice(0, 10)) {
     return start + '–' + end.slice(11);
   }

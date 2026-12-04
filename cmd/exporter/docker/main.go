@@ -96,7 +96,7 @@ func runExporter(lc fx.Lifecycle, cli *exporter.Client, shutdowner fx.Shutdowner
 }
 
 const (
-	dockerSource          = "docker"
+	dockerSource           = "docker"
 	exporterHeartbeatEvery = 30 * time.Second
 )
 
