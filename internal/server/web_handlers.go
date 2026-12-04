@@ -392,6 +392,7 @@ func (a *App) handleHealthPage(c fiber.Ctx) error {
 		RawEvents:    rawN,
 		Events:       evN,
 		RecentErrors: errRows,
+		GeneratedAt:  time.Now(),
 	}))
 }
 

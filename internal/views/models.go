@@ -1031,6 +1031,14 @@ type HealthPageData struct {
 	RawEvents    int64
 	Events       int64
 	RecentErrors []HealthErrorRow
+	GeneratedAt  time.Time
+}
+
+// Attention reports whether the Health header should show a quiet
+// attention cue (dead letters or recent errors). A non-zero outbox
+// depth is queued work, not by itself a problem.
+func (d HealthPageData) Attention() bool {
+	return d.DLQDepth > 0 || len(d.RecentErrors) > 0
 }
 
 // TokenRow is safe API token metadata for display.

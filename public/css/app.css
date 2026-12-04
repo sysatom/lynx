@@ -1366,6 +1366,123 @@ a.hbar-filter-link:hover {
   white-space: nowrap;
 }
 
+.health-page-header {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.health-page-header .page-header {
+  margin-bottom: 0;
+}
+
+.health-header-aside {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.health-updated {
+  font-size: 12px;
+}
+
+.health-healthz {
+  gap: 6px;
+}
+
+.health-code-icon,
+.health-alert-icon,
+.health-ok-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+
+.health-kpi {
+  padding: 12px 14px 10px;
+}
+
+.health-kpi-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.health-kpi-head .stat-label {
+  margin: 0;
+}
+
+.health-kpi-link {
+  color: var(--lynx-accent-strong);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.health-kpi-link:hover {
+  text-decoration: underline;
+}
+
+.health-kpi .stat-value {
+  margin-top: 4px;
+  font-size: 24px;
+}
+
+.health-kpi-meta {
+  margin: 4px 0 0;
+  color: var(--lynx-muted);
+  font-size: 12px;
+}
+
+.health-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.health-alert p {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+}
+
+.health-alert-icon {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+}
+
+.health-alert-dismiss {
+  flex-shrink: 0;
+  margin-top: -2px;
+}
+
+.health-errors-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--lynx-border);
+  border-radius: var(--lynx-radius);
+  background: var(--lynx-surface);
+}
+
+.health-errors-empty p {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.health-ok-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--lynx-success);
+}
+
 /* Stats charts (server-rendered CSS bars, no JS chart library) */
 
 .chart-card {

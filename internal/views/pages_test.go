@@ -522,18 +522,47 @@ func TestStatsPage_ShowsEmptyStateWithoutCharts(t *testing.T) {
 
 func TestHealthPage_RendersCounters(t *testing.T) {
 	var buf bytes.Buffer
-	page := HealthPage(HealthPageData{OutboxDepth: 2, RawEvents: 10, Events: 9})
+	page := HealthPage(HealthPageData{
+		OutboxDepth: 2, DLQDepth: 0, RawEvents: 10, Events: 9,
+		GeneratedAt: time.Date(2026, 12, 4, 6, 30, 0, 0, time.UTC),
+	})
 	require.NoError(t, page.Render(context.Background(), &buf))
 	html := buf.String()
 	require.Contains(t, html, "Outbox depth")
 	require.Contains(t, html, ">2<")
+	require.Contains(t, html, "Queued")
 	require.Contains(t, html, "Pipeline DLQ")
-	require.Contains(t, html, "Inspect dead letters")
+	require.Contains(t, html, "Inspect ↗")
 	require.Contains(t, html, `href="/app/pipeline-dlq"`)
+	require.Contains(t, html, "Raw Events")
+	require.NotContains(t, html, "RawEvents")
 	require.Contains(t, html, ">10<")
 	require.Contains(t, html, ">9<")
+	require.Contains(t, html, "Stored")
+	require.Contains(t, html, "Projected")
 	require.Contains(t, html, "No recent errors")
-	require.Contains(t, html, "No action needed")
+	require.NotContains(t, html, "No action needed")
+	require.Contains(t, html, `class="app-status is-connected">OK</span>`)
+	require.Contains(t, html, "Updated")
+	require.Contains(t, html, `href="/app/health">Refresh</a>`)
+	require.Contains(t, html, `href="/healthz"`)
+	require.Contains(t, html, "/healthz JSON")
+	require.Contains(t, html, "Do not port-forward Lynx to the public Internet without a TLS reverse proxy.")
+	require.NotContains(t, html, "Exporter status is inferred")
+	require.Contains(t, html, `onclick="lynxDismissHealthHint()"`)
+	require.Contains(t, html, "/static/js/health.js")
+}
+
+func TestHealthPage_ShowsAttentionWhenDLQHeld(t *testing.T) {
+	var buf bytes.Buffer
+	page := HealthPage(HealthPageData{DLQDepth: 3, RecentErrors: []HealthErrorRow{
+		{Time: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC), Message: "outbox drain failed", Caller: "outbox.go:99"},
+	}})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `class="app-status is-starting">Attention</span>`)
+	require.Contains(t, html, "Held")
+	require.NotContains(t, html, "No recent errors")
 }
 
 func TestHealthPage_RendersRecentErrors(t *testing.T) {
