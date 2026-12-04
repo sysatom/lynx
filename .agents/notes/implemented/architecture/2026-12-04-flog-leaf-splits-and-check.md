@@ -27,7 +27,8 @@ and a single `task check` were missing or incomplete.
   `pkg/event/source_types.go`. Connectors re-export the same names.
   `pkg/webhook` no longer imports those connector packages.
 - P2 config direction flip and P3 connector metatest / fake-file split
-  are left as follow-ups (see leftovers in the workstream report).
+  are left as follow-ups. Config flip + outbox shutdown log noise:
+  [proposed](../../proposed/architecture/2026-12-04-connector-config-and-outbox-shutdown-log.md).
 
 ## How we know
 
