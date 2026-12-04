@@ -72,6 +72,7 @@ func TestAppsPage_ShowsLinkedGitHubWithoutToken(t *testing.T) {
 	require.Contains(t, html, "@octocat")
 	require.Contains(t, html, "The Octocat")
 	require.Contains(t, html, `href="https://github.com/octocat"`)
+	require.Contains(t, html, `href="/app/events?source=github">Events</a>`)
 	require.Contains(t, html, ">Reconnect</a>")
 	require.Contains(t, html, `onclick="lynxUnlinkGitHub(this)"`)
 	require.Contains(t, html, ">Unlink</button>")
@@ -136,4 +137,58 @@ func TestSafeGitHubProfileURL(t *testing.T) {
 	require.Equal(t, "https://github.com/octocat", SafeGitHubProfileURL("https://github.com/octocat"))
 	require.Empty(t, SafeGitHubProfileURL("javascript:alert(1)"))
 	require.Empty(t, SafeGitHubProfileURL("https://evil.example/github.com/octocat"))
+}
+
+func TestAppsPage_ShowsSlackConnectWhenEnabledAndUnlinked(t *testing.T) {
+	var buf bytes.Buffer
+	page := AppsPage(AppsPageData{
+		CSRFToken: "csrf-token",
+		Available: []AppCard{{
+			Key: "slack", Name: "Slack", Description: "Workspace events through the Events API.", Category: "automation",
+			Source: "slack", Kind: "slack", StatusLabel: "Not connected", StatusClass: "app-status is-starting",
+			Slack: SlackConnectionData{Enabled: true},
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `href="/api/v1/oauth/slack/start">Connect</a>`)
+	require.Contains(t, html, "Not connected")
+	require.NotContains(t, html, ">Reconnect</a>")
+	require.NotContains(t, html, ">Unlink</button>")
+}
+
+func TestAppsPage_ShowsLinkedSlackWithoutToken(t *testing.T) {
+	var buf bytes.Buffer
+	page := AppsPage(AppsPageData{
+		CSRFToken: "csrf-token", ConnectedCount: 1,
+		Connected: []AppCard{{
+			Key: "slack", Name: "Slack", Description: "Workspace events through the Events API.", Category: "automation",
+			Source: "slack", Kind: "slack", Connected: true, StatusLabel: "Connected", StatusClass: "app-status is-connected",
+			EventsURL: "/app/events?source=slack",
+			Slack: SlackConnectionData{
+				Enabled: true, Linked: true, TeamID: "T9TEAM", TeamName: "Homelab",
+				TeamURL: "https://homelab.slack.com/",
+			},
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "Connected")
+	require.Contains(t, html, "Homelab")
+	require.Contains(t, html, `href="https://homelab.slack.com/"`)
+	require.Contains(t, html, `href="/app/events?source=slack">Events</a>`)
+	require.Contains(t, html, ">Reconnect</a>")
+	require.Contains(t, html, `onclick="lynxUnlinkSlack(this)"`)
+	require.Contains(t, html, ">Unlink</button>")
+	require.NotContains(t, html, "xoxb-")
+	require.NotContains(t, html, "access_token")
+}
+
+func TestSafeSlackWorkspaceURL(t *testing.T) {
+	require.Equal(t, "https://homelab.slack.com/", SafeSlackWorkspaceURL("https://homelab.slack.com/"))
+	require.Equal(t, "https://app.slack.com/client/T9TEAM", SafeSlackWorkspaceURL("https://app.slack.com/client/T9TEAM"))
+	require.Empty(t, SafeSlackWorkspaceURL("https://api.slack.com/api/auth.test"))
+	require.Empty(t, SafeSlackWorkspaceURL("http://homelab.slack.com/"))
+	require.Empty(t, SafeSlackWorkspaceURL("https://evil.example/"))
+	require.Empty(t, SafeSlackWorkspaceURL("https://user:pass@homelab.slack.com/"))
 }

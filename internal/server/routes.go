@@ -56,6 +56,11 @@ func (a *App) routes() {
 	api.Get("/oauth/github/start", a.requireSession, a.requireCSRF, a.handleGitHubStart)
 	api.Get("/oauth/github/callback", a.handleGitHubCallback)
 	api.Post("/oauth/github/webhook", a.handleGitHubWebhook)
+	api.Get("/oauth/slack", a.requireSession, a.handleSlackOAuthStatus)
+	api.Delete("/oauth/slack", a.requireSession, a.requireCSRF, a.handleSlackUnlink)
+	api.Get("/oauth/slack/start", a.requireSession, a.requireCSRF, a.handleSlackStart)
+	api.Get("/oauth/slack/callback", a.handleSlackCallback)
+	api.Post("/oauth/slack/webhook", a.handleSlackEvents)
 
 	if a.cfg.MCP.Enabled {
 		a.fiber.All("/mcp", a.requireIngestTokenOrSession, a.handleMCP)

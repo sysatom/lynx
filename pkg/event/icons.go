@@ -29,6 +29,7 @@ const (
 	IconNocoDB       = "nocodb"
 	IconPrometheus   = "prometheus"
 	IconNUT          = "nut"
+	IconSlack        = "slack"
 	IconSMART        = "smart"
 	IconShiori       = "shiori"
 	IconSystemd      = "systemd"
@@ -62,6 +63,7 @@ var sourceIcons = map[string]string{
 	"nocodb":       IconNocoDB,
 	"prometheus":   IconPrometheus,
 	"shiori":       IconShiori,
+	"slack":        IconSlack,
 	"smart":        IconSMART,
 	"systemd":      IconSystemd,
 	"transmission": IconTransmission,

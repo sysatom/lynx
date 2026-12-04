@@ -82,6 +82,17 @@ func DefaultCatalogEntries() []TypeCatalogEntry {
 		{Type: "github.discussion.reopened", TitleTemplate: "Discussion reopened", Severity: SeverityInfo},
 		{Type: "github.discussion.deleted", TitleTemplate: "Discussion deleted", Severity: SeverityInfo},
 		{Type: "github.discussion.answered", TitleTemplate: "Discussion answered", Severity: SeverityInfo},
+		{Type: "slack.app.mentioned", TitleTemplate: "App mentioned", Severity: SeverityInfo},
+		{Type: "slack.message.posted", TitleTemplate: "Message posted", Severity: SeverityInfo},
+		{Type: "slack.reaction.added", TitleTemplate: "Reaction added", Severity: SeverityInfo},
+		{Type: "slack.reaction.removed", TitleTemplate: "Reaction removed", Severity: SeverityInfo},
+		{Type: "slack.channel.created", TitleTemplate: "Channel created", Severity: SeverityInfo},
+		{Type: "slack.channel.archived", TitleTemplate: "Channel archived", Severity: SeverityWarning},
+		{Type: "slack.channel.unarchived", TitleTemplate: "Channel unarchived", Severity: SeverityInfo},
+		{Type: "slack.channel.renamed", TitleTemplate: "Channel renamed", Severity: SeverityInfo},
+		{Type: "slack.channel.deleted", TitleTemplate: "Channel deleted", Severity: SeverityWarning},
+		{Type: "slack.member.joined", TitleTemplate: "Member joined", Severity: SeverityInfo},
+		{Type: "slack.member.left", TitleTemplate: "Member left", Severity: SeverityInfo},
 	}
 }
 

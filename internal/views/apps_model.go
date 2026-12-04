@@ -1,6 +1,7 @@
 package views
 
 import (
+	"net/url"
 	"strings"
 	"time"
 )
@@ -15,14 +16,24 @@ type GitHubConnectionData struct {
 	IdentityError string
 }
 
+type SlackConnectionData struct {
+	Enabled       bool
+	Linked        bool
+	TeamID        string
+	TeamName      string
+	TeamURL       string
+	LinkedAt      time.Time
+	IdentityError string
+}
+
 // AppCategory is one category filter of the Apps page.
 type AppCategory struct {
 	Key   string
 	Label string
 }
 
-// AppCard is one entry of the Apps catalog: a built-in connector, the
-// GitHub connection, or an exporter registered through ingest.
+// AppCard is one entry of the Apps catalog: a built-in connector, a GitHub or
+// Slack OAuth connection, or an exporter registered through ingest.
 type AppCard struct {
 	Key         string
 	Name        string
@@ -41,6 +52,7 @@ type AppCard struct {
 	Setup       string
 	SetupNote   string
 	GitHub      GitHubConnectionData
+	Slack       SlackConnectionData
 }
 
 // SearchText is the lowercase text the Apps page filter matches
@@ -65,4 +77,33 @@ func SafeGitHubProfileURL(u string) string {
 		return u
 	}
 	return ""
+}
+
+// SafeSlackWorkspaceURL returns u only when it is an https Slack workspace URL.
+func SafeSlackWorkspaceURL(u string) string {
+	u = strings.TrimSpace(u)
+	if u == "" {
+		return ""
+	}
+	parsed, err := url.Parse(u)
+	if err != nil || parsed.User != nil || parsed.Scheme != "https" {
+		return ""
+	}
+	host := strings.ToLower(parsed.Hostname())
+	switch {
+	case host == "app.slack.com":
+		if strings.HasPrefix(parsed.EscapedPath(), "/client/") {
+			return u
+		}
+	case host != "slack.com" && host != "api.slack.com" && host != "hooks.slack.com" && strings.HasSuffix(host, ".slack.com"):
+		return u
+	}
+	return ""
+}
+
+func slackWorkspaceLabel(d SlackConnectionData) string {
+	if name := strings.TrimSpace(d.TeamName); name != "" {
+		return name
+	}
+	return strings.TrimSpace(d.TeamID)
 }

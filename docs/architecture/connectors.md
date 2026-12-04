@@ -2,8 +2,8 @@
 
 Built-in connectors poll vendor APIs on the LAN and turn what they find
 into RawEvents. They run inside the Lynx server process; they are not
-Exporters (external CLIs that POST ingest) and, except for GitHub, they
-do not receive webhooks.
+Exporters (external CLIs that POST ingest) and, except for GitHub and
+Slack, they do not receive webhooks.
 
 ## Layout
 
@@ -263,6 +263,35 @@ does not set it from the payload).
 | `github.discussion.deleted` | `discussion` / `deleted` | `discussion:<discussion.id>:deleted` | same |
 | `github.discussion.answered` | `discussion` / `answered` | `discussion:<discussion.id>:answered` | same |
 
+The Slack Events API endpoint (`POST /api/v1/oauth/slack/webhook`) is
+also not a poller. It verifies the Slack signing secret, acknowledges
+`url_verification`, maps the inner `event.type`, and writes a RawEvent
+with source `slack`. Anything outside the set below is acknowledged
+with 204 and not ingested. Bot echoes (`bot_id` or `bot_message`) and
+noisy message subtypes are dropped. OccurredAt is taken from `event.ts`,
+`event.event_ts`, or `event_time` when present. ExternalID prefers the
+envelope `event_id`. Permalinks are derived as
+`https://slack.com/archives/{channel}/p{ts without a dot}`.
+
+
+| Type | Slack event | ExternalID | Key payload fields |
+|------|-------------|------------|--------------------|
+| `slack.app.mentioned` | `app_mention` | envelope `event_id` | `event.channel`, `event.user`, `event.text`, `event.ts` |
+| `slack.message.posted` | `message` (user messages, including `file_share`) | envelope `event_id` | `event.channel`, `event.user`, `event.text`, `event.ts` |
+| `slack.reaction.added` | `reaction_added` | envelope `event_id` | `event.reaction`, `event.user`, `event.item.channel`, `event.item.ts` |
+| `slack.reaction.removed` | `reaction_removed` | envelope `event_id` | same |
+| `slack.channel.created` | `channel_created` | envelope `event_id` | `event.channel.id`, `event.channel.name` |
+| `slack.channel.archived` | `channel_archive` | envelope `event_id` | `event.channel` |
+| `slack.channel.unarchived` | `channel_unarchive` | envelope `event_id` | `event.channel` |
+| `slack.channel.renamed` | `channel_rename` | envelope `event_id` | `event.channel.id`, `event.channel.name` |
+| `slack.channel.deleted` | `channel_deleted` | envelope `event_id` | `event.channel` |
+| `slack.member.joined` | `member_joined_channel` | envelope `event_id` | `event.channel`, `event.user` |
+| `slack.member.left` | `member_left_channel` | envelope `event_id` | `event.channel`, `event.user` |
+
+When `event_id` is missing, a fallback ExternalID is composed from the
+type, channel, timestamp, and (when relevant) user or reaction.
+
+
 The `public` event and `repository`/`publicized` share a type and
 ExternalID so a double delivery of the same visibility change
 dedupes. GitHub has no `pull_request` action named `merged`; a merge
@@ -304,13 +333,16 @@ Connector endpoints are operator-configured trusted LAN addresses:
 they are not subject to the `http_request` SSRF policy, and credentials
 must never appear in logs or stored errors.
 
-GitHub lives under `connectors.github` but is the exception that
-proves the rule: OAuth + webhook, no polling, assembled nowhere in
-`buildConnectors`. Its webhook keeps writing RawEvents directly, with
-the native ExternalIDs above so a future GitHub poll would dedupe
-against webhook deliveries. The sealed OAuth token is read back only
-to call GitHub's user API for the linked-account status on the Apps
-page; it is not used to poll repositories, issues, or releases.
+GitHub lives under `connectors.github` and Slack under
+`connectors.slack`, but both are exceptions that prove the rule: OAuth
+plus inbound event deliveries, no polling, assembled nowhere in
+`buildConnectors`. Their webhooks keep writing RawEvents directly, with
+the native ExternalIDs above so a future poll would dedupe against
+those deliveries. The sealed GitHub token is read back only to call
+GitHub's user API for the linked-account status on the Apps page; the
+sealed Slack bot token is read back only to call Slack's `auth.test`
+API for the linked workspace. Neither token is used to poll vendor
+APIs.
 
 The Apps page (`/app/apps`) is a read-only catalog over this same
 configuration: one card per catalog entry, status from
@@ -383,4 +415,6 @@ leaves the cursor untouched, stored errors are sanitized); BDD
 specs in `tests/specs` drive every polling connector (Miniflux via
 the shared `minifluxtest` fake, the others via `tests/specs/fakes`)
 through `PollConnectors` to a projected Event, and post official
-GitHub webhook samples through the signed webhook path.
+GitHub webhook samples through the signed webhook path. Slack mapping
+and signature tests cover the Events API envelope, URL verification
+challenge, and signing-secret rejection cases.

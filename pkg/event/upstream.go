@@ -37,6 +37,8 @@ func sourceUpstreamURL(source, typ string, data map[string]any) string {
 	switch source {
 	case "github":
 		return githubUpstreamURL(typ, data)
+	case "slack":
+		return slackUpstreamURL(data)
 	case "karakeep":
 		return firstSafeURL(data, []string{"content", "url"})
 	case "grafana":
@@ -77,6 +79,53 @@ func githubUpstreamURL(typ string, data map[string]any) string {
 		)
 	}
 	return ""
+}
+
+func slackUpstreamURL(data map[string]any) string {
+	event, _ := data["event"].(map[string]any)
+	if event == nil {
+		event = data
+	}
+	channel := slackPayloadChannel(event)
+	ts := lookupString(event, "ts")
+	if ts == "" {
+		ts = lookupString(event, "event_ts")
+	}
+	if ts == "" {
+		if item, ok := event["item"].(map[string]any); ok {
+			if channel == "" {
+				channel = lookupString(item, "channel")
+			}
+			ts = lookupString(item, "ts")
+		}
+	}
+	return slackPermalink(channel, ts)
+}
+
+func slackPayloadChannel(event map[string]any) string {
+	if event == nil {
+		return ""
+	}
+	if s := lookupString(event, "channel"); s != "" {
+		return s
+	}
+	if s := lookupString(event, "channel", "id"); s != "" {
+		return s
+	}
+	if s := lookupString(event, "item", "channel"); s != "" {
+		return s
+	}
+	return lookupString(event, "channel_id")
+}
+
+func slackPermalink(channel, ts string) string {
+	channel = strings.TrimSpace(channel)
+	ts = strings.TrimSpace(ts)
+	if channel == "" || ts == "" {
+		return ""
+	}
+	compact := strings.ReplaceAll(ts, ".", "")
+	return "https://slack.com/archives/" + channel + "/p" + compact
 }
 
 func firstSafeURL(data map[string]any, paths ...[]string) string {

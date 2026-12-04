@@ -31,6 +31,7 @@ var iconBrandColors = map[string]string{
 	"memos":        "#0F766E", // Memos product teal; custom note mark
 	"smart":        "#334155", // Slate disk field; custom platter mark
 	"shiori":       "#B42318", // Shiori bookmark red; custom ribbon mark
+	"slack":        "#4A154B", // Simple Icons 16.39.0
 	"systemd":      "#3D5A80", // Steel service field; custom unit mark
 	"kanboard":     "#1D4F91", // Kanboard product blue; custom board mark
 	"nocodb":       "#2491FA", // NocoDB product blue; custom grid mark

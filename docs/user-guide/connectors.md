@@ -1,8 +1,8 @@
 # Connectors
 
 Built-in connectors run inside the Lynx server and turn vendor APIs into
-RawEvents. They are not [exporters](./ingest.md). Except for GitHub, they
-poll; they do not receive webhooks.
+RawEvents. They are not [exporters](./ingest.md). Except for GitHub and
+Slack, they poll; they do not receive webhooks.
 
 Enable a connector under `connectors:` in `lynx.yaml`. Credentials may
 use `${VAR}` expansion so secrets stay out of the file. Each polling
@@ -20,7 +20,7 @@ NetAlertX must target its API port, not the web UI) are in
 [`docs/architecture/connectors.md`](../architecture/connectors.md).
 
 The Apps page is the catalog for all of these integrations. It lists
-every built-in connector and GitHub (enabled or not), shows each
+every built-in connector, GitHub, and Slack (enabled or not), shows each
 enabled connector's last poll outcome, and links to its filtered
 Events view. Connectors are still configured only in `lynx.yaml`: an
 app that is not enabled gets a Setup dialog with the block to paste
@@ -66,6 +66,7 @@ edits. The full mapping (source fact, ExternalID, timestamp) is in
 | Grafana | `grafana.alert.firing`, `grafana.alert.resolved` |
 | Prometheus | `prometheus.alert.firing`, `prometheus.alert.resolved` |
 | Flowbot | `flowbot.pipeline.succeeded`, `flowbot.pipeline.failed`, `flowbot.pipeline.canceled`, `flowbot.workflow.succeeded`, `flowbot.workflow.failed` |
+| Slack (Events API, not a poller) | `slack.app.mentioned`, `slack.message.posted`, `slack.reaction.added`, `slack.reaction.removed`, `slack.channel.created`, `slack.channel.archived`, `slack.channel.unarchived`, `slack.channel.renamed`, `slack.channel.deleted`, `slack.member.joined`, `slack.member.left` |
 | GitHub (webhook, not a poller) | `github.issue.opened`, `github.issue.closed`, `github.issue.reopened`, `github.issue.deleted`, `github.repo.pushed`, `github.pull_request.opened`, `github.pull_request.closed`, `github.pull_request.merged`, `github.pull_request.reopened`, `github.pull_request.approved`, `github.pull_request.changes_requested`, `github.release.published`, `github.release.unpublished`, `github.release.deleted`, `github.branch.created`, `github.branch.deleted`, `github.tag.created`, `github.tag.deleted`, `github.repo.forked`, `github.repo.created`, `github.repo.deleted`, `github.repo.archived`, `github.repo.unarchived`, `github.repo.publicized`, `github.repo.privatized`, `github.repo.renamed`, `github.repo.transferred`, `github.discussion.created`, `github.discussion.closed`, `github.discussion.reopened`, `github.discussion.deleted`, `github.discussion.answered` |
 
 ## GitHub
@@ -105,3 +106,73 @@ comments, stars, CI checks, and security or package alert streams —
 are acknowledged with HTTP 204 and are not stored. The field-level
 mapping is in
 [`docs/architecture/connectors.md`](../architecture/connectors.md).
+
+## Slack
+
+Slack is a webhook exception: OAuth v2 bot install plus inbound Events
+API deliveries, no polling. Enable `connectors.slack` and, if the
+callback or Events API request URL must leave the LAN, put a TLS
+reverse proxy in front of only the paths listed in
+[`docs/developer-guide/reverse-proxy.md`](../developer-guide/reverse-proxy.md).
+
+### Create the Slack app
+
+1. Create a Slack app (from scratch) at [api.slack.com/apps](https://api.slack.com/apps).
+2. Under **OAuth & Permissions**, add the redirect URL
+   `https://lynx.example.com/api/v1/oauth/slack/callback` (the same
+   value as `connectors.slack.redirect_url`) and the bot token scopes
+   listed below.
+3. Under **Event Subscriptions**, enable events and set the Request
+   URL to `https://lynx.example.com/api/v1/oauth/slack/webhook`. Lynx
+   answers Slack's URL verification challenge after the signing secret
+   is configured. Subscribe to the bot events listed below.
+4. Copy the app's Client ID, Client Secret, and Signing Secret into
+   `lynx.yaml` and restart Lynx.
+
+Default bot scopes (used when `connectors.slack.scopes` is empty):
+`app_mentions:read`, `channels:history`, `channels:read`,
+`groups:history`, `groups:read`, `im:history`, `im:read`,
+`mpim:history`, `mpim:read`, `reactions:read`, and `team:read`.
+Setting `scopes` replaces this list; it does not merge with it.
+
+Subscribe the bot to: `app_mention`, `message.channels`,
+`message.groups`, `message.im`, `message.mpim`, `reaction_added`,
+`reaction_removed`, `channel_created`, `channel_archive`,
+`channel_unarchive`, `channel_rename`, `channel_deleted`,
+`member_joined_channel`, and `member_left_channel`.
+
+Config keys under `connectors.slack`: `enabled`, `client_id`,
+`client_secret`, `signing_secret`, `redirect_url`, and optional
+`scopes`.
+
+The Slack card on the Apps page (and `GET /api/v1/oauth/slack`) shows
+whether integration is enabled, whether a workspace is linked, and the
+workspace name. After you connect, Lynx seals the bot token and uses
+it only to call Slack's `auth.test` API so the panel can show that
+workspace. The token is never displayed or logged. Panel sign-in stays
+password and TOTP. Use Unlink on the Apps page (or
+`DELETE /api/v1/oauth/slack`, with the same session and CSRF as other
+Auth writes) to remove the sealed token and stored identity. If no
+workspace is linked, that API returns 404. Workspace events still come
+from the Events API, not from polling with that token.
+
+`POST /api/v1/oauth/slack/webhook` requires
+`connectors.slack.signing_secret`. When the secret is empty, or only
+whitespace, deliveries are rejected with HTTP 401 and nothing is
+written — including the URL verification challenge. A present
+`X-Slack-Signature` must match `v0=` plus hex(HMAC-SHA256 of
+`v0:{timestamp}:{raw body}`) using the signing secret, and
+`X-Slack-Request-Timestamp` must be within five minutes of the server
+clock (constant-time compare). A bad signature or stale timestamp is
+also HTTP 401.
+
+The endpoint maps discrete workspace facts: app mentions, messages in
+conversations the bot is in (bot echoes and noisy subtypes such as
+edits, typing-adjacent replies, and join/leave system messages are
+ignored), reactions added or removed, channel created, archived,
+unarchived, renamed, or deleted, and membership join/leave. Slack
+deliveries outside that set — for example `app_home_opened` — are
+acknowledged with HTTP 204 and are not stored. The field-level mapping
+is in
+[`docs/architecture/connectors.md`](../architecture/connectors.md).
+

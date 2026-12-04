@@ -27,6 +27,7 @@ visible in dark mode.
 | `karakeep.svg` | `karakeep` | Karakeep | Simple Icons 16.39.0, CC0-1.0 |
 | `n8n.svg` | `n8n` | n8n | Simple Icons 16.39.0, CC0-1.0 |
 | `prometheus.svg` | `prometheus` | Prometheus | Simple Icons 16.39.0, CC0-1.0 |
+| `slack.svg` | `slack` | Slack | Simple Icons 16.39.0, CC0-1.0 |
 | `transmission.svg` | `transmission` | Transmission | Simple Icons 16.39.0, CC0-1.0 |
 | `trilium.svg` | `trilium` | Trilium | Simple Icons 16.39.0, CC0-1.0 |
 | `uptimekuma.svg` | `uptimekuma` | Uptime Kuma | Simple Icons 16.39.0, CC0-1.0 |

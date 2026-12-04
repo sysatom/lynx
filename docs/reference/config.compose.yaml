@@ -92,6 +92,19 @@ connectors:
     # whitespace-only) secret rejects deliveries with HTTP 401.
     webhook_secret: ""
     redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"
+  # Slack is a webhook exception: OAuth v2 bot install + Events API, no polling.
+  slack:
+    enabled: false
+    client_id: ""
+    client_secret: ""
+    # Required for POST /api/v1/oauth/slack/webhook. Empty (or
+    # whitespace-only) secret rejects deliveries with HTTP 401,
+    # including the URL verification challenge.
+    signing_secret: ""
+    redirect_url: "https://lynx.example.com/api/v1/oauth/slack/callback"
+    # Optional bot scopes. Empty uses the built-in Events API set
+    # (app mentions, conversation history/read, reactions, team:read).
+    scopes: []
   # Polling connectors. Credentials may use ${VAR} expansion.
   # interval/backfill are durations; empty interval uses the connector
   # default (floored at 30s), empty backfill means the first poll only

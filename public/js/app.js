@@ -761,6 +761,33 @@ async function lynxUnlinkGitHub(btn) {
   window.location.reload();
 }
 
+
+async function lynxUnlinkSlack(btn) {
+  const team = btn.dataset.slackTeam;
+  const who = team ? '"' + team + '"' : 'the connected Slack workspace';
+  if (
+    !window.confirm(
+      'Unlink ' +
+        who +
+        '? This removes the sealed Slack bot token from Lynx. Panel sign-in is unchanged.',
+    )
+  ) {
+    return;
+  }
+  btn.disabled = true;
+  try {
+    await lynxTokenRequest('/api/v1/oauth/slack', {
+      method: 'DELETE',
+      headers: lynxCSRFHeaders(),
+    });
+  } catch (err) {
+    btn.disabled = false;
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
 function lynxLocalTimeFormatter(withSeconds) {
   const options = {
     year: 'numeric',
@@ -1122,5 +1149,6 @@ Object.assign(window, {
   lynxSaveToken,
   lynxRevokeToken,
   lynxUnlinkGitHub,
+  lynxUnlinkSlack,
   lynxCopyAuditID,
 });

@@ -19,6 +19,20 @@ func TestUpstreamURL(t *testing.T) {
 			want:    "https://github.com/o/r/issues/1",
 		},
 		{
+			name:    "slack message permalink from envelope",
+			source:  "slack",
+			typ:     "slack.message.posted",
+			payload: `{"type":"event_callback","event_id":"Ev1","event":{"type":"message","channel":"C123","ts":"1360782804.083113"}}`,
+			want:    "https://slack.com/archives/C123/p1360782804083113",
+		},
+		{
+			name:    "slack reaction permalink from item",
+			source:  "slack",
+			typ:     "slack.reaction.added",
+			payload: `{"type":"event_callback","event":{"type":"reaction_added","item":{"type":"message","channel":"C999","ts":"1360782400.498405"}}}`,
+			want:    "https://slack.com/archives/C999/p1360782400498405",
+		},
+		{
 			name:    "github pull request",
 			source:  "github",
 			typ:     "github.pull_request.opened",

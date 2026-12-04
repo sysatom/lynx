@@ -49,7 +49,7 @@ type appCatalogEntry struct {
 }
 
 // appCatalog is the static Apps directory: every built-in connector
-// plus GitHub. Display metadata lives here, not on the connector
+// plus GitHub and Slack. Display metadata lives here, not on the connector
 // packages, so a connector that is not enabled (and therefore never
 // constructed) can still be discovered. A test reflects over
 // config.ConnectorsConfig and fails when an entry here is missing or
@@ -66,6 +66,17 @@ var appCatalog = []appCatalogEntry{
     webhook_secret: "${LYNX_GITHUB_WEBHOOK_SECRET}"
     redirect_url: "https://lynx.example.com/api/v1/oauth/github/callback"`,
 		setupNote: "Requires an HTTPS reverse proxy for the callback and webhook. The sealed OAuth token is used only to call GitHub's user API; it is never shown.",
+	},
+	{
+		key: "slack", name: "Slack", category: appCategoryAutomation,
+		description: "Workspace events through the Events API, with an OAuth-installed bot.",
+		setup: `  slack:
+    enabled: true
+    client_id: "${LYNX_SLACK_CLIENT_ID}"
+    client_secret: "${LYNX_SLACK_CLIENT_SECRET}"
+    signing_secret: "${LYNX_SLACK_SIGNING_SECRET}"
+    redirect_url: "https://lynx.example.com/api/v1/oauth/slack/callback"`,
+		setupNote: "Requires an HTTPS reverse proxy for the OAuth callback and Events API request URL. The sealed bot token is used only to confirm the workspace via Slack's auth.test API; it is never shown.",
 	},
 	{
 		key: "gitea", name: "Gitea", category: appCategoryDeveloper,
@@ -323,11 +334,11 @@ func connectorEnabledByKey(cfg config.Config) map[string]bool {
 
 // buildAppCards assembles the Connected and Available card sets of the
 // Apps page from config, persisted connector states, ingest
-// heartbeats, and the GitHub connection. Exporters appear after their
+// heartbeats, and the GitHub and Slack connections. Exporters appear after their
 // source has reported an event or process heartbeat; Connected requires
 // a fresh last_alive_at. A heartbeat source that names a catalog app
 // belongs to that app's card, never to a second exporter card.
-func buildAppCards(cfg config.Config, states []connector.State, heartbeats []store.IngestHeartbeatInfo, github views.GitHubConnectionData, now time.Time) (connected, available []views.AppCard, count int) {
+func buildAppCards(cfg config.Config, states []connector.State, heartbeats []store.IngestHeartbeatInfo, github views.GitHubConnectionData, slack views.SlackConnectionData, now time.Time) (connected, available []views.AppCard, count int) {
 	enabled := connectorEnabledByKey(cfg)
 	stateByName := make(map[string]connector.State, len(states))
 	for _, s := range states {
@@ -339,6 +350,10 @@ func buildAppCards(cfg config.Config, states []connector.State, heartbeats []sto
 		catalogKeys[entry.key] = true
 		if entry.key == "github" {
 			cards = append(cards, githubAppCard(entry, github))
+			continue
+		}
+		if entry.key == "slack" {
+			cards = append(cards, slackAppCard(entry, slack))
 			continue
 		}
 		cards = append(cards, connectorAppCard(entry, enabled[entry.key], stateByName[entry.key]))
@@ -433,6 +448,30 @@ func githubAppCard(entry appCatalogEntry, github views.GitHubConnectionData) vie
 	return card
 }
 
+func slackAppCard(entry appCatalogEntry, slack views.SlackConnectionData) views.AppCard {
+	card := baseAppCard(entry)
+	card.Kind = "slack"
+	card.Slack = slack
+	card.EventsURL = views.EventsURL(views.EventFilter{Source: "slack"}, 1)
+	switch {
+	case !slack.Enabled:
+		card.StatusLabel = "Disabled"
+		card.StatusClass = "app-status is-muted"
+	case !slack.Linked:
+		card.StatusLabel = "Not connected"
+		card.StatusClass = "app-status is-starting"
+		card.Setup = ""
+		card.SetupNote = ""
+	default:
+		card.Connected = true
+		card.StatusLabel = "Connected"
+		card.StatusClass = "app-status is-connected"
+		card.Setup = ""
+		card.SetupNote = ""
+	}
+	return card
+}
+
 func exporterAppCard(hb store.IngestHeartbeatInfo, now time.Time) views.AppCard {
 	name := hb.Source
 	description := "Events reported through the ingest API."
@@ -500,7 +539,11 @@ func (a *App) handleAppsPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	connected, available, count := buildAppCards(a.cfg, states, heartbeats, github, time.Now().UTC())
+	slackConn, err := a.slackConnectionData(c.Context())
+	if err != nil {
+		return err
+	}
+	connected, available, count := buildAppCards(a.cfg, states, heartbeats, github, slackConn, time.Now().UTC())
 	return a.render(c, views.AppsPage(views.AppsPageData{
 		CSRFToken:      csrfFromLocals(c),
 		ConnectedCount: count,

@@ -103,6 +103,17 @@ templ AppCardDetail(c AppCard) {
 		if c.GitHub.IdentityError != "" {
 			<p class="app-card-error-text">{ c.GitHub.IdentityError }</p>
 		}
+	} else if c.Kind == "slack" && c.Slack.Linked {
+		<p class="app-card-detail">
+			if SafeSlackWorkspaceURL(c.Slack.TeamURL) != "" {
+				<a class="event-link" href={ templ.URL(SafeSlackWorkspaceURL(c.Slack.TeamURL)) } rel="noopener noreferrer">{ slackWorkspaceLabel(c.Slack) }</a>
+			} else if slackWorkspaceLabel(c.Slack) != "" {
+				<strong>{ slackWorkspaceLabel(c.Slack) }</strong>
+			}
+		</p>
+		if c.Slack.IdentityError != "" {
+			<p class="app-card-error-text">{ c.Slack.IdentityError }</p>
+		}
 	} else {
 		if c.Detail != "" {
 			<p class="app-card-detail">{ c.Detail }</p>
@@ -126,10 +137,21 @@ templ AppCardDetail(c AppCard) {
 templ AppCardActions(c AppCard) {
 	if c.Kind == "github" {
 		if c.GitHub.Linked {
+			<a class="apps-action" href={ templ.URL(c.EventsURL) }>Events</a>
 			<a class="apps-action" href="/api/v1/oauth/github/start">Reconnect</a>
 			<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-github-login={ c.GitHub.Login } onclick="lynxUnlinkGitHub(this)">Unlink</button>
 		} else if c.GitHub.Enabled {
 			<a class="btn btn-primary btn-sm" href="/api/v1/oauth/github/start">Connect</a>
+		} else {
+			@AppSetupButton(c)
+		}
+	} else if c.Kind == "slack" {
+		if c.Slack.Linked {
+			<a class="apps-action" href={ templ.URL(c.EventsURL) }>Events</a>
+			<a class="apps-action" href="/api/v1/oauth/slack/start">Reconnect</a>
+			<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-slack-team={ slackWorkspaceLabel(c.Slack) } onclick="lynxUnlinkSlack(this)">Unlink</button>
+		} else if c.Slack.Enabled {
+			<a class="btn btn-primary btn-sm" href="/api/v1/oauth/slack/start">Connect</a>
 		} else {
 			@AppSetupButton(c)
 		}

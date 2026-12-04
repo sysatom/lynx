@@ -1,12 +1,14 @@
 package config
 
 import (
+	"strings"
 	"time"
 )
 
 // ConnectorsConfig holds every built-in connector's settings.
 type ConnectorsConfig struct {
 	GitHub       GitHubConfig       `json:"github" yaml:"github" mapstructure:"github"`
+	Slack        SlackConfig        `json:"slack" yaml:"slack" mapstructure:"slack"`
 	Miniflux     MinifluxConfig     `json:"miniflux" yaml:"miniflux" mapstructure:"miniflux"`
 	Transmission TransmissionConfig `json:"transmission" yaml:"transmission" mapstructure:"transmission"`
 	Memos        MemosConfig        `json:"memos" yaml:"memos" mapstructure:"memos"`
@@ -72,6 +74,52 @@ type GitHubConfig struct {
 	ClientSecret  string `json:"client_secret" yaml:"client_secret" mapstructure:"client_secret"`
 	WebhookSecret string `json:"webhook_secret" yaml:"webhook_secret" mapstructure:"webhook_secret"`
 	RedirectURL   string `json:"redirect_url" yaml:"redirect_url" mapstructure:"redirect_url"`
+}
+
+// SlackConfig holds Slack app OAuth and Events API settings.
+// Slack is a webhook exception among connectors: it does not poll.
+type SlackConfig struct {
+	Enabled       bool   `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+	ClientID      string `json:"client_id" yaml:"client_id" mapstructure:"client_id"`
+	ClientSecret  string `json:"client_secret" yaml:"client_secret" mapstructure:"client_secret"`
+	SigningSecret string `json:"signing_secret" yaml:"signing_secret" mapstructure:"signing_secret"`
+	RedirectURL   string `json:"redirect_url" yaml:"redirect_url" mapstructure:"redirect_url"`
+	// Scopes are bot token scopes for a typical Events API install.
+	// When empty, SlackDefaultBotScopes is used.
+	Scopes []string `json:"scopes" yaml:"scopes" mapstructure:"scopes"`
+}
+
+// SlackDefaultBotScopes is the bot-token scope set Lynx requests when
+// connectors.slack.scopes is empty. These cover mentions, messages in
+// conversations the bot is in, reactions, and channel membership facts.
+var SlackDefaultBotScopes = []string{
+	"app_mentions:read",
+	"channels:history",
+	"channels:read",
+	"groups:history",
+	"groups:read",
+	"im:history",
+	"im:read",
+	"mpim:history",
+	"mpim:read",
+	"reactions:read",
+	"team:read",
+}
+
+// BotScopes returns configured scopes, or SlackDefaultBotScopes when
+// none are set. Empty strings in the configured list are ignored.
+func (c SlackConfig) BotScopes() []string {
+	out := make([]string, 0, len(c.Scopes))
+	for _, s := range c.Scopes {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 {
+		return append([]string(nil), SlackDefaultBotScopes...)
+	}
+	return out
 }
 
 // MinifluxConfig holds Miniflux connector settings.
