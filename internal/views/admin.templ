@@ -181,69 +181,6 @@ templ NotificationsPage(d NotificationsPageData) {
 			@PageHeader("Notifications", "Delivery channels and notices from pipeline notify actions.")
 			<button class="btn btn-primary" type="button" onclick="lynxOpenCreateChannel()">New channel</button>
 		</div>
-		<section class="section-block" aria-labelledby="delivery-rules-heading">
-			<div class="section-header-row">
-				<h2 id="delivery-rules-heading">Delivery rules</h2>
-			</div>
-			<div class="card">
-				<form id="notify-settings-form" class="notify-settings-form" onsubmit="return lynxSaveNotifySettings(event)">
-					<p class="muted notify-settings-scope">Webhook, ntfy, and email only. In-app notices and channel Test are not held.</p>
-					<div class="notify-settings-primary">
-						<label class="check">
-							if d.Settings.QuietEnabled {
-								<input id="notify-quiet-enabled" type="checkbox" checked/>
-							} else {
-								<input id="notify-quiet-enabled" type="checkbox"/>
-							}
-							<span>Quiet hours</span>
-						</label>
-						<p class="field-hint">Hold deliveries overnight, then send one digest when the window ends.</p>
-						<div class="field-row">
-							<div class="field">
-								<label class="field-label" for="notify-quiet-start">Start</label>
-								<input id="notify-quiet-start" class="input mono" type="time" value={ d.Settings.QuietStart } required/>
-							</div>
-							<div class="field">
-								<label class="field-label" for="notify-quiet-end">End</label>
-								<input id="notify-quiet-end" class="input mono" type="time" value={ d.Settings.QuietEnd } required/>
-							</div>
-							<div class="field">
-								<label class="field-label" for="notify-timezone">Timezone</label>
-								<input id="notify-timezone" class="input mono" type="text" value={ d.Settings.Timezone } required maxlength="64" placeholder="Asia/Hong_Kong" autocomplete="off"/>
-							</div>
-						</div>
-						<p class="field-hint">IANA timezone for the window (not the browser clock), for example Asia/Hong_Kong.</p>
-					</div>
-					<div class="notify-settings-secondary">
-						<label class="check">
-							if d.Settings.StormEnabled {
-								<input id="notify-storm-enabled" type="checkbox" checked/>
-							} else {
-								<input id="notify-storm-enabled" type="checkbox"/>
-							}
-							<span>Storm suppression</span>
-						</label>
-						<p class="field-hint">Cap how many times the same title can leave one channel in a short window; extras wait for a digest.</p>
-						<div class="field-row field-row-narrow">
-							<div class="field">
-								<label class="field-label" for="notify-storm-window">Window (seconds)</label>
-								<input id="notify-storm-window" class="input mono" type="number" min="1" max="86400" value={ IntAttr(d.Settings.StormWindowSec) } required/>
-							</div>
-							<div class="field">
-								<label class="field-label" for="notify-storm-max">Max immediate</label>
-								<input id="notify-storm-max" class="input mono" type="number" min="1" max="100" value={ IntAttr(d.Settings.StormMax) } required/>
-							</div>
-						</div>
-					</div>
-					if d.Settings.HeldCount > 0 {
-						<p class="muted">{ d.Settings.HeldCount } held for the next digest.</p>
-					}
-					<div id="notify-settings-error" class="alert alert-error" role="alert" hidden></div>
-					<div id="notify-settings-ok" class="alert alert-success" role="status" hidden>Saved.</div>
-					<button id="notify-settings-submit" class="btn btn-primary" type="submit">Save</button>
-				</form>
-			</div>
-		</section>
 		<section class="section-block" aria-labelledby="channels-heading">
 			<div class="section-header-row">
 				<h2 id="channels-heading">Channels</h2>
@@ -327,15 +264,115 @@ templ NotificationsPage(d NotificationsPageData) {
 				</ul>
 			}
 		</section>
+		<section class="section-block" aria-labelledby="delivery-rules-heading">
+			<details class="settings-disclosure">
+				<summary class="settings-disclosure-summary">
+					<h2 id="delivery-rules-heading">Delivery rules</h2>
+					<span class="muted settings-disclosure-status">{ DeliveryRulesStatus(d.Settings) }</span>
+				</summary>
+				<form id="notify-settings-form" class="notify-settings-form settings-panel" onsubmit="return lynxSaveNotifySettings(event)">
+				<p class="muted notify-settings-scope">Webhook, ntfy, and email only. In-app notices and channel Test are not held.</p>
+				<div class="notify-settings-primary">
+					<label class="check">
+						if d.Settings.QuietEnabled {
+							<input id="notify-quiet-enabled" type="checkbox" checked/>
+						} else {
+							<input id="notify-quiet-enabled" type="checkbox"/>
+						}
+						<span>Quiet hours</span>
+						@FieldTip("Hold deliveries overnight, then send one digest when the window ends.")
+					</label>
+					if d.Settings.QuietEnabled {
+						<div id="notify-quiet-fields" class="notify-settings-fields">
+							<div class="field-row">
+								<div class="field">
+									<label class="field-label" for="notify-quiet-start">Start</label>
+									<input id="notify-quiet-start" class="input mono input-time" type="time" value={ d.Settings.QuietStart }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-quiet-end">End</label>
+									<input id="notify-quiet-end" class="input mono input-time" type="time" value={ d.Settings.QuietEnd }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-timezone">Timezone @FieldTip("IANA timezone for the window (not the browser clock). The daily window may cross midnight.")</label>
+									<input id="notify-timezone" class="input mono input-tz" type="text" value={ d.Settings.Timezone } maxlength="64" placeholder="Asia/Hong_Kong" autocomplete="off"/>
+								</div>
+							</div>
+						</div>
+					} else {
+						<div id="notify-quiet-fields" class="notify-settings-fields" hidden>
+							<div class="field-row">
+								<div class="field">
+									<label class="field-label" for="notify-quiet-start">Start</label>
+									<input id="notify-quiet-start" class="input mono input-time" type="time" value={ d.Settings.QuietStart }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-quiet-end">End</label>
+									<input id="notify-quiet-end" class="input mono input-time" type="time" value={ d.Settings.QuietEnd }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-timezone">Timezone @FieldTip("IANA timezone for the window (not the browser clock). The daily window may cross midnight.")</label>
+									<input id="notify-timezone" class="input mono input-tz" type="text" value={ d.Settings.Timezone } maxlength="64" placeholder="Asia/Hong_Kong" autocomplete="off"/>
+								</div>
+							</div>
+						</div>
+					}
+				</div>
+				<div class="notify-settings-secondary">
+					<label class="check">
+						if d.Settings.StormEnabled {
+							<input id="notify-storm-enabled" type="checkbox" checked/>
+						} else {
+							<input id="notify-storm-enabled" type="checkbox"/>
+						}
+						<span>Storm suppression</span>
+						@FieldTip("Caps how many times the same title can leave one channel in a short window; extras wait for a digest.")
+					</label>
+					if d.Settings.StormEnabled {
+						<div id="notify-storm-fields" class="notify-settings-fields">
+							<div class="field-row field-row-narrow">
+								<div class="field">
+									<label class="field-label" for="notify-storm-window">Window (seconds)</label>
+									<input id="notify-storm-window" class="input mono input-num" type="number" min="1" max="86400" value={ IntAttr(d.Settings.StormWindowSec) }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-storm-max">Max immediate</label>
+									<input id="notify-storm-max" class="input mono input-num" type="number" min="1" max="100" value={ IntAttr(d.Settings.StormMax) }/>
+								</div>
+							</div>
+						</div>
+					} else {
+						<div id="notify-storm-fields" class="notify-settings-fields" hidden>
+							<div class="field-row field-row-narrow">
+								<div class="field">
+									<label class="field-label" for="notify-storm-window">Window (seconds)</label>
+									<input id="notify-storm-window" class="input mono input-num" type="number" min="1" max="86400" value={ IntAttr(d.Settings.StormWindowSec) }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-storm-max">Max immediate</label>
+									<input id="notify-storm-max" class="input mono input-num" type="number" min="1" max="100" value={ IntAttr(d.Settings.StormMax) }/>
+								</div>
+							</div>
+						</div>
+					}
+				</div>
+				if d.Settings.HeldCount > 0 {
+					<p class="muted num">{ d.Settings.HeldCount } held for the next digest.</p>
+				}
+				<div id="notify-settings-error" class="alert alert-error" role="alert" hidden></div>
+				<div id="notify-settings-ok" class="alert alert-success" role="status" hidden>Saved.</div>
+				<button id="notify-settings-submit" class="btn btn-ghost" type="submit" disabled>Save</button>
+				</form>
+			</details>
+		</section>
 		<dialog id="channel-dialog" class="dialog" aria-labelledby="channel-dialog-title">
 			<div class="dialog-body">
 				<h2 id="channel-dialog-title">New channel</h2>
 				<form id="channel-form" onsubmit="return lynxSaveChannel(event)">
 					<input id="channel-id" type="hidden"/>
 					<div class="field">
-						<label class="field-label" for="channel-name">Name</label>
+						<label class="field-label" for="channel-name">Name @FieldTip("Unique. Pipeline notify steps can use this name or the channel id.")</label>
 						<input id="channel-name" class="input" type="text" required maxlength="128" placeholder="e.g. ntfy-alerts" autocomplete="off"/>
-						<p class="field-hint">Unique name. Pipeline notify steps can use this name or the channel id.</p>
 					</div>
 					<div class="field">
 						<label class="field-label" for="channel-kind">Kind</label>
@@ -347,7 +384,7 @@ templ NotificationsPage(d NotificationsPageData) {
 						</select>
 					</div>
 					<div data-channel-kind-fields="inapp">
-						<p class="field-hint">Deliveries appear as notices on this page.</p>
+						<p class="muted">Deliveries appear as notices on this page.</p>
 					</div>
 					<div data-channel-kind-fields="webhook" hidden>
 						<div class="field">
@@ -514,9 +551,8 @@ templ AuthPage(d AuthPageData) {
 				<h2 id="create-token-title">Create ingest token</h2>
 				<form id="create-token-form" onsubmit="return lynxCreateToken(event)">
 					<div class="field">
-						<label class="field-label" for="create-token-name">Name</label>
+						<label class="field-label" for="create-token-name">Name @FieldTip("Label only. The plaintext secret is shown once after create.")</label>
 						<input id="create-token-name" class="input" type="text" required maxlength="128" placeholder="e.g. docker-exporter" autocomplete="off"/>
-						<p class="field-hint">A label so you can tell tokens apart. The secret itself is shown only once after you create it.</p>
 					</div>
 					<div id="create-token-error" class="alert alert-error" role="alert" hidden></div>
 					<div class="dialog-actions">

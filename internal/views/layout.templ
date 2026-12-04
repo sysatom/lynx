@@ -133,3 +133,10 @@ templ EmptyState(title string, description string) {
 		<p>{ description }</p>
 	</div>
 }
+
+// FieldTip is a compact accessible tip for edge-case rules beside a short label.
+// Prefer this over long field-hint paragraphs under inputs.
+templ FieldTip(text string) {
+	<button type="button" class="field-tip" data-tip={ text } aria-label="More info">?</button>
+}
+

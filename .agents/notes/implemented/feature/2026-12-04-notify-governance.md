@@ -20,10 +20,15 @@ digest, and short-term storm suppression without a full on-call engine.
   `notifyFlushLoop` flushes quiet holds when outside the window and
   storm holds older than the window, as one digest per channel via
   `deliver` (so digests are not re-held).
-- Settings UI is a Delivery rules card on Notifications; API is
-  `GET/POST /api/v1/notify/settings`. The card is single-column:
-  quiet hours (start/end/timezone) are primary; storm fields sit
-  under a hairline as secondary. No equal-weight two-column grid.
+- Settings UI is Delivery rules on Notifications, below Channels and
+  Notices, as a collapsed-by-default disclosure (closed row: Quiet
+  hours / Storm on-or-off). Expanding it shows a settings panel with
+  dividers, not a nested card; API is `GET/POST /api/v1/notify/settings`.
+  Quiet hours (start/end/timezone) are primary; storm fields sit under
+  a hairline as secondary. Subordinate fields collapse while the switch
+  is off; Save stays muted until the form is dirty. Edge rules live in
+  `FieldTip` tooltips. Section collapse does not change whether rules
+  apply. No equal-weight two-column grid.
 
 ## How we know
 

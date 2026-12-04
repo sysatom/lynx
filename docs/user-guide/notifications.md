@@ -1,15 +1,20 @@
 # Notifications
 
-The Notifications page has two sections: delivery channels, and in-app
-notices produced by pipeline `notify` actions (including the implicit
-in-app path when a step has no channel).
+The Notifications page leads with delivery channels and in-app notices
+produced by pipeline `notify` actions (including the implicit in-app
+path when a step has no channel). Delivery rules are a secondary
+settings group at the bottom of the page.
 
 ## Delivery rules
 
-The **Delivery rules** card sits above the channel list. Quiet hours
-come first (enable, start/end, timezone); storm suppression is under
-a divider. Rules apply only to webhook, ntfy, and email. In-app
-notices and channel **Test** are never held.
+**Delivery rules** sits below Channels and Notices and starts collapsed.
+The closed row shows a short status (for example `Quiet hours off ·
+Storm on`). Expanding it reveals the form (not a nested card). Quiet
+hours come first; storm suppression is under a divider. Subordinate
+fields stay collapsed while their switch is off. **Save** stays muted
+until you change something. Rules still apply when the section is
+closed. Rules apply only to webhook, ntfy, and email. In-app notices
+and channel **Test** are never held.
 
 ### Quiet hours
 

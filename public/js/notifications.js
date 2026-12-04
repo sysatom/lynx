@@ -353,14 +353,8 @@ async function lynxMarkAllNotificationsRead(btn) {
     .forEach((item) => lynxApplyNotificationRead(item));
 }
 
-async function lynxSaveNotifySettings(event) {
-  event.preventDefault();
-  const errorBox = document.getElementById('notify-settings-error');
-  const okBox = document.getElementById('notify-settings-ok');
-  const submit = document.getElementById('notify-settings-submit');
-  errorBox.hidden = true;
-  okBox.hidden = true;
-  const body = {
+function lynxNotifySettingsBody() {
+  return {
     quiet_enabled: document.getElementById('notify-quiet-enabled').checked,
     quiet_start: document.getElementById('notify-quiet-start').value,
     quiet_end: document.getElementById('notify-quiet-end').value,
@@ -369,6 +363,101 @@ async function lynxSaveNotifySettings(event) {
     storm_window_sec: Number(document.getElementById('notify-storm-window').value),
     storm_max: Number(document.getElementById('notify-storm-max').value),
   };
+}
+
+let lynxNotifySettingsBaseline = '';
+
+function lynxNotifySettingsSnapshot() {
+  return JSON.stringify(lynxNotifySettingsBody());
+}
+
+function lynxSyncNotifySettingsToggles() {
+  const quietOn = document.getElementById('notify-quiet-enabled')?.checked;
+  const stormOn = document.getElementById('notify-storm-enabled')?.checked;
+  const quietFields = document.getElementById('notify-quiet-fields');
+  const stormFields = document.getElementById('notify-storm-fields');
+  if (quietFields) {
+    quietFields.hidden = !quietOn;
+  }
+  if (stormFields) {
+    stormFields.hidden = !stormOn;
+  }
+  ['notify-quiet-start', 'notify-quiet-end', 'notify-timezone'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.required = !!quietOn;
+    }
+  });
+  ['notify-storm-window', 'notify-storm-max'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.required = !!stormOn;
+    }
+  });
+}
+
+function lynxSyncNotifySettingsDirty() {
+  const submit = document.getElementById('notify-settings-submit');
+  if (!submit || !lynxNotifySettingsBaseline) {
+    return;
+  }
+  const dirty = lynxNotifySettingsSnapshot() !== lynxNotifySettingsBaseline;
+  submit.disabled = !dirty;
+  submit.classList.toggle('btn-primary', dirty);
+  submit.classList.toggle('btn-ghost', !dirty);
+}
+
+function lynxSyncNotifySettingsStatus() {
+  const el = document.querySelector('.settings-disclosure-status');
+  if (!el) {
+    return;
+  }
+  const quiet = document.getElementById('notify-quiet-enabled')?.checked
+    ? 'Quiet hours on'
+    : 'Quiet hours off';
+  const storm = document.getElementById('notify-storm-enabled')?.checked
+    ? 'Storm on'
+    : 'Storm off';
+  let text = quiet + ' · ' + storm;
+  const held = document.querySelector('#notify-settings-form .muted.num');
+  if (held) {
+    const match = held.textContent.match(/^(\d+) held/);
+    if (match) {
+      text += ' · ' + match[1] + ' held';
+    }
+  }
+  el.textContent = text;
+}
+
+function lynxInitNotifySettingsForm() {
+  const form = document.getElementById('notify-settings-form');
+  if (!form) {
+    return;
+  }
+  lynxNotifySettingsBaseline = lynxNotifySettingsSnapshot();
+  lynxSyncNotifySettingsToggles();
+  lynxSyncNotifySettingsDirty();
+  lynxSyncNotifySettingsStatus();
+  form.addEventListener('input', () => {
+    lynxSyncNotifySettingsToggles();
+    lynxSyncNotifySettingsDirty();
+    lynxSyncNotifySettingsStatus();
+  });
+  form.addEventListener('change', () => {
+    lynxSyncNotifySettingsToggles();
+    lynxSyncNotifySettingsDirty();
+    lynxSyncNotifySettingsStatus();
+  });
+}
+
+async function lynxSaveNotifySettings(event) {
+  event.preventDefault();
+  const errorBox = document.getElementById('notify-settings-error');
+  const okBox = document.getElementById('notify-settings-ok');
+  const submit = document.getElementById('notify-settings-submit');
+  errorBox.hidden = true;
+  okBox.hidden = true;
+  const body = lynxNotifySettingsBody();
   submit.disabled = true;
   submit.textContent = 'Saving...';
   try {
@@ -378,16 +467,23 @@ async function lynxSaveNotifySettings(event) {
       body: JSON.stringify(body),
     });
   } catch (err) {
-    submit.disabled = false;
     submit.textContent = 'Save';
+    lynxSyncNotifySettingsDirty();
     errorBox.textContent = err.message;
     errorBox.hidden = false;
     return false;
   }
-  submit.disabled = false;
   submit.textContent = 'Save';
+  lynxNotifySettingsBaseline = JSON.stringify(body);
+  lynxSyncNotifySettingsDirty();
   okBox.hidden = false;
   return false;
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', lynxInitNotifySettingsForm);
+} else {
+  lynxInitNotifySettingsForm();
 }
 
 Object.assign(window, {

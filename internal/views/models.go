@@ -975,6 +975,22 @@ type NotifySettingsView struct {
 	HeldCount      int
 }
 
+// DeliveryRulesStatus is the terse collapsed-row summary for Delivery rules.
+func DeliveryRulesStatus(s NotifySettingsView) string {
+	quiet := "Quiet hours off"
+	if s.QuietEnabled {
+		quiet = "Quiet hours on"
+	}
+	storm := "Storm off"
+	if s.StormEnabled {
+		storm = "Storm on"
+	}
+	if s.HeldCount > 0 {
+		return fmt.Sprintf("%s · %s · %d held", quiet, storm, s.HeldCount)
+	}
+	return quiet + " · " + storm
+}
+
 // NotificationsPageData is the notifications page model.
 type NotificationsPageData struct {
 	CSRFToken   string

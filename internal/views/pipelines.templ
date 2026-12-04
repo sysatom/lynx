@@ -115,9 +115,8 @@ templ PipelinesPage(d PipelinesPageData) {
 				<h2 id="create-pipeline-title">Create pipeline</h2>
 				<form id="create-pipeline-form" onsubmit="return lynxCreatePipeline(event)">
 					<div class="field">
-						<label class="field-label" for="create-pipeline-name">Name</label>
+						<label class="field-label" for="create-pipeline-name">Name @FieldTip("Unique; an existing name is rejected. Add trigger and steps in the editor next.")</label>
 						<input id="create-pipeline-name" class="input" type="text" required maxlength="128" placeholder="e.g. disk-full-notify" autocomplete="off"/>
-						<p class="field-hint">Unique name; an existing name is rejected instead of overwritten. You add the trigger and steps in the editor next.</p>
 					</div>
 					<div id="create-pipeline-error" class="alert alert-error" role="alert" hidden></div>
 					<div class="dialog-actions">
@@ -190,7 +189,7 @@ templ PipelineStepCard(s PipelineStepView) {
 					<textarea class="input mono step-config-raw" rows="4" spellcheck="false" data-edited="false" oninput="this.dataset.edited = 'true'">{ s.ConfigJSON }</textarea>
 					@PipelineVarButton()
 				</div>
-				<p class="field-hint">Visual fields override matching keys when saving and other keys are kept, unless you edited this JSON last; then it is saved as-is.</p>
+				<p class="muted field-tip-inline">Visual fields win on save unless you edited this JSON last.</p>
 			</details>
 			<div class="row-actions pipeline-step-actions">
 				<button class="btn btn-ghost btn-sm" type="button" onclick="lynxMovePipelineStep(this, -1)">Move up</button>
@@ -240,7 +239,7 @@ templ PipelineVariablePicker() {
 					<input id="pipeline-variable-custom-path" class="input mono" type="text" placeholder="field or nested.field" autocomplete="off"/>
 					<button class="btn btn-outline btn-sm" type="button" onclick="lynxInsertCustomPayloadVariable()">Insert</button>
 				</div>
-				<p class="field-hint">Inserts <code class="code-chip">{"{{ .payload.<path> }}"}</code> using the path above.</p>
+				<p class="muted field-tip-inline">Inserts <code class="code-chip">{"{{ .payload.<path> }}"}</code> from the path above.</p>
 			</section>
 			<div class="dialog-actions">
 				<button class="btn btn-ghost" type="button" onclick="lynxCloseVariablePicker()">Cancel</button>
@@ -307,7 +306,7 @@ templ PipelineHTTPFields(s PipelineStepView) {
 			@PipelineVarButton()
 		</div>
 	</div>
-	<p class="field-hint">Private and metadata IPs are denied unless allowlisted in <code class="code-chip">lynx.yaml</code>.</p>
+	<p class="muted field-tip-inline">Private/metadata IPs need an allowlist in <code class="code-chip">lynx.yaml</code>.</p>
 }
 
 // PipelineSetFields renders the set action config fields.
@@ -323,7 +322,7 @@ templ PipelineSetFields(s PipelineStepView) {
 			@PipelineVarButton()
 		</div>
 	</div>
-	<p class="field-hint">Stored under vars for later steps in this run, for example <code class="code-chip">{ PipelineSetVarExample() }</code>.</p>
+	<p class="muted field-tip-inline">Stored under vars for later steps, e.g. <code class="code-chip">{ PipelineSetVarExample() }</code>.</p>
 }
 
 // PipelineConditionFields renders the condition action config fields.
@@ -358,7 +357,7 @@ templ PipelineConditionFields(s PipelineStepView) {
 			@PipelineVarButton()
 		</div>
 	</div>
-	<p class="field-hint">The when template must render a boolean (true/false, yes/no, 1/0). Any other result fails the run.</p>
+	<p class="muted field-tip-inline">When must render a boolean; any other result fails the run.</p>
 }
 
 // PipelineStopFields renders the stop action config fields.
@@ -370,7 +369,7 @@ templ PipelineStopFields(s PipelineStepView) {
 			@PipelineVarButton()
 		</div>
 	</div>
-	<p class="field-hint">Ends the run as stopped. Later steps do not run, and the run is not a failure.</p>
+	<p class="muted field-tip-inline">Ends the run as stopped (not a failure). Later steps do not run.</p>
 }
 
 // PipelineEditorPage renders the flowbot-style visual editor adapted to the
@@ -403,12 +402,11 @@ templ PipelineEditorPage(d PipelineEditorData) {
 					<h2>Trigger</h2>
 					<div class="trigger-fields">
 						<label class="field">
-							<span class="field-label">RawEvent type</span>
+							<span class="field-label">RawEvent type @FieldTip("Leave empty to run for every event type.")</span>
 							<input id="pipeline-trigger-type" class="input mono" type="text" value={ d.TriggerType } placeholder="e.g. docker.health" autocomplete="off"/>
-							<p class="field-hint">Leave empty to run for every event type.</p>
 						</label>
 						<label class="field">
-							<span class="field-label">Severity</span>
+							<span class="field-label">Severity @FieldTip("Leave empty for every severity. Type and severity both must match when set.")</span>
 							<select id="pipeline-trigger-severity" class="input">
 								if d.TriggerSeverity == "" {
 									<option value="" selected>All severities</option>
@@ -423,7 +421,6 @@ templ PipelineEditorPage(d PipelineEditorData) {
 									}
 								}
 							</select>
-							<p class="field-hint">Leave empty to run for every severity. Type and severity both have to match when set. Severity comes from the event type catalog.</p>
 						</label>
 					</div>
 					<label class="check">
@@ -432,7 +429,8 @@ templ PipelineEditorPage(d PipelineEditorData) {
 						} else {
 							<input id="pipeline-enabled" type="checkbox"/>
 						}
-						<span>Enabled (disabled pipelines are stored but never run)</span>
+						<span>Enabled</span>
+						@FieldTip("Disabled pipelines are stored but never run.")
 					</label>
 				</section>
 				<section class="steps-zone" aria-label="Steps">
@@ -459,7 +457,7 @@ templ PipelineEditorPage(d PipelineEditorData) {
 				<label class="field">
 					<span class="field-label">Definition JSON</span>
 					<textarea id="pipeline-code" class="input mono" rows="22" spellcheck="false">{ d.DefinitionJSON }</textarea>
-					<p class="field-hint">Saving in code view stores this JSON as-is. Switch back to visual view to keep editing fields (unsaved code edits are discarded).</p>
+					<p class="muted field-tip-inline">Code view saves JSON as-is; switching back discards unsaved code edits.</p>
 				</label>
 			</div>
 			<section class="card pipeline-try" aria-label="Try a run">
@@ -476,7 +474,7 @@ templ PipelineEditorPage(d PipelineEditorData) {
 								<option value={ ev.RawEventID } data-local-option={ FormatDateTimeAttr(ev.OccurredAt) }>{ FormatOccurred(ev.OccurredAt) } · { ev.Source } · { ev.Type } · { ev.Title }</option>
 							}
 						</select>
-						<p class="field-hint">Events from the current panel time window, newest first.</p>
+						<p class="muted field-tip-inline">Events from the current panel time window, newest first.</p>
 					</div>
 					<div class="field">
 						<label class="field-label" for="pipeline-try-payload">Payload JSON</label>
@@ -673,7 +671,7 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 								<th>Status</th>
 								<th>Recorded</th>
 								<th>Error</th>
-								<th>Actions</th>
+								<th class="actions-col">Actions</th>
 							</tr>
 						</thead>
 						<tbody id="pipeline-runs-tbody">

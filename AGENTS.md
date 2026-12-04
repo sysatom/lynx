@@ -31,9 +31,31 @@ habits — not a marketing or “AI app” look.
 * Hierarchy: the common task is obvious first (primary controls);
   rare or advanced fields are secondary (smaller block, divider, or
   quieter copy). Do not give every field the same visual weight.
-* Real usage: short operational English labels and hints. An admin
-  should finish the frequent path in a few clear controls, not fill a
-  lab-style form of peer widgets.
+  Prefer page background, hairline dividers, and whitespace over nested
+  white cards for settings-like forms (Linear / Vercel / Raycast density
+  as a visual cue only — do not copy branding or invent a new system).
+  Keep distinct surfaces that need a panel (modals, KPI cards, tables).
+  Infrequent settings stay collapsed or secondary so they do not steal
+  the frequent path (e.g. Delivery rules below Channels and Notices).
+* Real usage: short operational English labels. Do not put long helper
+  paragraphs under every input; put edge-case rules in `FieldTip` (or
+  an equivalent compact tooltip). An admin should finish the frequent
+  path in a few clear controls.
+* Switch state: when an enable switch owns subordinate fields (Quiet
+  hours, Storm suppression, and the same pattern elsewhere), collapse
+  or disable those fields while the switch is off.
+* Save affordance: on settings forms (e.g. Delivery rules), keep Save
+  muted/disabled until the form is dirty, or use quiet autosave. Use
+  one approach consistently on similar settings forms. Explicit commit
+  dialogs (channel create/edit, token create) and the pipeline editor
+  Save may stay primary.
+* Proportions: time, counts, ports, and other short numeric inputs use
+  compact widths (`input-time` / `input-num` / similar). Apply
+  `font-variant-numeric: tabular-nums` to numeric table cells, stats,
+  counts, times, and numeric inputs.
+* Tables: header alignment must match cell alignment in every column,
+  especially the last Actions column (`actions-col` on both `th` and
+  `td`).
 * Product UI strings stay English. Match density and patterns already
   used on Events, Pipelines, Auth, and Notifications.
 

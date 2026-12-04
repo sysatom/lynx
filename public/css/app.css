@@ -370,9 +370,13 @@ a:hover {
   max-width: 40rem;
 }
 
+.settings-panel {
+  max-width: 36rem;
+}
+
 .notify-settings-form {
   max-width: 36rem;
-  padding: 14px 16px 16px;
+  padding: 0;
 }
 
 .notify-settings-scope {
@@ -383,17 +387,29 @@ a:hover {
 .notify-settings-primary .check,
 .notify-settings-secondary .check {
   margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
-.notify-settings-form .field-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+.notify-settings-fields {
   margin-top: 10px;
 }
 
+.notify-settings-form .field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: end;
+}
+
 .notify-settings-form .field-row-narrow {
-  grid-template-columns: repeat(2, minmax(7rem, 10rem));
+  /* numeric pair */
+}
+
+.notify-settings-form .field-row .field {
+  margin-top: 0;
 }
 
 .notify-settings-secondary {
@@ -406,11 +422,132 @@ a:hover {
   margin-top: 14px;
 }
 
-@media (max-width: 40rem) {
-  .notify-settings-form .field-row,
-  .notify-settings-form .field-row-narrow {
-    grid-template-columns: 1fr 1fr;
-  }
+.settings-disclosure-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-disclosure-summary::before {
+  content: "▸";
+  color: var(--lynx-muted);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.settings-disclosure[open] > .settings-disclosure-summary::before {
+  content: "▾";
+}
+
+.settings-disclosure-summary h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.settings-disclosure-status {
+  font-size: 13px;
+}
+
+.settings-disclosure .notify-settings-form {
+  margin-top: 12px;
+}
+
+.input-time {
+  width: 7.5rem;
+  max-width: 100%;
+}
+
+.input-num {
+  width: 6.5rem;
+  max-width: 100%;
+}
+
+.input-tz {
+  width: 14rem;
+  max-width: 100%;
+}
+
+.input[type="number"],
+.input[type="time"],
+.input-num,
+.input-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.field-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-left: 4px;
+  padding: 0;
+  border: 1px solid var(--lynx-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lynx-muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: help;
+}
+
+.field-tip:hover,
+.field-tip:focus-visible {
+  color: var(--lynx-ink);
+  border-color: var(--lynx-ink);
+  outline: none;
+}
+
+.field-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  width: max-content;
+  max-width: min(18rem, 70vw);
+  padding: 6px 8px;
+  border: 1px solid var(--lynx-border-strong);
+  border-radius: var(--lynx-radius);
+  background: var(--lynx-surface);
+  color: var(--lynx-ink);
+  box-shadow: var(--lynx-shadow-dialog);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  transform: translateX(-50%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.1s ease;
+}
+
+.field-tip:hover::after,
+.field-tip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+.field-tip-inline {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+}
+
+.field-label .field-tip {
+  margin-left: 4px;
 }
 
 .about-card p {
@@ -780,6 +917,10 @@ html.js time[data-local]:not([data-ready]) {
   font-variant-numeric: tabular-nums;
 }
 
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
 .cell-strong {
   font-weight: 600;
 }
@@ -840,6 +981,7 @@ a.source-link:hover {
   color: var(--lynx-muted);
   font-family: var(--lynx-mono);
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -1417,6 +1559,7 @@ a.hbar-filter-link:hover {
   color: var(--lynx-muted);
   font-family: var(--lynx-mono);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .notice-head .notice-actions {
@@ -1586,6 +1729,7 @@ a.hbar-filter-link:hover {
 .apps-section-count {
   color: var(--lynx-muted);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .apps-panel {

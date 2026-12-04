@@ -3,6 +3,7 @@ package views
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -858,6 +859,14 @@ func TestAuthPage_ListsTokensWithRevoke(t *testing.T) {
 	require.Contains(t, html, ">Revoke</button>")
 }
 
+func TestDeliveryRulesStatus(t *testing.T) {
+	require.Equal(t, "Quiet hours off · Storm off", DeliveryRulesStatus(NotifySettingsView{}))
+	require.Equal(t, "Quiet hours off · Storm on", DeliveryRulesStatus(NotifySettingsView{StormEnabled: true}))
+	require.Equal(t, "Quiet hours on · Storm on · 3 held", DeliveryRulesStatus(NotifySettingsView{
+		QuietEnabled: true, StormEnabled: true, HeldCount: 3,
+	}))
+}
+
 func TestNotificationsPage_ShowsChannelManagement(t *testing.T) {
 	var empty bytes.Buffer
 	require.NoError(t, NotificationsPage(NotificationsPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &empty))
@@ -870,6 +879,11 @@ func TestNotificationsPage_ShowsChannelManagement(t *testing.T) {
 	require.Contains(t, emptyHTML, `id="notify-settings-form"`)
 	require.Contains(t, emptyHTML, `id="notify-quiet-enabled"`)
 	require.Contains(t, emptyHTML, `id="notify-storm-enabled"`)
+	require.Contains(t, emptyHTML, `class="settings-disclosure"`)
+	require.NotContains(t, emptyHTML, `<details class="settings-disclosure" open`)
+	require.Contains(t, emptyHTML, "Quiet hours off · Storm off")
+	require.Less(t, strings.Index(emptyHTML, `id="channels-heading"`), strings.Index(emptyHTML, `id="notices-heading"`))
+	require.Less(t, strings.Index(emptyHTML, `id="notices-heading"`), strings.Index(emptyHTML, `id="delivery-rules-heading"`))
 	require.Contains(t, emptyHTML, `id="channel-dialog"`)
 	require.Contains(t, emptyHTML, `id="channel-test"`)
 	require.Contains(t, emptyHTML, `id="channel-form-ok"`)
