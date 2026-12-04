@@ -20,6 +20,8 @@ retention:
   # Pipeline DLQ Redis stream lynx.pipeline_dlq. 0 disables that limit.
   pipeline_dlq_maxlen: 1000
   pipeline_dlq_ttl: 168h
+  # Security audit log. 0 is treated as the default of 90.
+  audit_days: 90
   # raw_events: no TTL (partition later)
 
 ingest:
@@ -33,6 +35,25 @@ ingest:
     # Shared HMAC secret for senders that sign the body. Prefer ${VAR}.
     # Never logged. Empty disables HMAC auth (ingest tokens still work).
     hmac_secret: ""
+  # Replay window for the Idempotency-Key header. "0" disables header-based
+  # replay. Durable uniqueness of (source, external_id) is unchanged.
+  idempotency_ttl: 15m
+  redaction:
+    # Default true when omitted. Masks matching JSON object keys before
+    # a RawEvent is written. Already-stored events are not rewritten.
+    enabled: true
+    # Extra exact key names (case-insensitive), merged with the built-in set.
+    keys: []
+    # Extra regular expressions matched against JSON key names.
+    patterns: []
+
+pipelines:
+  retry:
+    # Default true. Short in-process backoff for transient http_request
+    # and external notify failures before a run is published to the DLQ.
+    enabled: true
+    attempts: 3
+    interval: 1s
 
 # Prometheus text exposition at GET /metrics. Default enabled.
 # /healthz and /readyz stay unauthenticated. /metrics is also

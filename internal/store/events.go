@@ -338,13 +338,16 @@ func (s *Store) CountEventsGrouped(ctx context.Context, q domevent.ListEventsQue
 		field = event.FieldSource
 	case "type":
 		field = event.FieldType
+	case "severity":
+		field = event.FieldSeverity
 	default:
 		return nil, fmt.Errorf("unsupported event group %q", by)
 	}
 	var rows []struct {
-		Source string `json:"source"`
-		Type   string `json:"type"`
-		Count  int64  `json:"count"`
+		Source   string `json:"source"`
+		Type     string `json:"type"`
+		Severity string `json:"severity"`
+		Count    int64  `json:"count"`
 	}
 	err := s.client.Event.Query().
 		Where(listEventsPredicates(q)...).
@@ -357,8 +360,11 @@ func (s *Store) CountEventsGrouped(ctx context.Context, q domevent.ListEventsQue
 	out := make(map[string]int64, len(rows))
 	for _, r := range rows {
 		key := r.Source
-		if by == "type" {
+		switch by {
+		case "type":
 			key = r.Type
+		case "severity":
+			key = r.Severity
 		}
 		out[key] = r.Count
 	}

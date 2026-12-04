@@ -74,6 +74,8 @@ func (a *App) routes() {
 	app.Get("/pipelines/:name/runs/rows", a.requireSessionHTML, a.handlePipelineRunsRows)
 	app.Get("/notifications", a.requireSessionHTML, a.handleNotificationsPage)
 	app.Get("/health", a.requireSessionHTML, a.handleHealthPage)
+	app.Get("/audit", a.requireSessionHTML, a.handleAuditPage)
+	app.Get("/audit/rows", a.requireSessionHTML, a.handleAuditRows)
 	app.Get("/auth", a.requireSessionHTML, a.handleAuthPage)
 	app.Get("/apps", a.requireSessionHTML, a.handleAppsPage)
 	app.Get("/about", a.requireSessionHTML, a.handleAboutPage)

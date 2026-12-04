@@ -38,6 +38,25 @@ then open the editor to set the trigger and steps.
 - An `http_request` step calls a URL. By default the action denies
   private and metadata IP addresses; list exceptions in
   `action.http_allow_cidrs` and `action.http_allow_hosts` in `lynx.yaml`.
+- Action retry is on by default (`pipelines.retry` in `lynx.yaml`:
+  3 attempts, 1s apart). Transient failures of `http_request` and of
+  *external* notify (timeouts, connection refused or reset, HTTP 5xx,
+  and 429) are retried in-process before the run is published to the
+  DLQ. Permanent client errors are not retried (4xx other than 429,
+  including 401, 403, and 404). Config, template, and HTTP policy
+  errors, and "channel not found" or disabled channels, are not
+  retried. In-app notify (empty channel) is not retried. Editor
+  try-run and channel Test stay single-shot. The same retry applies
+  to normal ingest, MCP `trigger_pipeline`, Runs retry, and DLQ
+  retry (`RunDefinition`). Cooldown is claimed once before the run
+  starts and is not reset by these retries. Retry is in-memory: a
+  process restart can drop an in-flight backoff; the original outbox
+  message is not ACKed until the run (including retries) finishes, so
+  it may be redelivered and then recorded as `suppressed` if cooldown
+  already claimed. If a peer processed a request but failed to
+  respond, a retry may deliver twice. A pipeline can override enable
+  and attempts in the editor (the interval stays global). MCP
+  `dry_run_pipeline` does not retry and does not deliver.
 - A `set` step renders a value template and stores it under
   `{{ .vars.<name> }}` for later steps in the same run. The name must
   match `[A-Za-z_][A-Za-z0-9_]*` and cannot be a reserved template key

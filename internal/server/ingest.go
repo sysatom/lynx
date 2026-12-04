@@ -55,6 +55,22 @@ func (a *App) handleIngest(c fiber.Ctx) error {
 	if len(body.Events) > a.cfg.Ingest.MaxBatch {
 		return fiber.NewError(fiber.StatusBadRequest, "batch too large")
 	}
+	tokenID, _ := c.Locals("token_id").(string)
+	idemKey, err := ingestIdempotencyHeader(c)
+	if err != nil {
+		return err
+	}
+	if replay, ok, err := a.lookupIngestIdempotency(c, tokenID, idemKey); err != nil {
+		return err
+	} else if ok {
+		created, dup := writeResultCounts(replay)
+		observeIngest(len(replay), created, dup)
+		if err := a.store.TouchAPITokenLastUsed(c.Context(), tokenID); err != nil {
+			flog.Module("ingest").Warn().Err(err).Str("token_id", tokenID).Msg("failed to record token last used")
+		}
+		flog.Module("ingest").Info().Str("token_id", tokenID).Int("received", len(replay)).Int("created", created).Int("duplicates", dup).Msg("ingest idempotency replay")
+		return c.JSON(fiber.Map{"results": replay, "replayed": true})
+	}
 	allowed, _ := c.Locals("token_allowed_sources").([]string)
 	for _, item := range body.Events {
 		if !store.TokenAllowsSource(allowed, item.Source) {
@@ -72,20 +88,15 @@ func (a *App) handleIngest(c fiber.Ctx) error {
 			return err
 		}
 	}
-	created := 0
-	for _, r := range results {
-		if r.Created {
-			created++
-		}
-	}
-	observeIngest(len(body.Events), created, len(results)-created)
-	tokenID, _ := c.Locals("token_id").(string)
+	created, dup := writeResultCounts(results)
+	observeIngest(len(body.Events), created, dup)
+	a.storeIngestIdempotency(c, tokenID, idemKey, results)
 	if err := a.store.TouchAPITokenLastUsed(c.Context(), tokenID); err != nil {
 		flog.Module("ingest").Warn().Err(err).Str("token_id", tokenID).Msg("failed to record token last used")
 	}
 	flog.Module("ingest").Info().
 		Str("token_id", tokenID).
-		Int("received", len(body.Events)).Int("created", created).Int("duplicates", len(results)-created).
+		Int("received", len(body.Events)).Int("created", created).Int("duplicates", dup).
 		Msg("ingest batch stored")
 	return c.JSON(fiber.Map{"results": results})
 }

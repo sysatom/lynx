@@ -1,0 +1,117 @@
+package views
+
+templ AuditPage(d AuditPageData) {
+	@Layout("Audit", d.CSRFToken, true, "audit") {
+		<div class="page-header-row">
+			@PageHeader("Audit", "Sensitive panel actions, newest first. Passwords, tokens, and channel credentials are never stored here.")
+		</div>
+		<form class="audit-filter" method="get" action="/app/audit">
+			<div class="field">
+				<label class="field-label" for="audit-action">Action</label>
+				<select class="input" id="audit-action" name="action">
+					if d.Action == "" {
+						<option value="" selected>All actions</option>
+					} else {
+						<option value="">All actions</option>
+					}
+					for _, action := range AuditActions() {
+						if d.Action == action {
+							<option value={ action } selected>{ action }</option>
+						} else {
+							<option value={ action }>{ action }</option>
+						}
+					}
+				</select>
+			</div>
+			<div class="field">
+				<label class="field-label" for="audit-result">Result</label>
+				<select class="input" id="audit-result" name="result">
+					if d.Result == "" {
+						<option value="" selected>All results</option>
+					} else {
+						<option value="">All results</option>
+					}
+					for _, result := range AuditResults() {
+						if d.Result == result {
+							<option value={ result } selected>{ result }</option>
+						} else {
+							<option value={ result }>{ result }</option>
+						}
+					}
+				</select>
+			</div>
+			<div class="audit-filter-actions">
+				<button class="btn btn-outline btn-sm" type="submit">Filter</button>
+			</div>
+		</form>
+		if len(d.Rows) == 0 {
+			<p class="empty-state">No audit events match these filters.</p>
+		} else {
+			<div class="table-wrap">
+				<table class="table">
+					<thead>
+						<tr>
+							<th>Time</th>
+							<th>Action</th>
+							<th>Result</th>
+							<th>Target</th>
+							<th>Actor</th>
+							<th>IP</th>
+							<th>Context</th>
+						</tr>
+					</thead>
+					<tbody id="audit-tbody">
+						for _, row := range d.Rows {
+							@AuditTableRow(row)
+						}
+					</tbody>
+				</table>
+			</div>
+			@auditLoadMore(d.Action, d.Result, d.NextCursorAt, d.NextCursorID, d.HasMore, false)
+		}
+		if d.RetentionDays > 0 {
+			<p class="muted audit-retention">Entries older than { d.RetentionDays } days are removed automatically.</p>
+		}
+	}
+}
+
+templ AuditRowsFragment(d AuditRowsData) {
+	for _, row := range d.Rows {
+		@AuditTableRow(row)
+	}
+	@auditLoadMore(d.Action, d.Result, d.NextCursorAt, d.NextCursorID, d.HasMore, true)
+}
+
+templ AuditTableRow(row AuditRow) {
+	<tr title={ row.UserAgent }>
+		<td class="tabular-nums event-time">@LocalDateTime(row.At)</td>
+		<td><code class="code-chip">{ row.Action }</code></td>
+		<td>
+			if row.Result == "failure" {
+				<span class="app-status is-error">failure</span>
+			} else {
+				<span class="app-status is-connected">success</span>
+			}
+		</td>
+		<td>{ row.TargetLabel() }</td>
+		<td class="mono">{ row.ActorID }</td>
+		<td class="mono tabular-nums">{ row.IP }</td>
+		<td class="muted">{ row.ContextLabel() }</td>
+	</tr>
+}
+
+templ auditLoadMore(action string, result string, cursorAt string, cursorID string, hasMore bool, oob bool) {
+	if hasMore {
+		if oob {
+			<div class="load-more" id="audit-load-more" hx-swap-oob="true">
+				<button class="btn btn-outline btn-sm" type="button" hx-get={ templ.URL(AuditRowsURL(action, result, cursorAt, cursorID)) } hx-target="#audit-tbody" hx-swap="beforeend">Load more</button>
+			</div>
+		} else {
+			<div class="load-more" id="audit-load-more">
+				<button class="btn btn-outline btn-sm" type="button" hx-get={ templ.URL(AuditRowsURL(action, result, cursorAt, cursorID)) } hx-target="#audit-tbody" hx-swap="beforeend">Load more</button>
+			</div>
+		}
+	} else if oob {
+		<div id="audit-load-more" hx-swap-oob="delete"></div>
+	}
+}

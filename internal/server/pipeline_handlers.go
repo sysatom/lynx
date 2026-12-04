@@ -8,6 +8,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
+	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/internal/views"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
@@ -47,6 +48,11 @@ func (a *App) handlePipelineEditorPage(c fiber.Ctx) error {
 			Type: ev.Type, Source: ev.Source, OccurredAt: ev.OccurredAt,
 		})
 	}
+	retry := pipeline.ResolveRetry(pipeline.RetryConfig{
+		Enabled:  a.cfg.Pipelines.Retry.EnabledOrDefault(),
+		Attempts: a.cfg.Pipelines.Retry.Attempts,
+		Interval: a.cfg.Pipelines.Retry.IntervalDuration(),
+	}, def.Retry)
 	return a.render(c, views.PipelineEditorPage(views.PipelineEditorData{
 		CSRFToken:       csrfFromLocals(c),
 		Name:            def.Name,
@@ -55,6 +61,8 @@ func (a *App) handlePipelineEditorPage(c fiber.Ctx) error {
 		TriggerSeverity: def.Trigger.Severity,
 		CooldownEnabled: def.Trigger.CooldownEnabled,
 		CooldownSeconds: def.Trigger.CooldownSeconds,
+		RetryEnabled:    retry.Enabled,
+		RetryAttempts:   retry.Attempts,
 		Steps:           steps,
 		DefinitionJSON:  string(defJSON),
 		RecentEvents:    tryEvents,
@@ -282,6 +290,7 @@ func (a *App) handleCreatePipelineAPI(c fiber.Ctx) error {
 		return err
 	}
 	flog.Module("pipeline").Info().Str("pipeline", def.Name).Bool("enabled", def.Enabled).Int("steps", len(def.Steps)).Msg("pipeline created")
+	a.recordAudit(c, store.AuditEvent{Action: "pipeline.create", TargetType: "pipeline", TargetName: def.Name})
 	return c.JSON(fiber.Map{"ok": true})
 }
 
@@ -304,6 +313,11 @@ func (a *App) handleSetPipelineEnabledAPI(c fiber.Ctx) error {
 		return err
 	}
 	flog.Module("pipeline").Info().Str("pipeline", def.Name).Bool("enabled", def.Enabled).Msg("pipeline enabled changed")
+	action := "pipeline.disable"
+	if def.Enabled {
+		action = "pipeline.enable"
+	}
+	a.recordAudit(c, store.AuditEvent{Action: action, TargetType: "pipeline", TargetName: def.Name})
 	return c.JSON(fiber.Map{"ok": true, "enabled": def.Enabled})
 }
 
@@ -316,6 +330,7 @@ func (a *App) handleDeletePipelineAPI(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "pipeline not found")
 	}
 	flog.Module("pipeline").Info().Str("pipeline", c.Params("name")).Msg("pipeline deleted")
+	a.recordAudit(c, store.AuditEvent{Action: "pipeline.delete", TargetType: "pipeline", TargetName: c.Params("name")})
 	return c.JSON(fiber.Map{"ok": true})
 }
 

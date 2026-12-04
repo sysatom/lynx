@@ -74,8 +74,8 @@ If TOTP and recovery codes are lost, follow
 ## The panel
 
 After sign-in the top navigation is Events, Stats, Pipelines,
-Notifications, Health, Apps, and About. The footer also links
-to About. Health shows outbox and store counters, Postgres and Redis
+Notifications, Health, Apps, Audit, and About. The footer also links
+to About and Audit. Health shows outbox and store counters, Postgres and Redis
 Stream reachability, a Refresh control, and compact links to the
 `/healthz` and `/readyz` JSON probes. `/healthz` is a liveness-oriented
 JSON probe (existing keys are unchanged; a `checks` map is added).

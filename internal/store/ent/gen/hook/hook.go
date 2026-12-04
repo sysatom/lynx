@@ -21,6 +21,18 @@ func (f APITokenFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.APITokenMutation", m)
 }
 
+// The AuditEventFunc type is an adapter to allow the use of ordinary
+// function as AuditEvent mutator.
+type AuditEventFunc func(context.Context, *gen.AuditEventMutation) (gen.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AuditEventFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, error) {
+	if mv, ok := m.(*gen.AuditEventMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.AuditEventMutation", m)
+}
+
 // The ConnectorStateFunc type is an adapter to allow the use of ordinary
 // function as ConnectorState mutator.
 type ConnectorStateFunc func(context.Context, *gen.ConnectorStateMutation) (gen.Value, error)
@@ -67,6 +79,18 @@ func (f IngestHeartbeatFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Va
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.IngestHeartbeatMutation", m)
+}
+
+// The IngestIdempotencyFunc type is an adapter to allow the use of ordinary
+// function as IngestIdempotency mutator.
+type IngestIdempotencyFunc func(context.Context, *gen.IngestIdempotencyMutation) (gen.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f IngestIdempotencyFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, error) {
+	if mv, ok := m.(*gen.IngestIdempotencyMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.IngestIdempotencyMutation", m)
 }
 
 // The NotificationFunc type is an adapter to allow the use of ordinary

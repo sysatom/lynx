@@ -25,6 +25,7 @@ type Config struct {
 	Connectors     ConnectorsConfig `json:"connectors" yaml:"connectors" mapstructure:"connectors"`
 	MCP            MCPConfig        `json:"mcp" yaml:"mcp" mapstructure:"mcp"`
 	Metrics        MetricsConfig    `json:"metrics" yaml:"metrics" mapstructure:"metrics"`
+	Pipelines      PipelinesConfig  `json:"pipelines" yaml:"pipelines" mapstructure:"pipelines"`
 	Log            LogConfig        `json:"log" yaml:"log" mapstructure:"log"`
 }
 
@@ -51,6 +52,7 @@ type RetentionConfig struct {
 	EventDays         int    `json:"event_days" yaml:"event_days" mapstructure:"event_days"`
 	PipelineDLQMaxLen int    `json:"pipeline_dlq_maxlen" yaml:"pipeline_dlq_maxlen" mapstructure:"pipeline_dlq_maxlen"`
 	PipelineDLQTTL    string `json:"pipeline_dlq_ttl" yaml:"pipeline_dlq_ttl" mapstructure:"pipeline_dlq_ttl"`
+	AuditDays         int    `json:"audit_days" yaml:"audit_days" mapstructure:"audit_days"`
 }
 
 // PipelineDLQTTLDuration parses the DLQ age cap. An empty value uses
@@ -71,11 +73,78 @@ func (c RetentionConfig) PipelineDLQTTLDuration() time.Duration {
 
 // IngestConfig holds ingest limits.
 type IngestConfig struct {
-	MaxBodyBytes   int64       `json:"max_body_bytes" yaml:"max_body_bytes" mapstructure:"max_body_bytes"`
-	MaxBatch       int         `json:"max_batch" yaml:"max_batch" mapstructure:"max_batch"`
-	RatePerMinute  float64     `json:"rate_per_minute" yaml:"rate_per_minute" mapstructure:"rate_per_minute"`
-	MaxPayloadJSON int         `json:"max_payload_json" yaml:"max_payload_json" mapstructure:"max_payload_json"`
-	Hooks          HooksConfig `json:"hooks" yaml:"hooks" mapstructure:"hooks"`
+	MaxBodyBytes   int64           `json:"max_body_bytes" yaml:"max_body_bytes" mapstructure:"max_body_bytes"`
+	MaxBatch       int             `json:"max_batch" yaml:"max_batch" mapstructure:"max_batch"`
+	RatePerMinute  float64         `json:"rate_per_minute" yaml:"rate_per_minute" mapstructure:"rate_per_minute"`
+	MaxPayloadJSON int             `json:"max_payload_json" yaml:"max_payload_json" mapstructure:"max_payload_json"`
+	Hooks          HooksConfig     `json:"hooks" yaml:"hooks" mapstructure:"hooks"`
+	IdempotencyTTL string          `json:"idempotency_ttl" yaml:"idempotency_ttl" mapstructure:"idempotency_ttl"`
+	Redaction      RedactionConfig `json:"redaction" yaml:"redaction" mapstructure:"redaction"`
+}
+
+// IdempotencyTTLDuration is the replay window for Idempotency-Key.
+// An empty value uses 15m; "0" disables header-based replay (source
+// plus external_id uniqueness still applies).
+func (c IngestConfig) IdempotencyTTLDuration() time.Duration {
+	if c.IdempotencyTTL == "" {
+		return 15 * time.Minute
+	}
+	if c.IdempotencyTTL == "0" {
+		return 0
+	}
+	d, err := time.ParseDuration(c.IdempotencyTTL)
+	if err != nil || d < 0 {
+		return 15 * time.Minute
+	}
+	return d
+}
+
+// RedactionConfig masks secret-looking payload keys before persist.
+type RedactionConfig struct {
+	Enabled  *bool    `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+	Keys     []string `json:"keys" yaml:"keys" mapstructure:"keys"`
+	Patterns []string `json:"patterns" yaml:"patterns" mapstructure:"patterns"`
+}
+
+// EnabledOrDefault reports whether ingest redaction is on (default true).
+func (c RedactionConfig) EnabledOrDefault() bool {
+	if c.Enabled == nil {
+		return true
+	}
+	return *c.Enabled
+}
+
+// PipelinesConfig holds global pipeline execution defaults.
+type PipelinesConfig struct {
+	Retry PipelineRetryConfig `json:"retry" yaml:"retry" mapstructure:"retry"`
+}
+
+// PipelineRetryConfig is the default transient backoff for http_request
+// and external notify steps.
+type PipelineRetryConfig struct {
+	Enabled  *bool  `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+	Attempts int    `json:"attempts" yaml:"attempts" mapstructure:"attempts"`
+	Interval string `json:"interval" yaml:"interval" mapstructure:"interval"`
+}
+
+// EnabledOrDefault reports whether step retry is on (default true).
+func (c PipelineRetryConfig) EnabledOrDefault() bool {
+	if c.Enabled == nil {
+		return true
+	}
+	return *c.Enabled
+}
+
+// IntervalDuration is the sleep between transient attempts (default 1s).
+func (c PipelineRetryConfig) IntervalDuration() time.Duration {
+	if c.Interval == "" {
+		return time.Second
+	}
+	d, err := time.ParseDuration(c.Interval)
+	if err != nil || d <= 0 {
+		return time.Second
+	}
+	return d
 }
 
 // HooksConfig controls the generic inbound webhook receiver.
@@ -400,12 +469,20 @@ func Default() Config {
 			EventDays:         60,
 			PipelineDLQMaxLen: 1000,
 			PipelineDLQTTL:    "168h",
+			AuditDays:         90,
 		},
 		Ingest: IngestConfig{
 			MaxBodyBytes:   1 << 20,
 			MaxBatch:       500,
 			RatePerMinute:  600,
 			MaxPayloadJSON: 256 << 10,
+			IdempotencyTTL: "15m",
+		},
+		Pipelines: PipelinesConfig{
+			Retry: PipelineRetryConfig{
+				Attempts: 3,
+				Interval: "1s",
+			},
 		},
 		Panel: PanelConfig{
 			DefaultDays: 7,
@@ -456,6 +533,18 @@ func expandConfigFileEnv(v *viper.Viper, path string) error {
 func (c Config) normalize() Config {
 	if c.Retention.EventDays <= 0 {
 		c.Retention.EventDays = 60
+	}
+	if c.Retention.AuditDays <= 0 {
+		c.Retention.AuditDays = 90
+	}
+	if c.Ingest.IdempotencyTTL == "" {
+		c.Ingest.IdempotencyTTL = "15m"
+	}
+	if c.Pipelines.Retry.Attempts <= 0 {
+		c.Pipelines.Retry.Attempts = 3
+	}
+	if c.Pipelines.Retry.Interval == "" {
+		c.Pipelines.Retry.Interval = "1s"
 	}
 	if c.Panel.DefaultDays <= 0 {
 		c.Panel.DefaultDays = 7

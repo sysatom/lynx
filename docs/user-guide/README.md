@@ -10,6 +10,7 @@ config templates, and local development live in the other documentation tiers.
 - [Pipelines](./pipelines.md) — Event-triggered `notify`, `http_request`, and logic steps
 - [Notifications](./notifications.md) — Delivery channels and in-app notices
 - [Ingest and tokens](./ingest.md) — Ingest API, inbound webhooks, exporters, the Tokens page, and MCP
+- [Audit](./audit.md) — Security audit log for sign-in, tokens, pipelines, and channels
 - [Connectors](./connectors.md) — Built-in pollers and the GitHub webhook exception
 
 ## Related docs

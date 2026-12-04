@@ -190,14 +190,17 @@ func (a *App) handleSetupVerifyTOTP(c fiber.Ctx) error {
 	if !auth.ValidateTOTP(secret, strings.TrimSpace(body.Code)) {
 		stillUsable := failSetupVerification(body.VerificationID)
 		flog.Module("auth").Warn().Str("user_id", u.ID).Bool("verification_still_usable", stillUsable).Msg("setup totp verification failed")
+		a.recordAudit(c, store.AuditEvent{Action: "totp.setup", Result: store.AuditResultFailure, ActorID: u.ID, TargetType: "user", TargetID: u.ID})
 		return fiber.NewError(fiber.StatusUnauthorized, "invalid totp code")
 	}
 	completeSetupVerification(body.VerificationID)
+	a.recordAudit(c, store.AuditEvent{Action: "totp.setup", Result: store.AuditResultSuccess, ActorID: u.ID, TargetType: "user", TargetID: u.ID})
 	return c.JSON(fiber.Map{"ok": true, "verified": true})
 }
 
 func (a *App) handleLogin(c fiber.Ctx) error {
 	if err := checkLoginLock(c); err != nil {
+		a.recordAudit(c, store.AuditEvent{Action: "login", Result: store.AuditResultFailure, Context: map[string]any{"reason": "locked"}})
 		return err
 	}
 	u, err := a.store.GetUser(c.Context())
@@ -215,6 +218,7 @@ func (a *App) handleLogin(c fiber.Ctx) error {
 	if err != nil || !ok {
 		recordLoginFailure(c)
 		flog.Module("auth").Warn().Str("ip", loginKey(c)).Msg("login failed: invalid credentials")
+		a.recordAudit(c, store.AuditEvent{Action: "login", Result: store.AuditResultFailure})
 		time.Sleep(200 * time.Millisecond)
 		return fiber.NewError(fiber.StatusUnauthorized, "invalid credentials")
 	}
@@ -237,6 +241,7 @@ func (a *App) handleLoginTOTP(c fiber.Ctx) error {
 	}
 	pendingMu.Unlock()
 	if !ok || time.Now().After(ent.ExpiresAt) {
+		a.recordAudit(c, store.AuditEvent{Action: "totp.verify", Result: store.AuditResultFailure, Context: map[string]any{"reason": "pending_expired"}})
 		return fiber.NewError(fiber.StatusUnauthorized, "pending expired")
 	}
 	u, err := a.store.GetUser(c.Context())
@@ -247,12 +252,15 @@ func (a *App) handleLoginTOTP(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	usedRecovery := false
 	if !auth.ValidateTOTP(secret, body.Code) {
 		if !a.consumeRecovery(c, u, body.Code) {
 			recordLoginFailure(c)
 			flog.Module("auth").Warn().Str("ip", loginKey(c)).Msg("login failed: invalid totp")
+			a.recordAudit(c, store.AuditEvent{Action: "totp.verify", Result: store.AuditResultFailure, ActorID: u.ID, TargetType: "user", TargetID: u.ID})
 			return fiber.NewError(fiber.StatusUnauthorized, "invalid totp")
 		}
+		usedRecovery = true
 		flog.Module("auth").Warn().Str("ip", loginKey(c)).Str("user_id", u.ID).Msg("login succeeded with recovery code; code consumed")
 	}
 	clearLoginFailures(c)
@@ -261,6 +269,12 @@ func (a *App) handleLoginTOTP(c fiber.Ctx) error {
 		return err
 	}
 	flog.Module("auth").Info().Str("ip", loginKey(c)).Str("user_id", u.ID).Msg("login succeeded")
+	method := "totp"
+	if usedRecovery {
+		method = "recovery"
+	}
+	a.recordAudit(c, store.AuditEvent{Action: "totp.verify", Result: store.AuditResultSuccess, ActorID: u.ID, TargetType: "user", TargetID: u.ID, Context: map[string]any{"method": method}})
+	a.recordAudit(c, store.AuditEvent{Action: "login", Result: store.AuditResultSuccess, ActorID: u.ID, TargetType: "user", TargetID: u.ID, Context: map[string]any{"method": method}})
 	csrf := a.ensureCSRF(sid)
 	secure := c.Protocol() == "https"
 	c.Cookie(&fiber.Cookie{
@@ -395,6 +409,7 @@ func (a *App) handleCreateToken(c fiber.Ctx) error {
 		return err
 	}
 	flog.Module("auth").Info().Str("token_id", id).Str("name", name).Int("allowed_sources", len(sources)).Msg("api token created")
+	a.recordAudit(c, store.AuditEvent{Action: "token.create", TargetType: "token", TargetID: id, TargetName: name})
 	return c.JSON(fiber.Map{"id": id, "token": plain})
 }
 
@@ -419,6 +434,7 @@ func (a *App) handleUpdateToken(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "token not found")
 	}
 	flog.Module("auth").Info().Str("token_id", c.Params("id")).Str("name", name).Int("allowed_sources", len(sources)).Msg("api token updated")
+	a.recordAudit(c, store.AuditEvent{Action: "token.update", TargetType: "token", TargetID: c.Params("id"), TargetName: name})
 	return c.JSON(fiber.Map{"ok": true})
 }
 
@@ -431,6 +447,7 @@ func (a *App) handleDeleteToken(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "token not found")
 	}
 	flog.Module("auth").Info().Str("token_id", c.Params("id")).Msg("api token deleted")
+	a.recordAudit(c, store.AuditEvent{Action: "token.delete", TargetType: "token", TargetID: c.Params("id")})
 	return c.JSON(fiber.Map{"ok": true})
 }
 

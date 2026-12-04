@@ -36,7 +36,7 @@ func (a *App) newMCPServer() *mcpsdk.Server {
 		Name:    "lynx",
 		Version: "0.1.0",
 	}, &mcpsdk.ServerOptions{
-		Instructions: "Lynx event hub. Tools list Events, pipelines, pipeline runs, and pipeline dead letters; fetch one Event with its complete RawEvent payload; and re-run one named existing pipeline. Pipeline definitions, DLQ retry or delete, tokens, and settings are not available over MCP.",
+		Instructions: "Lynx event hub. Tools list Events, pipelines, pipeline runs, and pipeline dead letters; fetch one Event with its complete RawEvent payload; summarize Events in a time window; dry-run a stored pipeline against a historical RawEvent without side effects; and re-run one named existing pipeline. Pipeline definitions, DLQ retry or delete, tokens, and settings are not available over MCP.",
 	})
 	srv.AddTool(&mcpsdk.Tool{
 		Name:        "list_events",
@@ -85,6 +85,31 @@ func (a *App) newMCPServer() *mcpsdk.Server {
 			},
 		},
 	}, a.mcpListDLQEntries)
+	srv.AddTool(&mcpsdk.Tool{
+		Name:        "summarize_events",
+		Description: "Count Events in a time window by type, source, and severity, plus a short latest-error sample without payloads. Default window is the last 24 hours. Optional since/until (RFC3339); the window must be at most 7 days.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"since": map[string]any{"type": "string", "description": "Window start (RFC3339). Default: until minus 24 hours."},
+				"until": map[string]any{"type": "string", "description": "Window end (RFC3339). Default: now."},
+			},
+		},
+	}, a.mcpSummarizeEvents)
+	srv.AddTool(&mcpsdk.Tool{
+		Name:        "dry_run_pipeline",
+		Description: "Read-only try-run of a stored pipeline against a historical RawEvent. Matches the panel try-run with live delivery off: templates and HTTP policy are evaluated, nothing is sent, and no pipeline_runs or DLQ rows are written. Does not change pipeline definitions.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"name":         map[string]any{"type": "string", "description": "Pipeline name (also accepted as pipeline or id)"},
+				"raw_event_id": map[string]any{"type": "string", "description": "Stored RawEvent id to evaluate against"},
+				"mode":         map[string]any{"type": "string", "description": "through (default) or only, matching the panel try-run"},
+				"step_index":   map[string]any{"type": "integer", "description": "0-based inclusive target step; out of range means the last step"},
+			},
+			"required": []string{"name", "raw_event_id"},
+		},
+	}, a.mcpDryRunPipeline)
 	srv.AddTool(&mcpsdk.Tool{
 		Name:        "trigger_pipeline",
 		Description: "Load a RawEvent by id and run one named enabled pipeline. Natural ingest still runs every matching enabled pipeline. This is the only MCP tool that writes; it does not edit pipeline definitions.",

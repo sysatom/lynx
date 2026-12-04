@@ -284,6 +284,12 @@ function lynxCollectPipeline() {
           10,
         ) || 0,
     },
+    retry: {
+      enabled: document.getElementById('pipeline-retry').checked,
+      attempts:
+        parseInt(document.getElementById('pipeline-retry-attempts').value, 10) ||
+        3,
+    },
     steps,
   };
 }

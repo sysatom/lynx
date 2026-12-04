@@ -69,10 +69,11 @@ func KnownAction(action ActionKind) bool {
 
 // Definition is a stored pipeline.
 type Definition struct {
-	Name    string  `json:"name"`
-	Enabled bool    `json:"enabled"`
-	Trigger Trigger `json:"trigger"`
-	Steps   []Step  `json:"steps"`
+	Name    string         `json:"name"`
+	Enabled bool           `json:"enabled"`
+	Trigger Trigger        `json:"trigger"`
+	Steps   []Step         `json:"steps"`
+	Retry   *RetryOverride `json:"retry,omitempty"`
 }
 
 // Trigger selects RawEvents by type and optional severity, and may

@@ -90,12 +90,25 @@ func TestLayout_UsesLocalAssetsOnlyAndMarksCurrentNav(t *testing.T) {
 	require.NotContains(t, html, "cdn.tailwindcss.com")
 	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/events"`)
 	require.Contains(t, html, `href="/app/apps">Apps</a>`)
+	require.Contains(t, html, `href="/app/audit">Audit</a>`)
 	require.NotContains(t, html, `href="/app/auth">Tokens</a>`)
 	require.NotContains(t, html, `href="/app/oauth">OAuth</a>`)
 	require.NotContains(t, html, `class="nav-link" href="/app/about"`)
 	require.NotContains(t, html, `class="nav-link is-active" aria-current="page" href="/app/about"`)
 	// About stays reachable from the footer, not the primary nav.
 	require.Contains(t, html, `<a href="/app/about">About</a>`)
+	require.Contains(t, html, `<a href="/app/audit">Audit</a>`)
+}
+
+func TestAuditPage_RendersFiltersAndEmptyState(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, AuditPage(AuditPageData{CSRFToken: "csrf-token", RetentionDays: 90}).Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/audit">Audit</a>`)
+	require.Contains(t, html, `name="action"`)
+	require.Contains(t, html, `name="result"`)
+	require.Contains(t, html, "No audit events match these filters.")
+	require.Contains(t, html, "Entries older than 90 days are removed automatically.")
 }
 
 func TestLayout_RendersThemeToggleOnAnonymousAndAuthenticatedPages(t *testing.T) {

@@ -23,6 +23,8 @@ retention:
   # Pipeline DLQ Redis stream lynx.pipeline_dlq. 0 disables that limit.
   pipeline_dlq_maxlen: 1000
   pipeline_dlq_ttl: 168h
+  # Security audit log. 0 is treated as the default of 90.
+  audit_days: 90
   # raw_events: no TTL (partition later)
 
 ingest:
@@ -33,6 +35,17 @@ ingest:
   hooks:
     enabled: true
     hmac_secret: ""
+  idempotency_ttl: 15m
+  redaction:
+    enabled: true
+    keys: []
+    patterns: []
+
+pipelines:
+  retry:
+    enabled: true
+    attempts: 3
+    interval: 1s
 
 metrics:
   enabled: true

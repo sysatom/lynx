@@ -467,6 +467,34 @@ templ PipelineEditorPage(d PipelineEditorData) {
 						</div>
 					}
 					<label class="check">
+						if d.RetryEnabled {
+							<input id="pipeline-retry" type="checkbox" checked onchange="document.getElementById('pipeline-retry-fields').hidden = !this.checked"/>
+						} else {
+							<input id="pipeline-retry" type="checkbox" onchange="document.getElementById('pipeline-retry-fields').hidden = !this.checked"/>
+						}
+						<span>Action retry</span>
+						@FieldTip("Retries transient failures of http_request and external notify (timeouts, connection errors, 5xx, and 429). Permanent 4xx errors are not retried. In-app notify is not retried. Editor try-run and channel Test stay single-shot. The interval comes from lynx.yaml (default 1s). A process restart can drop an in-flight retry; the unacked outbox message may be redelivered and then suppressed by cooldown.")
+					</label>
+					if d.RetryEnabled {
+						<div id="pipeline-retry-fields" class="notify-settings-fields">
+							<div class="field-row field-row-narrow">
+								<label class="field">
+									<span class="field-label" for="pipeline-retry-attempts">Attempts</span>
+									<input id="pipeline-retry-attempts" class="input mono input-num" type="number" min="1" max="5" value={ PipelineRetryAttemptsAttr(d.RetryAttempts) }/>
+								</label>
+							</div>
+						</div>
+					} else {
+						<div id="pipeline-retry-fields" class="notify-settings-fields" hidden>
+							<div class="field-row field-row-narrow">
+								<label class="field">
+									<span class="field-label" for="pipeline-retry-attempts">Attempts</span>
+									<input id="pipeline-retry-attempts" class="input mono input-num" type="number" min="1" max="5" value={ PipelineRetryAttemptsAttr(d.RetryAttempts) }/>
+								</label>
+							</div>
+						</div>
+					}
+					<label class="check">
 						if d.Enabled {
 							<input id="pipeline-enabled" type="checkbox" checked/>
 						} else {

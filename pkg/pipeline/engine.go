@@ -24,6 +24,7 @@ type Runner struct {
 	runs      RunStore
 	catalog   *event.Catalog
 	cooldowns CooldownStore
+	retry     RetryConfig
 }
 
 // DefinitionStore loads enabled pipelines.
@@ -74,6 +75,13 @@ func (r *Runner) WithCooldown(c CooldownStore) *Runner {
 	return r
 }
 
+// WithRetry sets the global transient backoff policy for http_request
+// and external notify steps. The zero value leaves retry disabled.
+func (r *Runner) WithRetry(cfg RetryConfig) *Runner {
+	r.retry = cfg.Normalize()
+	return r
+}
+
 func (r *Runner) eventSeverity(typ string) event.Severity {
 	if r.catalog != nil {
 		return r.catalog.Lookup(typ).Severity
@@ -120,7 +128,7 @@ func (r *Runner) runPipeline(ctx context.Context, def Definition, re event.RawEv
 	runID := re.ID + ":" + def.Name
 	status := RunStatusOK
 	errMsg := ""
-	stopReason, runErr := r.runSteps(ctx, def.Steps, data)
+	stopReason, runErr := r.runSteps(ctx, def, data)
 	switch {
 	case runErr != nil:
 		status = RunStatusFailed
@@ -251,16 +259,17 @@ func (r *Runner) RunDefinition(ctx context.Context, def Definition, re event.Raw
 	return out.runErr
 }
 
-func (r *Runner) runSteps(ctx context.Context, steps []Step, data map[string]any) (string, error) {
+func (r *Runner) runSteps(ctx context.Context, def Definition, data map[string]any) (string, error) {
+	steps := def.Steps
 	varsFrom(data)
 	for i := 0; i < len(steps); {
 		step := steps[i]
 		var err error
 		switch step.Action {
 		case ActionNotify:
-			err = r.runNotify(ctx, step, data)
+			err = r.withStepRetry(ctx, def, func() error { return r.runNotify(ctx, step, data) })
 		case ActionHTTPRequest:
-			err = r.runHTTPRequest(ctx, step, data)
+			err = r.withStepRetry(ctx, def, func() error { return r.runHTTPRequest(ctx, step, data) })
 		case ActionSet:
 			err = runSet(step, data)
 		case ActionStop:
@@ -342,7 +351,7 @@ func (r *Runner) runHTTPRequest(ctx context.Context, step Step, data map[string]
 		return fmt.Errorf("step %s: %w", step.Name, err)
 	}
 	if resp.StatusCode() >= 300 {
-		return fmt.Errorf("step %s: status %d", step.Name, resp.StatusCode())
+		return &StatusError{Status: resp.StatusCode(), Msg: fmt.Sprintf("step %s: status %d", step.Name, resp.StatusCode())}
 	}
 	return nil
 }

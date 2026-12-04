@@ -35,9 +35,47 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 ```
 
 Each item should have a stable `(source, external_id)` so retries do not
-create duplicate facts. `type` should follow
+create duplicate facts. That pair is a durable uniqueness key: a later
+ingest with the same source and external_id does not write a second
+RawEvent. `type` should follow
 [`<source>.<entity>.<event>`](../architecture/naming.md). Batch size and
 body limits come from the `ingest:` section in `lynx.yaml`.
+
+### Idempotency-Key
+
+Senders that retry after a LAN blip can also send an `Idempotency-Key`
+header (max 256 characters) on `POST /api/v1/ingest/events` and the
+generic ingest hooks. GitHub webhooks accept the same header, and
+otherwise use `X-GitHub-Delivery` as the key.
+
+Lynx stores a hash of the key (not the raw value) together with the
+write results, scoped to the ingest principal (token id, `hook-hmac`,
+or `github`). A replay inside `ingest.idempotency_ttl` (default `15m`)
+returns HTTP 200 with the original `results` and `"replayed": true` (the
+GitHub path still returns 204). No second RawEvent is written. Source
+allowlists are not re-checked on a recognized replay of a successful
+ingest. Token `last_used_at` is still bumped. Rate limits still apply.
+Invalid tokens or HMAC signatures write nothing and store no key.
+
+Set `ingest.idempotency_ttl: "0"` to disable header-based replay.
+After the window expires, a new write is allowed unless
+`(source, external_id)` already forbids it. This is ingest-layer
+dedup only; the Events timeline still does not merge distinct
+occurrences.
+
+### Payload redaction
+
+Before a RawEvent is persisted, matching JSON object keys in the
+payload are masked as `***`. Nested objects and arrays are walked
+(bounded depth and visit counts). The event itself is never dropped.
+Default exact names include `Authorization`, `Cookie`, `Set-Cookie`,
+and common `api-key` / `token` / `secret` / `password` header names,
+plus suffixes such as `_token` and `_password`. Extra names and
+key-name regular expressions can be set under `ingest.redaction` in
+`lynx.yaml`. Redaction is on by default. Pipelines, the Events UI,
+MCP `get_event`, and the audit log only ever see the redacted
+payload. Already-stored events are not rewritten. Pre-redaction
+values are not logged.
 
 ## Inbound webhooks
 
@@ -89,7 +127,7 @@ Ingest tokens are stored as hashes, so they cannot be the HMAC secret.
 
 When a token is used, source allowlists and rate limits apply, and
 **Last used** updates after a successful write (including all-duplicate
-batches). HMAC-only requests have no allowlist: any mapped `source`
+batches and recognized `Idempotency-Key` replays). HMAC-only requests have no allowlist: any mapped `source`
 is accepted. Disable HMAC or also send a scoped token if you need
 that restriction.
 
@@ -186,6 +224,22 @@ The server exposes these tools:
   the Redis stream id from the previous page). Rows include `id`,
   `pipeline`, `raw_event_id`, `error`, and `time`. This lists only;
   it does not retry or delete entries.
+- `summarize_events` — counts Events in a time window by `type`,
+  `source`, and `severity`, plus a short latest-error sample (title,
+  ids, type, source, severity, time — not payloads). The default
+  window is the last 24 hours. Optional `since` / `until` (RFC3339);
+  the window must be at most 7 days. Group lists are capped (40
+  rows) and the sample is capped (8 rows); `truncated` is true when
+  a group list was cut.
+- `dry_run_pipeline` — read-only try-run of a *stored* pipeline
+  against a historical RawEvent. Pass `name` (also `pipeline` or
+  `id`) and `raw_event_id`, optional `mode` (`through` or `only`)
+  and `step_index`. This uses the same `TrySteps` path as the panel
+  editor with live delivery off: templates and HTTP policy are
+  evaluated, notify and `http_request` are not sent, action retry is
+  not applied, and no `pipeline_runs` or DLQ row is written. Disabled
+  pipelines can still be dry-run. The result includes
+  `trigger_matched` and `delivered: false`.
 - `trigger_pipeline` — the only MCP tool that writes. Re-run one
   named enabled pipeline for a stored RawEvent id; pass
   `raw_event_id` and the pipeline `name`. An unknown or disabled

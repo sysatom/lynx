@@ -218,6 +218,20 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 		flog.Module("github").Debug().Str("event", eventName).Msg("webhook event not mapped; acknowledged")
 		return c.SendStatus(http.StatusNoContent)
 	}
+	key, keyErr := ingestIdempotencyHeader(c, "X-GitHub-Delivery")
+	if keyErr != nil {
+		return keyErr
+	}
+	if key != "" {
+		if replay, ok, err := a.lookupIngestIdempotency(c, "github", key); err != nil {
+			return err
+		} else if ok {
+			created, dup := writeResultCounts(replay)
+			observeIngest(len(replay), created, dup)
+			flog.Module("github").Info().Str("event", eventName).Str("type", typ).Str("external_id", ext).Msg("webhook idempotency replay")
+			return c.SendStatus(http.StatusNoContent)
+		}
+	}
 	raw, err := sonic.Marshal(payload)
 	if err != nil {
 		return err
@@ -237,6 +251,9 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 		dup = 1
 	}
 	observeIngest(1, bool01(res.Created), dup)
+	if key != "" {
+		a.storeIngestIdempotency(c, "github", key, []event.WriteResult{res})
+	}
 	flog.Module("github").Info().
 		Str("event", eventName).Str("type", typ).Str("external_id", ext).
 		Str("raw_event_id", res.RawEventID).Bool("created", res.Created).

@@ -9,6 +9,9 @@ import (
 // APIToken is the predicate function for apitoken builders.
 type APIToken func(*sql.Selector)
 
+// AuditEvent is the predicate function for auditevent builders.
+type AuditEvent func(*sql.Selector)
+
 // ConnectorState is the predicate function for connectorstate builders.
 type ConnectorState func(*sql.Selector)
 
@@ -20,6 +23,9 @@ type EventRollup func(*sql.Selector)
 
 // IngestHeartbeat is the predicate function for ingestheartbeat builders.
 type IngestHeartbeat func(*sql.Selector)
+
+// IngestIdempotency is the predicate function for ingestidempotency builders.
+type IngestIdempotency func(*sql.Selector)
 
 // Notification is the predicate function for notification builders.
 type Notification func(*sql.Selector)

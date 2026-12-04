@@ -25,6 +25,43 @@ var (
 		Columns:    APITokensColumns,
 		PrimaryKey: []*schema.Column{APITokensColumns[0]},
 	}
+	// AuditEventsColumns holds the columns for the "audit_events" table.
+	AuditEventsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "at", Type: field.TypeTime},
+		{Name: "actor_id", Type: field.TypeString, Default: ""},
+		{Name: "action", Type: field.TypeString},
+		{Name: "target_type", Type: field.TypeString, Default: ""},
+		{Name: "target_id", Type: field.TypeString, Default: ""},
+		{Name: "target_name", Type: field.TypeString, Default: ""},
+		{Name: "result", Type: field.TypeString},
+		{Name: "ip", Type: field.TypeString, Default: ""},
+		{Name: "user_agent", Type: field.TypeString, Default: ""},
+		{Name: "context", Type: field.TypeJSON},
+	}
+	// AuditEventsTable holds the schema information for the "audit_events" table.
+	AuditEventsTable = &schema.Table{
+		Name:       "audit_events",
+		Columns:    AuditEventsColumns,
+		PrimaryKey: []*schema.Column{AuditEventsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "auditevent_at",
+				Unique:  false,
+				Columns: []*schema.Column{AuditEventsColumns[1]},
+			},
+			{
+				Name:    "auditevent_action_at",
+				Unique:  false,
+				Columns: []*schema.Column{AuditEventsColumns[3], AuditEventsColumns[1]},
+			},
+			{
+				Name:    "auditevent_result_at",
+				Unique:  false,
+				Columns: []*schema.Column{AuditEventsColumns[7], AuditEventsColumns[1]},
+			},
+		},
+	}
 	// ConnectorStatesColumns holds the columns for the "connector_states" table.
 	ConnectorStatesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -115,6 +152,33 @@ var (
 		Name:       "ingest_heartbeats",
 		Columns:    IngestHeartbeatsColumns,
 		PrimaryKey: []*schema.Column{IngestHeartbeatsColumns[0]},
+	}
+	// IngestIdempotencyColumns holds the columns for the "ingest_idempotency" table.
+	IngestIdempotencyColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "principal", Type: field.TypeString},
+		{Name: "key_hash", Type: field.TypeString},
+		{Name: "results", Type: field.TypeJSON},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+	}
+	// IngestIdempotencyTable holds the schema information for the "ingest_idempotency" table.
+	IngestIdempotencyTable = &schema.Table{
+		Name:       "ingest_idempotency",
+		Columns:    IngestIdempotencyColumns,
+		PrimaryKey: []*schema.Column{IngestIdempotencyColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "ingestidempotency_principal_key_hash",
+				Unique:  true,
+				Columns: []*schema.Column{IngestIdempotencyColumns[1], IngestIdempotencyColumns[2]},
+			},
+			{
+				Name:    "ingestidempotency_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{IngestIdempotencyColumns[5]},
+			},
+		},
 	}
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
@@ -400,10 +464,12 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		APITokensTable,
+		AuditEventsTable,
 		ConnectorStatesTable,
 		EventsTable,
 		EventRollupsTable,
 		IngestHeartbeatsTable,
+		IngestIdempotencyTable,
 		NotificationsTable,
 		NotifyChannelsTable,
 		NotifyDeliveriesTable,
@@ -424,6 +490,9 @@ func init() {
 	APITokensTable.Annotation = &entsql.Annotation{
 		Table: "api_tokens",
 	}
+	AuditEventsTable.Annotation = &entsql.Annotation{
+		Table: "audit_events",
+	}
 	ConnectorStatesTable.Annotation = &entsql.Annotation{
 		Table: "connector_states",
 	}
@@ -435,6 +504,9 @@ func init() {
 	}
 	IngestHeartbeatsTable.Annotation = &entsql.Annotation{
 		Table: "ingest_heartbeats",
+	}
+	IngestIdempotencyTable.Annotation = &entsql.Annotation{
+		Table: "ingest_idempotency",
 	}
 	NotificationsTable.Annotation = &entsql.Annotation{
 		Table: "notifications",

@@ -10,6 +10,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
+	"github.com/sysatom/lynx/pkg/redact"
 )
 
 // Service writes RawEvents and projects Events.
@@ -21,6 +22,7 @@ type Service struct {
 	stats      StatsStore
 	catalog    *Catalog
 	maxPayload int
+	redact     redact.Config
 }
 
 // NewService constructs an event service.
@@ -41,6 +43,11 @@ func NewService(raw RawEventStore, events EventStore, outbox OutboxPublisher, ca
 // SetStats attaches optional rollup writer.
 func (s *Service) SetStats(stats StatsStore) {
 	s.stats = stats
+}
+
+// SetRedaction installs payload redaction applied before persist.
+func (s *Service) SetRedaction(cfg redact.Config) {
+	s.redact = cfg
 }
 
 // WriteResult is the outcome of one ingest item.
@@ -91,6 +98,7 @@ func (s *Service) buildRawEvents(items []IngestItem) ([]RawEvent, error) {
 		if len(payload) == 0 {
 			payload = json.RawMessage(`{}`)
 		}
+		payload = redact.Payload(payload, s.redact)
 		events = append(events, RawEvent{
 			ID:         uuid.NewString(),
 			Source:     strings.TrimSpace(item.Source),

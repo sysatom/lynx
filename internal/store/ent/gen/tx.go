@@ -14,6 +14,8 @@ type Tx struct {
 	config
 	// APIToken is the client for interacting with the APIToken builders.
 	APIToken *APITokenClient
+	// AuditEvent is the client for interacting with the AuditEvent builders.
+	AuditEvent *AuditEventClient
 	// ConnectorState is the client for interacting with the ConnectorState builders.
 	ConnectorState *ConnectorStateClient
 	// Event is the client for interacting with the Event builders.
@@ -22,6 +24,8 @@ type Tx struct {
 	EventRollup *EventRollupClient
 	// IngestHeartbeat is the client for interacting with the IngestHeartbeat builders.
 	IngestHeartbeat *IngestHeartbeatClient
+	// IngestIdempotency is the client for interacting with the IngestIdempotency builders.
+	IngestIdempotency *IngestIdempotencyClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
 	// NotifyChannel is the client for interacting with the NotifyChannel builders.
@@ -180,10 +184,12 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.APIToken = NewAPITokenClient(tx.config)
+	tx.AuditEvent = NewAuditEventClient(tx.config)
 	tx.ConnectorState = NewConnectorStateClient(tx.config)
 	tx.Event = NewEventClient(tx.config)
 	tx.EventRollup = NewEventRollupClient(tx.config)
 	tx.IngestHeartbeat = NewIngestHeartbeatClient(tx.config)
+	tx.IngestIdempotency = NewIngestIdempotencyClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
 	tx.NotifyChannel = NewNotifyChannelClient(tx.config)
 	tx.NotifyDelivery = NewNotifyDeliveryClient(tx.config)

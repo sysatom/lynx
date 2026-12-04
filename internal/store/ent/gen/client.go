@@ -15,10 +15,12 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"github.com/sysatom/lynx/internal/store/ent/gen/apitoken"
+	"github.com/sysatom/lynx/internal/store/ent/gen/auditevent"
 	"github.com/sysatom/lynx/internal/store/ent/gen/connectorstate"
 	"github.com/sysatom/lynx/internal/store/ent/gen/event"
 	"github.com/sysatom/lynx/internal/store/ent/gen/eventrollup"
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
+	"github.com/sysatom/lynx/internal/store/ent/gen/ingestidempotency"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notification"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notifychannel"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notifydelivery"
@@ -41,6 +43,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// APIToken is the client for interacting with the APIToken builders.
 	APIToken *APITokenClient
+	// AuditEvent is the client for interacting with the AuditEvent builders.
+	AuditEvent *AuditEventClient
 	// ConnectorState is the client for interacting with the ConnectorState builders.
 	ConnectorState *ConnectorStateClient
 	// Event is the client for interacting with the Event builders.
@@ -49,6 +53,8 @@ type Client struct {
 	EventRollup *EventRollupClient
 	// IngestHeartbeat is the client for interacting with the IngestHeartbeat builders.
 	IngestHeartbeat *IngestHeartbeatClient
+	// IngestIdempotency is the client for interacting with the IngestIdempotency builders.
+	IngestIdempotency *IngestIdempotencyClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
 	// NotifyChannel is the client for interacting with the NotifyChannel builders.
@@ -87,10 +93,12 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.APIToken = NewAPITokenClient(c.config)
+	c.AuditEvent = NewAuditEventClient(c.config)
 	c.ConnectorState = NewConnectorStateClient(c.config)
 	c.Event = NewEventClient(c.config)
 	c.EventRollup = NewEventRollupClient(c.config)
 	c.IngestHeartbeat = NewIngestHeartbeatClient(c.config)
+	c.IngestIdempotency = NewIngestIdempotencyClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
 	c.NotifyChannel = NewNotifyChannelClient(c.config)
 	c.NotifyDelivery = NewNotifyDeliveryClient(c.config)
@@ -194,26 +202,28 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:              ctx,
-		config:           cfg,
-		APIToken:         NewAPITokenClient(cfg),
-		ConnectorState:   NewConnectorStateClient(cfg),
-		Event:            NewEventClient(cfg),
-		EventRollup:      NewEventRollupClient(cfg),
-		IngestHeartbeat:  NewIngestHeartbeatClient(cfg),
-		Notification:     NewNotificationClient(cfg),
-		NotifyChannel:    NewNotifyChannelClient(cfg),
-		NotifyDelivery:   NewNotifyDeliveryClient(cfg),
-		NotifyHold:       NewNotifyHoldClient(cfg),
-		NotifySetting:    NewNotifySettingClient(cfg),
-		OAuthConnection:  NewOAuthConnectionClient(cfg),
-		OutboxMessage:    NewOutboxMessageClient(cfg),
-		Pipeline:         NewPipelineClient(cfg),
-		PipelineCooldown: NewPipelineCooldownClient(cfg),
-		PipelineRun:      NewPipelineRunClient(cfg),
-		RawEvent:         NewRawEventClient(cfg),
-		Session:          NewSessionClient(cfg),
-		User:             NewUserClient(cfg),
+		ctx:               ctx,
+		config:            cfg,
+		APIToken:          NewAPITokenClient(cfg),
+		AuditEvent:        NewAuditEventClient(cfg),
+		ConnectorState:    NewConnectorStateClient(cfg),
+		Event:             NewEventClient(cfg),
+		EventRollup:       NewEventRollupClient(cfg),
+		IngestHeartbeat:   NewIngestHeartbeatClient(cfg),
+		IngestIdempotency: NewIngestIdempotencyClient(cfg),
+		Notification:      NewNotificationClient(cfg),
+		NotifyChannel:     NewNotifyChannelClient(cfg),
+		NotifyDelivery:    NewNotifyDeliveryClient(cfg),
+		NotifyHold:        NewNotifyHoldClient(cfg),
+		NotifySetting:     NewNotifySettingClient(cfg),
+		OAuthConnection:   NewOAuthConnectionClient(cfg),
+		OutboxMessage:     NewOutboxMessageClient(cfg),
+		Pipeline:          NewPipelineClient(cfg),
+		PipelineCooldown:  NewPipelineCooldownClient(cfg),
+		PipelineRun:       NewPipelineRunClient(cfg),
+		RawEvent:          NewRawEventClient(cfg),
+		Session:           NewSessionClient(cfg),
+		User:              NewUserClient(cfg),
 	}, nil
 }
 
@@ -231,26 +241,28 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:              ctx,
-		config:           cfg,
-		APIToken:         NewAPITokenClient(cfg),
-		ConnectorState:   NewConnectorStateClient(cfg),
-		Event:            NewEventClient(cfg),
-		EventRollup:      NewEventRollupClient(cfg),
-		IngestHeartbeat:  NewIngestHeartbeatClient(cfg),
-		Notification:     NewNotificationClient(cfg),
-		NotifyChannel:    NewNotifyChannelClient(cfg),
-		NotifyDelivery:   NewNotifyDeliveryClient(cfg),
-		NotifyHold:       NewNotifyHoldClient(cfg),
-		NotifySetting:    NewNotifySettingClient(cfg),
-		OAuthConnection:  NewOAuthConnectionClient(cfg),
-		OutboxMessage:    NewOutboxMessageClient(cfg),
-		Pipeline:         NewPipelineClient(cfg),
-		PipelineCooldown: NewPipelineCooldownClient(cfg),
-		PipelineRun:      NewPipelineRunClient(cfg),
-		RawEvent:         NewRawEventClient(cfg),
-		Session:          NewSessionClient(cfg),
-		User:             NewUserClient(cfg),
+		ctx:               ctx,
+		config:            cfg,
+		APIToken:          NewAPITokenClient(cfg),
+		AuditEvent:        NewAuditEventClient(cfg),
+		ConnectorState:    NewConnectorStateClient(cfg),
+		Event:             NewEventClient(cfg),
+		EventRollup:       NewEventRollupClient(cfg),
+		IngestHeartbeat:   NewIngestHeartbeatClient(cfg),
+		IngestIdempotency: NewIngestIdempotencyClient(cfg),
+		Notification:      NewNotificationClient(cfg),
+		NotifyChannel:     NewNotifyChannelClient(cfg),
+		NotifyDelivery:    NewNotifyDeliveryClient(cfg),
+		NotifyHold:        NewNotifyHoldClient(cfg),
+		NotifySetting:     NewNotifySettingClient(cfg),
+		OAuthConnection:   NewOAuthConnectionClient(cfg),
+		OutboxMessage:     NewOutboxMessageClient(cfg),
+		Pipeline:          NewPipelineClient(cfg),
+		PipelineCooldown:  NewPipelineCooldownClient(cfg),
+		PipelineRun:       NewPipelineRunClient(cfg),
+		RawEvent:          NewRawEventClient(cfg),
+		Session:           NewSessionClient(cfg),
+		User:              NewUserClient(cfg),
 	}, nil
 }
 
@@ -280,10 +292,11 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIToken, c.ConnectorState, c.Event, c.EventRollup, c.IngestHeartbeat,
-		c.Notification, c.NotifyChannel, c.NotifyDelivery, c.NotifyHold,
-		c.NotifySetting, c.OAuthConnection, c.OutboxMessage, c.Pipeline,
-		c.PipelineCooldown, c.PipelineRun, c.RawEvent, c.Session, c.User,
+		c.APIToken, c.AuditEvent, c.ConnectorState, c.Event, c.EventRollup,
+		c.IngestHeartbeat, c.IngestIdempotency, c.Notification, c.NotifyChannel,
+		c.NotifyDelivery, c.NotifyHold, c.NotifySetting, c.OAuthConnection,
+		c.OutboxMessage, c.Pipeline, c.PipelineCooldown, c.PipelineRun, c.RawEvent,
+		c.Session, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -293,10 +306,11 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIToken, c.ConnectorState, c.Event, c.EventRollup, c.IngestHeartbeat,
-		c.Notification, c.NotifyChannel, c.NotifyDelivery, c.NotifyHold,
-		c.NotifySetting, c.OAuthConnection, c.OutboxMessage, c.Pipeline,
-		c.PipelineCooldown, c.PipelineRun, c.RawEvent, c.Session, c.User,
+		c.APIToken, c.AuditEvent, c.ConnectorState, c.Event, c.EventRollup,
+		c.IngestHeartbeat, c.IngestIdempotency, c.Notification, c.NotifyChannel,
+		c.NotifyDelivery, c.NotifyHold, c.NotifySetting, c.OAuthConnection,
+		c.OutboxMessage, c.Pipeline, c.PipelineCooldown, c.PipelineRun, c.RawEvent,
+		c.Session, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -307,6 +321,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *APITokenMutation:
 		return c.APIToken.mutate(ctx, m)
+	case *AuditEventMutation:
+		return c.AuditEvent.mutate(ctx, m)
 	case *ConnectorStateMutation:
 		return c.ConnectorState.mutate(ctx, m)
 	case *EventMutation:
@@ -315,6 +331,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.EventRollup.mutate(ctx, m)
 	case *IngestHeartbeatMutation:
 		return c.IngestHeartbeat.mutate(ctx, m)
+	case *IngestIdempotencyMutation:
+		return c.IngestIdempotency.mutate(ctx, m)
 	case *NotificationMutation:
 		return c.Notification.mutate(ctx, m)
 	case *NotifyChannelMutation:
@@ -476,6 +494,139 @@ func (c *APITokenClient) mutate(ctx context.Context, m *APITokenMutation) (Value
 		return (&APITokenDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("gen: unknown APIToken mutation op: %q", m.Op())
+	}
+}
+
+// AuditEventClient is a client for the AuditEvent schema.
+type AuditEventClient struct {
+	config
+}
+
+// NewAuditEventClient returns a client for the AuditEvent from the given config.
+func NewAuditEventClient(c config) *AuditEventClient {
+	return &AuditEventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `auditevent.Hooks(f(g(h())))`.
+func (c *AuditEventClient) Use(hooks ...Hook) {
+	c.hooks.AuditEvent = append(c.hooks.AuditEvent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `auditevent.Intercept(f(g(h())))`.
+func (c *AuditEventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AuditEvent = append(c.inters.AuditEvent, interceptors...)
+}
+
+// Create returns a builder for creating a AuditEvent entity.
+func (c *AuditEventClient) Create() *AuditEventCreate {
+	mutation := newAuditEventMutation(c.config, OpCreate)
+	return &AuditEventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AuditEvent entities.
+func (c *AuditEventClient) CreateBulk(builders ...*AuditEventCreate) *AuditEventCreateBulk {
+	return &AuditEventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AuditEventClient) MapCreateBulk(slice any, setFunc func(*AuditEventCreate, int)) *AuditEventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AuditEventCreateBulk{err: fmt.Errorf("calling to AuditEventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AuditEventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AuditEventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AuditEvent.
+func (c *AuditEventClient) Update() *AuditEventUpdate {
+	mutation := newAuditEventMutation(c.config, OpUpdate)
+	return &AuditEventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AuditEventClient) UpdateOne(_m *AuditEvent) *AuditEventUpdateOne {
+	mutation := newAuditEventMutation(c.config, OpUpdateOne, withAuditEvent(_m))
+	return &AuditEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AuditEventClient) UpdateOneID(id string) *AuditEventUpdateOne {
+	mutation := newAuditEventMutation(c.config, OpUpdateOne, withAuditEventID(id))
+	return &AuditEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AuditEvent.
+func (c *AuditEventClient) Delete() *AuditEventDelete {
+	mutation := newAuditEventMutation(c.config, OpDelete)
+	return &AuditEventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AuditEventClient) DeleteOne(_m *AuditEvent) *AuditEventDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AuditEventClient) DeleteOneID(id string) *AuditEventDeleteOne {
+	builder := c.Delete().Where(auditevent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AuditEventDeleteOne{builder}
+}
+
+// Query returns a query builder for AuditEvent.
+func (c *AuditEventClient) Query() *AuditEventQuery {
+	return &AuditEventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAuditEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AuditEvent entity by its id.
+func (c *AuditEventClient) Get(ctx context.Context, id string) (*AuditEvent, error) {
+	return c.Query().Where(auditevent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AuditEventClient) GetX(ctx context.Context, id string) *AuditEvent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AuditEventClient) Hooks() []Hook {
+	return c.hooks.AuditEvent
+}
+
+// Interceptors returns the client interceptors.
+func (c *AuditEventClient) Interceptors() []Interceptor {
+	return c.inters.AuditEvent
+}
+
+func (c *AuditEventClient) mutate(ctx context.Context, m *AuditEventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AuditEventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AuditEventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AuditEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AuditEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("gen: unknown AuditEvent mutation op: %q", m.Op())
 	}
 }
 
@@ -1008,6 +1159,139 @@ func (c *IngestHeartbeatClient) mutate(ctx context.Context, m *IngestHeartbeatMu
 		return (&IngestHeartbeatDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("gen: unknown IngestHeartbeat mutation op: %q", m.Op())
+	}
+}
+
+// IngestIdempotencyClient is a client for the IngestIdempotency schema.
+type IngestIdempotencyClient struct {
+	config
+}
+
+// NewIngestIdempotencyClient returns a client for the IngestIdempotency from the given config.
+func NewIngestIdempotencyClient(c config) *IngestIdempotencyClient {
+	return &IngestIdempotencyClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `ingestidempotency.Hooks(f(g(h())))`.
+func (c *IngestIdempotencyClient) Use(hooks ...Hook) {
+	c.hooks.IngestIdempotency = append(c.hooks.IngestIdempotency, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `ingestidempotency.Intercept(f(g(h())))`.
+func (c *IngestIdempotencyClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IngestIdempotency = append(c.inters.IngestIdempotency, interceptors...)
+}
+
+// Create returns a builder for creating a IngestIdempotency entity.
+func (c *IngestIdempotencyClient) Create() *IngestIdempotencyCreate {
+	mutation := newIngestIdempotencyMutation(c.config, OpCreate)
+	return &IngestIdempotencyCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IngestIdempotency entities.
+func (c *IngestIdempotencyClient) CreateBulk(builders ...*IngestIdempotencyCreate) *IngestIdempotencyCreateBulk {
+	return &IngestIdempotencyCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IngestIdempotencyClient) MapCreateBulk(slice any, setFunc func(*IngestIdempotencyCreate, int)) *IngestIdempotencyCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IngestIdempotencyCreateBulk{err: fmt.Errorf("calling to IngestIdempotencyClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IngestIdempotencyCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IngestIdempotencyCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IngestIdempotency.
+func (c *IngestIdempotencyClient) Update() *IngestIdempotencyUpdate {
+	mutation := newIngestIdempotencyMutation(c.config, OpUpdate)
+	return &IngestIdempotencyUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IngestIdempotencyClient) UpdateOne(_m *IngestIdempotency) *IngestIdempotencyUpdateOne {
+	mutation := newIngestIdempotencyMutation(c.config, OpUpdateOne, withIngestIdempotency(_m))
+	return &IngestIdempotencyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IngestIdempotencyClient) UpdateOneID(id string) *IngestIdempotencyUpdateOne {
+	mutation := newIngestIdempotencyMutation(c.config, OpUpdateOne, withIngestIdempotencyID(id))
+	return &IngestIdempotencyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IngestIdempotency.
+func (c *IngestIdempotencyClient) Delete() *IngestIdempotencyDelete {
+	mutation := newIngestIdempotencyMutation(c.config, OpDelete)
+	return &IngestIdempotencyDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IngestIdempotencyClient) DeleteOne(_m *IngestIdempotency) *IngestIdempotencyDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IngestIdempotencyClient) DeleteOneID(id string) *IngestIdempotencyDeleteOne {
+	builder := c.Delete().Where(ingestidempotency.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IngestIdempotencyDeleteOne{builder}
+}
+
+// Query returns a query builder for IngestIdempotency.
+func (c *IngestIdempotencyClient) Query() *IngestIdempotencyQuery {
+	return &IngestIdempotencyQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIngestIdempotency},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IngestIdempotency entity by its id.
+func (c *IngestIdempotencyClient) Get(ctx context.Context, id string) (*IngestIdempotency, error) {
+	return c.Query().Where(ingestidempotency.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IngestIdempotencyClient) GetX(ctx context.Context, id string) *IngestIdempotency {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *IngestIdempotencyClient) Hooks() []Hook {
+	return c.hooks.IngestIdempotency
+}
+
+// Interceptors returns the client interceptors.
+func (c *IngestIdempotencyClient) Interceptors() []Interceptor {
+	return c.inters.IngestIdempotency
+}
+
+func (c *IngestIdempotencyClient) mutate(ctx context.Context, m *IngestIdempotencyMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IngestIdempotencyCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IngestIdempotencyUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IngestIdempotencyUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IngestIdempotencyDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("gen: unknown IngestIdempotency mutation op: %q", m.Op())
 	}
 }
 
@@ -2743,15 +3027,15 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIToken, ConnectorState, Event, EventRollup, IngestHeartbeat, Notification,
-		NotifyChannel, NotifyDelivery, NotifyHold, NotifySetting, OAuthConnection,
-		OutboxMessage, Pipeline, PipelineCooldown, PipelineRun, RawEvent, Session,
-		User []ent.Hook
+		APIToken, AuditEvent, ConnectorState, Event, EventRollup, IngestHeartbeat,
+		IngestIdempotency, Notification, NotifyChannel, NotifyDelivery, NotifyHold,
+		NotifySetting, OAuthConnection, OutboxMessage, Pipeline, PipelineCooldown,
+		PipelineRun, RawEvent, Session, User []ent.Hook
 	}
 	inters struct {
-		APIToken, ConnectorState, Event, EventRollup, IngestHeartbeat, Notification,
-		NotifyChannel, NotifyDelivery, NotifyHold, NotifySetting, OAuthConnection,
-		OutboxMessage, Pipeline, PipelineCooldown, PipelineRun, RawEvent, Session,
-		User []ent.Interceptor
+		APIToken, AuditEvent, ConnectorState, Event, EventRollup, IngestHeartbeat,
+		IngestIdempotency, Notification, NotifyChannel, NotifyDelivery, NotifyHold,
+		NotifySetting, OAuthConnection, OutboxMessage, Pipeline, PipelineCooldown,
+		PipelineRun, RawEvent, Session, User []ent.Interceptor
 	}
 )

@@ -72,6 +72,7 @@ func (a *App) handleSavePipelineAPI(c fiber.Ctx) error {
 		return err
 	}
 	flog.Module("pipeline").Info().Str("pipeline", def.Name).Bool("enabled", def.Enabled).Int("steps", len(def.Steps)).Msg("pipeline saved")
+	a.recordAudit(c, store.AuditEvent{Action: "pipeline.update", TargetType: "pipeline", TargetName: def.Name})
 	return c.JSON(fiber.Map{"ok": true})
 }
 
@@ -315,6 +316,11 @@ func (a *App) handleSaveNotifyChannel(c fiber.Ctx) error {
 		return err
 	}
 	flog.Module("server").Info().Str("channel", name).Str("kind", kind).Bool("enabled", enabled).Msg("notify channel saved")
+	action := "channel.create"
+	if existing != nil {
+		action = "channel.update"
+	}
+	a.recordAudit(c, store.AuditEvent{Action: action, TargetType: "channel", TargetID: id, TargetName: name, Context: map[string]any{"kind": kind, "enabled": enabled}})
 	return c.JSON(fiber.Map{"ok": true})
 }
 
@@ -327,6 +333,7 @@ func (a *App) handleDeleteNotifyChannel(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusNotFound, "channel not found")
 	}
 	flog.Module("server").Info().Str("channel_id", c.Params("id")).Msg("notify channel deleted")
+	a.recordAudit(c, store.AuditEvent{Action: "channel.delete", TargetType: "channel", TargetID: c.Params("id")})
 	return c.JSON(fiber.Map{"ok": true})
 }
 

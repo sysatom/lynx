@@ -20,6 +20,7 @@ import (
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/notify"
 	"github.com/sysatom/lynx/pkg/pipeline"
+	"github.com/sysatom/lynx/pkg/redact"
 	"github.com/sysatom/lynx/pkg/webhook"
 )
 
@@ -74,6 +75,11 @@ func New(cfg config.Config) (*App, error) {
 	catalog := event.NewCatalog(append(webhook.CatalogEntries(), catalogEntries...))
 	ev := event.NewService(st, st, nil, catalog, cfg.Ingest.MaxPayloadJSON)
 	ev.SetStats(st)
+	ev.SetRedaction(redact.Config{
+		Enabled:  cfg.Ingest.Redaction.EnabledOrDefault(),
+		Extra:    cfg.Ingest.Redaction.Keys,
+		Patterns: redact.CompilePatterns(cfg.Ingest.Redaction.Patterns),
+	})
 
 	policy, err := action.NewHTTPPolicy(cfg.Action.HTTPAllowCIDRs, cfg.Action.HTTPAllowHosts)
 	if err != nil {
@@ -95,7 +101,11 @@ func New(cfg config.Config) (*App, error) {
 		}
 		return out, nil
 	}).WithGovernance(st, st)
-	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration()).WithCatalog(catalog).WithCooldown(st)
+	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration()).WithCatalog(catalog).WithCooldown(st).WithRetry(pipeline.RetryConfig{
+		Enabled:  cfg.Pipelines.Retry.EnabledOrDefault(),
+		Attempts: cfg.Pipelines.Retry.Attempts,
+		Interval: cfg.Pipelines.Retry.IntervalDuration(),
+	})
 	worker, err := NewOutboxWorker(rdb, ev, runner, outbox)
 	if err != nil {
 		_ = outbox.Close()
@@ -214,7 +224,8 @@ func (a *App) retentionLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			cutoff := time.Now().UTC().AddDate(0, 0, -a.cfg.Retention.EventDays)
+			now := time.Now().UTC()
+			cutoff := now.AddDate(0, 0, -a.cfg.Retention.EventDays)
 			n, err := a.store.DeleteEventsOlderThan(ctx, cutoff)
 			if err != nil {
 				flog.Module("server").Error().Err(err).Msg("retention")
@@ -222,6 +233,17 @@ func (a *App) retentionLoop(ctx context.Context) {
 			}
 			if n > 0 {
 				flog.Module("server").Info().Msgf("retention: deleted %d events older than %s", n, cutoff.Format(time.RFC3339))
+			}
+			auditCutoff := now.AddDate(0, 0, -a.cfg.Retention.AuditDays)
+			if an, aerr := a.store.DeleteAuditEventsOlderThan(ctx, auditCutoff); aerr != nil {
+				flog.Module("server").Error().Err(aerr).Msg("audit retention")
+			} else if an > 0 {
+				flog.Module("server").Info().Msgf("retention: deleted %d audit events older than %s", an, auditCutoff.Format(time.RFC3339))
+			}
+			if kn, kerr := a.store.DeleteExpiredIdempotency(ctx, now); kerr != nil {
+				flog.Module("server").Error().Err(kerr).Msg("idempotency retention")
+			} else if kn > 0 {
+				flog.Module("server").Info().Int64("n", kn).Msg("retention: deleted expired ingest idempotency keys")
 			}
 		}
 	}

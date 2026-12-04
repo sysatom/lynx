@@ -6,10 +6,12 @@ import (
 	"time"
 
 	"github.com/sysatom/lynx/internal/store/ent/gen/apitoken"
+	"github.com/sysatom/lynx/internal/store/ent/gen/auditevent"
 	"github.com/sysatom/lynx/internal/store/ent/gen/connectorstate"
 	"github.com/sysatom/lynx/internal/store/ent/gen/event"
 	"github.com/sysatom/lynx/internal/store/ent/gen/eventrollup"
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
+	"github.com/sysatom/lynx/internal/store/ent/gen/ingestidempotency"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notification"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notifychannel"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notifydelivery"
@@ -56,6 +58,52 @@ func init() {
 	apitokenDescID := apitokenFields[0].Descriptor()
 	// apitoken.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	apitoken.IDValidator = apitokenDescID.Validators[0].(func(string) error)
+	auditeventFields := schema.AuditEvent{}.Fields()
+	_ = auditeventFields
+	// auditeventDescAt is the schema descriptor for at field.
+	auditeventDescAt := auditeventFields[1].Descriptor()
+	// auditevent.DefaultAt holds the default value on creation for the at field.
+	auditevent.DefaultAt = auditeventDescAt.Default.(func() time.Time)
+	// auditeventDescActorID is the schema descriptor for actor_id field.
+	auditeventDescActorID := auditeventFields[2].Descriptor()
+	// auditevent.DefaultActorID holds the default value on creation for the actor_id field.
+	auditevent.DefaultActorID = auditeventDescActorID.Default.(string)
+	// auditeventDescAction is the schema descriptor for action field.
+	auditeventDescAction := auditeventFields[3].Descriptor()
+	// auditevent.ActionValidator is a validator for the "action" field. It is called by the builders before save.
+	auditevent.ActionValidator = auditeventDescAction.Validators[0].(func(string) error)
+	// auditeventDescTargetType is the schema descriptor for target_type field.
+	auditeventDescTargetType := auditeventFields[4].Descriptor()
+	// auditevent.DefaultTargetType holds the default value on creation for the target_type field.
+	auditevent.DefaultTargetType = auditeventDescTargetType.Default.(string)
+	// auditeventDescTargetID is the schema descriptor for target_id field.
+	auditeventDescTargetID := auditeventFields[5].Descriptor()
+	// auditevent.DefaultTargetID holds the default value on creation for the target_id field.
+	auditevent.DefaultTargetID = auditeventDescTargetID.Default.(string)
+	// auditeventDescTargetName is the schema descriptor for target_name field.
+	auditeventDescTargetName := auditeventFields[6].Descriptor()
+	// auditevent.DefaultTargetName holds the default value on creation for the target_name field.
+	auditevent.DefaultTargetName = auditeventDescTargetName.Default.(string)
+	// auditeventDescResult is the schema descriptor for result field.
+	auditeventDescResult := auditeventFields[7].Descriptor()
+	// auditevent.ResultValidator is a validator for the "result" field. It is called by the builders before save.
+	auditevent.ResultValidator = auditeventDescResult.Validators[0].(func(string) error)
+	// auditeventDescIP is the schema descriptor for ip field.
+	auditeventDescIP := auditeventFields[8].Descriptor()
+	// auditevent.DefaultIP holds the default value on creation for the ip field.
+	auditevent.DefaultIP = auditeventDescIP.Default.(string)
+	// auditeventDescUserAgent is the schema descriptor for user_agent field.
+	auditeventDescUserAgent := auditeventFields[9].Descriptor()
+	// auditevent.DefaultUserAgent holds the default value on creation for the user_agent field.
+	auditevent.DefaultUserAgent = auditeventDescUserAgent.Default.(string)
+	// auditeventDescContext is the schema descriptor for context field.
+	auditeventDescContext := auditeventFields[10].Descriptor()
+	// auditevent.DefaultContext holds the default value on creation for the context field.
+	auditevent.DefaultContext = auditeventDescContext.Default.(map[string]interface{})
+	// auditeventDescID is the schema descriptor for id field.
+	auditeventDescID := auditeventFields[0].Descriptor()
+	// auditevent.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	auditevent.IDValidator = auditeventDescID.Validators[0].(func(string) error)
 	connectorstateFields := schema.ConnectorState{}.Fields()
 	_ = connectorstateFields
 	// connectorstateDescLastError is the schema descriptor for last_error field.
@@ -152,6 +200,28 @@ func init() {
 	ingestheartbeatDescID := ingestheartbeatFields[0].Descriptor()
 	// ingestheartbeat.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	ingestheartbeat.IDValidator = ingestheartbeatDescID.Validators[0].(func(string) error)
+	ingestidempotencyFields := schema.IngestIdempotency{}.Fields()
+	_ = ingestidempotencyFields
+	// ingestidempotencyDescPrincipal is the schema descriptor for principal field.
+	ingestidempotencyDescPrincipal := ingestidempotencyFields[1].Descriptor()
+	// ingestidempotency.PrincipalValidator is a validator for the "principal" field. It is called by the builders before save.
+	ingestidempotency.PrincipalValidator = ingestidempotencyDescPrincipal.Validators[0].(func(string) error)
+	// ingestidempotencyDescKeyHash is the schema descriptor for key_hash field.
+	ingestidempotencyDescKeyHash := ingestidempotencyFields[2].Descriptor()
+	// ingestidempotency.KeyHashValidator is a validator for the "key_hash" field. It is called by the builders before save.
+	ingestidempotency.KeyHashValidator = ingestidempotencyDescKeyHash.Validators[0].(func(string) error)
+	// ingestidempotencyDescResults is the schema descriptor for results field.
+	ingestidempotencyDescResults := ingestidempotencyFields[3].Descriptor()
+	// ingestidempotency.DefaultResults holds the default value on creation for the results field.
+	ingestidempotency.DefaultResults = ingestidempotencyDescResults.Default.([]map[string]interface{})
+	// ingestidempotencyDescCreatedAt is the schema descriptor for created_at field.
+	ingestidempotencyDescCreatedAt := ingestidempotencyFields[4].Descriptor()
+	// ingestidempotency.DefaultCreatedAt holds the default value on creation for the created_at field.
+	ingestidempotency.DefaultCreatedAt = ingestidempotencyDescCreatedAt.Default.(func() time.Time)
+	// ingestidempotencyDescID is the schema descriptor for id field.
+	ingestidempotencyDescID := ingestidempotencyFields[0].Descriptor()
+	// ingestidempotency.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	ingestidempotency.IDValidator = ingestidempotencyDescID.Validators[0].(func(string) error)
 	notificationFields := schema.Notification{}.Fields()
 	_ = notificationFields
 	// notificationDescTitle is the schema descriptor for title field.

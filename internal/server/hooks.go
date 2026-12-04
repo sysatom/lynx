@@ -50,11 +50,48 @@ func (a *App) handleIngestHook(c fiber.Ctx) error {
 	return a.writeHookBatch(c, preset, items, tok, hmacOK)
 }
 
+func hookIdempotencyPrincipal(tok *store.APITokenMeta, hmacOK bool) string {
+	if tok != nil && tok.ID != "" {
+		return tok.ID
+	}
+	if hmacOK {
+		return "hook-hmac"
+	}
+	return ""
+}
+
+func (a *App) touchHookTokenLastUsed(c fiber.Ctx, tok *store.APITokenMeta) {
+	if tok == nil {
+		return
+	}
+	if err := a.store.TouchAPITokenLastUsed(c.Context(), tok.ID); err != nil {
+		flog.Module("ingest").Warn().Err(err).Str("token_id", tok.ID).Msg("failed to record token last used")
+	}
+}
+
+func (a *App) respondHookReplay(c fiber.Ctx, preset string, tok *store.APITokenMeta, replay []event.WriteResult) error {
+	created, dup := writeResultCounts(replay)
+	observeIngest(len(replay), created, dup)
+	a.touchHookTokenLastUsed(c, tok)
+	flog.Module("ingest").Info().Str("preset", preset).Int("received", len(replay)).Int("created", created).Int("duplicates", dup).Msg("hook idempotency replay")
+	return c.JSON(fiber.Map{"results": replay, "replayed": true})
+}
+
 func (a *App) writeHookBatch(c fiber.Ctx, preset string, items []event.IngestItem, tok *store.APITokenMeta, hmacOK bool) error {
+	principal := hookIdempotencyPrincipal(tok, hmacOK)
+	idemKey, err := ingestIdempotencyHeader(c)
+	if err != nil {
+		return err
+	}
+	if replay, ok, err := a.lookupIngestIdempotency(c, principal, idemKey); err != nil {
+		return err
+	} else if ok {
+		return a.respondHookReplay(c, preset, tok, replay)
+	}
 	if tok != nil {
 		for _, item := range items {
 			if !store.TokenAllowsSource(tok.AllowedSources, item.Source) {
-				flog.Module("ingest").Warn().Str("token_id", tok.ID).Str("source", item.Source).Msg("hook rejected: source not allowed for token")
+				flog.Module("ingest").Warn().Str("token_id", tok.ID).Str("source", item.Source).Msg("hook rejected: source not allowed for this token")
 				return fiber.NewError(fiber.StatusForbidden, "source not allowed for this token")
 			}
 		}
@@ -63,24 +100,16 @@ func (a *App) writeHookBatch(c fiber.Ctx, preset string, items []event.IngestIte
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	created := 0
-	for _, r := range results {
-		if r.Created {
-			created++
-		}
-	}
-	observeIngest(len(items), created, len(results)-created)
+	created, dup := writeResultCounts(results)
+	observeIngest(len(items), created, dup)
+	a.storeIngestIdempotency(c, principal, idemKey, results)
 	for _, item := range items {
 		if err := a.store.TouchHeartbeat(c.Context(), item.Source, item.ExternalID); err != nil {
 			return err
 		}
 	}
-	if tok != nil {
-		if err := a.store.TouchAPITokenLastUsed(c.Context(), tok.ID); err != nil {
-			flog.Module("ingest").Warn().Err(err).Str("token_id", tok.ID).Msg("failed to record token last used")
-		}
-	}
-	logEvent := flog.Module("ingest").Info().Str("preset", preset).Int("received", len(items)).Int("created", created).Int("duplicates", len(results)-created)
+	a.touchHookTokenLastUsed(c, tok)
+	logEvent := flog.Module("ingest").Info().Str("preset", preset).Int("received", len(items)).Int("created", created).Int("duplicates", dup)
 	if tok != nil {
 		logEvent = logEvent.Str("token_id", tok.ID)
 	}
