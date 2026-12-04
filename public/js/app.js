@@ -1027,6 +1027,9 @@ Object.assign(window, {
   lynxCloseCreateToken,
   lynxCreateToken,
   lynxFinishCreatedToken,
+  lynxOpenEditToken,
+  lynxCloseEditToken,
+  lynxSaveToken,
   lynxRevokeToken,
   lynxUnlinkGitHub,
 });

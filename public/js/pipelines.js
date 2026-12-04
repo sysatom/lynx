@@ -1177,6 +1177,7 @@ Object.assign(window, {
   lynxOpenVariablePicker,
   lynxCloseVariablePicker,
   lynxRetryDLQ,
+  lynxRetryDLQBatch,
   lynxRetryPipelineRun,
   lynxTryPipeline,
   lynxDeleteDLQ,

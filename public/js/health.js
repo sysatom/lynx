@@ -4,7 +4,7 @@ const lynxHealthHintKey = 'lynx-health-tls-hint';
 function lynxDismissHealthHint() {
   try {
     localStorage.setItem(lynxHealthHintKey, 'dismissed');
-  } catch (err) {
+  } catch {
     // Private mode or disabled storage; still hide for this view.
   }
   const bar = document.getElementById('health-tls-hint');
@@ -22,7 +22,7 @@ function lynxInitHealthHint() {
     if (localStorage.getItem(lynxHealthHintKey) === 'dismissed') {
       bar.hidden = true;
     }
-  } catch (err) {
+  } catch {
     // Leave the hint visible when storage is unavailable.
   }
 }

@@ -1,0 +1,55 @@
+name: Release exporters
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - v*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.4"
+          cache: true
+
+      - name: Go mod download
+        run: go mod download
+
+      - name: Snapshot exporters
+        if: github.event_name != 'push'
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: v2.14.1
+          args: release --snapshot --clean --config .goreleaser-exporters.yaml
+
+      - name: Package tagged exporters without publishing
+        if: github.event_name == 'push'
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: v2.14.1
+          args: release --clean --skip=publish --config .goreleaser-exporters.yaml
+
+      - name: Upload exporter artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lynx-exporters
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14

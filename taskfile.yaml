@@ -40,6 +40,16 @@ tasks:
     desc: Build server and exporters
     deps: [build, build:exporter:docker, build:exporter:systemd, build:exporter:nut, build:exporter:smart]
 
+  dist:exporters:
+    desc: Build a local exporter release snapshot (no tag, no GitHub Release)
+    cmds:
+      - goreleaser release --snapshot --clean --config .goreleaser-exporters.yaml
+
+  release:exporters:
+    desc: Alias for dist:exporters (snapshot dry-run; does not publish)
+    cmds:
+      - task: dist:exporters
+
   run:
     desc: Run lynx server
     cmds:

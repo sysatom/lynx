@@ -251,6 +251,10 @@ Connected vs Offline. Writing and running exporters, including the Docker events
 the systemd unit exporter, and the UPS/SMART pair
 (`lynx-exporter-nut` and `lynx-exporter-smart`), is documented in
 [the developer guide](../developer-guide/exporters.md).
+A local multi-platform snapshot (`go tool task dist:exporters`)
+writes version-stamped binaries and checksums to `dist/`; see
+[Release packaging](../developer-guide/exporters.md#release-packaging)
+for the artifact layout and how a future tagged release would work.
 
 ## MCP
 

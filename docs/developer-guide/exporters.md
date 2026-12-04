@@ -74,6 +74,79 @@ go tool task build:exporter:smart
 On Windows the binaries land as `bin/lynx-exporter-*.exe`. Copy the
 Linux-built binaries onto the host that has the corresponding tools.
 
+Those `build:exporter:*` targets compile the current GOOS/GOARCH only
+and do not stamp `version.Buildtags` / `version.Buildstamp`. Use the
+release snapshot below for multi-platform, version-stamped binaries.
+
+## Release packaging
+
+Exporter archives are produced with GoReleaser from
+`.goreleaser-exporters.yaml`. This is separate from the Lynx server
+image published by `.github/workflows/docker.yml`. The repository is
+private and pre-1.0; there is no first `v*` tag yet, and the commands
+below do not create a tag or a GitHub Release.
+
+### Local snapshot (dry-run)
+
+From the repository root (no Docker required):
+
+```bash
+go tool task dist:exporters
+# alias: go tool task release:exporters
+```
+
+The Task target runs `goreleaser release --snapshot --clean --config .goreleaser-exporters.yaml`
+and writes artifacts to `dist/` (gitignored). Pin GoReleaser to v2.14.1
+and install it once onto `PATH` (for example
+`GOPROXY=https://proxy.golang.org,direct go install github.com/goreleaser/goreleaser/v2@v2.14.1`
+if your global `GOPROXY` is `off`). This does not add GoReleaser to
+`go.mod`. CI downloads the same version through goreleaser-action.
+
+### Artifact layout
+
+Each exporter is an archive named with title-case OS and `x86_64`
+for amd64 (`.tar.gz` on Unix, `.zip` on Windows):
+
+```text
+dist/lynx-exporter-systemd_Linux_x86_64.tar.gz
+dist/lynx-exporter-systemd_Linux_arm64.tar.gz
+dist/lynx-exporter-systemd_Windows_x86_64.zip
+dist/lynx-exporter-systemd_Darwin_x86_64.tar.gz
+dist/lynx-exporter-systemd_Darwin_arm64.tar.gz
+```
+
+The same pattern is used for `lynx-exporter-docker`,
+`lynx-exporter-nut`, and `lynx-exporter-smart`. SHA-256 sums are in
+`dist/lynx-exporters_checksums.txt`.
+
+Platforms: linux/amd64 and linux/arm64 (homelab hosts), plus
+windows/amd64, darwin/amd64, and darwin/arm64. Builds use
+`CGO_ENABLED=0`. GoReleaser injects
+`github.com/sysatom/lynx/version.Buildtags` (the snapshot or tag
+version) and `version.Buildstamp` (build date), the same package the
+server image stamps.
+
+### CI and a future tagged publish
+
+`.github/workflows/release-exporters.yml` runs on `workflow_dispatch`
+(snapshot) and on `v*` tags. Tag runs use `--skip=publish` and upload
+the `dist/` artifacts as a workflow artifact. They do not create a
+GitHub Release and do not create tags. Workflow permissions are
+`contents: read` only.
+
+When you later choose to cut a `v*` tag and publish exporter
+binaries, check out that tag and run:
+
+```bash
+goreleaser release --clean --config .goreleaser-exporters.yaml
+```
+
+That needs a token with `contents: write` and creates a GitHub
+Release in this private repository. A first `v*` tag will also
+trigger the existing server image workflow
+(`.github/workflows/docker.yml`). Exporter Docker images are not
+built.
+
 ## Docker events exporter
 
 `lynx-exporter-docker` heartbeats `source=docker` for process liveness and ingests Docker

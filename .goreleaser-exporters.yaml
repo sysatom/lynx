@@ -1,0 +1,144 @@
+# GoReleaser v2 config for Lynx exporter CLIs only.
+# The Lynx server image is published separately by
+# .github/workflows/docker.yml when a v* tag is pushed.
+#
+# Local dry-run (no tag, no GitHub Release):
+#   go tool task dist:exporters
+#
+# A future tagged publish (not enabled in CI) would be:
+#   goreleaser release --clean --config .goreleaser-exporters.yaml
+
+version: 2
+
+project_name: lynx-exporters
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: lynx-exporter-docker
+    main: ./cmd/exporter/docker
+    binary: lynx-exporter-docker
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - windows
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+    ldflags:
+      - -s -w
+      - -X github.com/sysatom/lynx/version.Buildtags={{.Version}}
+      - -X github.com/sysatom/lynx/version.Buildstamp={{.Date}}
+
+  - id: lynx-exporter-systemd
+    main: ./cmd/exporter/systemd
+    binary: lynx-exporter-systemd
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - windows
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+    ldflags:
+      - -s -w
+      - -X github.com/sysatom/lynx/version.Buildtags={{.Version}}
+      - -X github.com/sysatom/lynx/version.Buildstamp={{.Date}}
+
+  - id: lynx-exporter-nut
+    main: ./cmd/exporter/nut
+    binary: lynx-exporter-nut
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - windows
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+    ldflags:
+      - -s -w
+      - -X github.com/sysatom/lynx/version.Buildtags={{.Version}}
+      - -X github.com/sysatom/lynx/version.Buildstamp={{.Date}}
+
+  - id: lynx-exporter-smart
+    main: ./cmd/exporter/smart
+    binary: lynx-exporter-smart
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - windows
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+    ldflags:
+      - -s -w
+      - -X github.com/sysatom/lynx/version.Buildtags={{.Version}}
+      - -X github.com/sysatom/lynx/version.Buildstamp={{.Date}}
+
+# One archive stanza per build. A single stanza would pack every
+# exporter for the same OS/arch into one tarball and name it after
+# whichever binary won the template.
+archives:
+  - id: lynx-exporter-docker
+    ids: [lynx-exporter-docker]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: '{{ .Binary }}_{{ title .Os }}_{{ if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}{{ if .Arm }}v{{ .Arm }}{{ end }}'
+  - id: lynx-exporter-systemd
+    ids: [lynx-exporter-systemd]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: '{{ .Binary }}_{{ title .Os }}_{{ if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}{{ if .Arm }}v{{ .Arm }}{{ end }}'
+  - id: lynx-exporter-nut
+    ids: [lynx-exporter-nut]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: '{{ .Binary }}_{{ title .Os }}_{{ if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}{{ if .Arm }}v{{ .Arm }}{{ end }}'
+  - id: lynx-exporter-smart
+    ids: [lynx-exporter-smart]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: '{{ .Binary }}_{{ title .Os }}_{{ if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}{{ if .Arm }}v{{ .Arm }}{{ end }}'
+
+checksum:
+  name_template: "{{ .ProjectName }}_checksums.txt"
+
+changelog:
+  sort: desc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^Merge"
+
+report_sizes: true
