@@ -35,25 +35,31 @@ and are written to a shareable URL (`q`, `type`, `source`, `severity`,
 form; dismissing a chip removes only that dimension. Clear removes every
 filter and returns to page 1, but keeps the current view.
 
-The View control switches the list between a timeline (the default) and
-grouping by source or type. Grouping is display-only: each row is still
-one Event, in the same newest-first page as the timeline. Group headers
-show a count for the current filters over the whole time window and can
-be collapsed. Collapse state is stored in the `hide` query parameter
-(comma-separated keys) together with `group=source` or `group=type`.
-Do not treat this as a merged or deduplicated alert dashboard.
+The View control sits at the top right of the Events header, aligned
+with the title, and switches the list between a timeline (the default)
+and grouping by source or type. Search, type, source, severity, status,
+and filter chips stay in the compact filter card below. Grouping is
+display-only: each row is still one Event, in the same newest-first
+page as the timeline. Group headers show a count for the current
+filters over the whole time window and can be collapsed. Collapse state
+is stored in the `hide` query parameter (comma-separated keys) together
+with `group=source` or `group=type`. Do not treat this as a merged or
+deduplicated alert dashboard.
 
-Unread Events show a **New** badge. Event status can be marked read
+Unread Events show a small accent dot to the left of the title.
+Event status can be marked read
 through `POST /api/v1/events/:id/read`. Clicking a type on an event
 row (or on the event detail page) opens the Events list filtered to
 that type, keeping any other active filters.
 
 Timestamps in the panel (the Events When column, event detail, Runs,
 notifications, Health, Tokens, and Stats) are shown in the browser's
-timezone. Values are stored in UTC. On Stats, Events over time uses
-hourly buckets (oldest to newest, left to right) with axis ticks and a
-hover tooltip for the bucket range and count. The Details table lists
-newest buckets first. The Bucket header shows the displayed offset
+timezone. Values are stored in UTC. The Events When header shows the
+displayed offset (for example `When (GMT+8)`); cells use `MM-DD HH:mm`,
+with the full year and timezone on hover. On Stats, Events over time
+uses hourly buckets (oldest to newest, left to right) with axis ticks
+and a hover tooltip for the bucket range and count. The Details table
+lists newest buckets first. The Bucket header shows the displayed offset
 (for example `Bucket (GMT+8)`); cell values use `YYYY-MM-DD HH:mm`
 without a repeated zone or seconds.
 

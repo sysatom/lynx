@@ -702,6 +702,18 @@ function lynxFormatMonthDay(iso) {
   return value('month') + '-' + value('day');
 }
 
+function lynxFormatMonthDayTime(iso) {
+  if (!iso) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const value = lynxFormatParts(date, false);
+  return value('month') + '-' + value('day') + ' ' + value('hour') + ':' + value('minute');
+}
+
 function lynxFormatGMTOffset(date) {
   const minutes = -date.getTimezoneOffset();
   const sign = minutes >= 0 ? '+' : '-';
@@ -754,6 +766,12 @@ function lynxFormatLocalTimes(scope) {
       text = lynxFormatInstantMinutes(iso);
     } else if (kind === 'md') {
       text = lynxFormatMonthDay(iso);
+    } else if (kind === 'mdhm') {
+      text = lynxFormatMonthDayTime(iso);
+      const full = lynxFormatInstant(iso, false);
+      if (full) {
+        el.setAttribute('title', full);
+      }
     } else {
       text = lynxFormatInstant(iso, kind === 'datetime');
     }

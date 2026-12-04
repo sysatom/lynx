@@ -59,16 +59,18 @@ templ EventTableRow(r EventRow, f EventFilter) {
 			@SourceFilterLink(r.Source, EventsURL(f.WithSource(r.Source), 1), true)
 		</td>
 		<td class="event-title">
-			<a class="event-link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a>
-			if r.Status == "unread" {
-				<span class="badge badge-new">New</span>
-			}
+			<span class="event-title-inner">
+				if r.Status == "unread" {
+					<span class="event-unread-dot" title="New" aria-label="New"></span>
+				}
+				<a class="event-link" href={ templ.URL("/app/events/" + r.ID) }>{ r.Title }</a>
+			</span>
 		</td>
-		<td>
+		<td class="event-type">
 			@EventTypeFilterLink(r.Type, EventsURL(f.WithType(r.Type), 1), true)
 		</td>
-		<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
-		<td class="event-time">@LocalOccurred(r.OccurredAt)</td>
+		<td class="event-severity"><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
+		<td class="event-when">@LocalMonthDayTime(r.OccurredAt)</td>
 	</tr>
 }
 
@@ -78,7 +80,7 @@ templ EventTableRow(r EventRow, f EventFilter) {
 // Changing any control drops the page parameter, restarting at page 1.
 templ EventsFilterForm(d EventsPageData) {
 	<form
-		class="card events-filter"
+		class="events-controls"
 		method="get"
 		action="/app/events"
 		hx-get="/app/events"
@@ -87,6 +89,32 @@ templ EventsFilterForm(d EventsPageData) {
 		hx-push-url="true"
 		hx-trigger="submit, change, keyup changed delay:300ms from:#events-search"
 	>
+		<div class="page-header-row events-page-header">
+			@PageHeader("Events", "Latest incoming events across all connected sources.")
+			<div class="events-header-aside">
+				<div class="field events-view-field">
+					<label class="field-label" for="events-group">View</label>
+					<select class="input" id="events-group" name="group">
+						if d.Filter.Group == "" {
+							<option value="" selected>Timeline</option>
+						} else {
+							<option value="">Timeline</option>
+						}
+						if d.Filter.Group == "source" {
+							<option value="source" selected>Group by source</option>
+						} else {
+							<option value="source">Group by source</option>
+						}
+						if d.Filter.Group == "type" {
+							<option value="type" selected>Group by type</option>
+						} else {
+							<option value="type">Group by type</option>
+						}
+					</select>
+				</div>
+			</div>
+		</div>
+		<div class="card events-filter">
 		<div class="events-filter-grid">
 			<div class="field events-filter-search">
 				<label class="field-label" for="events-search">Search</label>
@@ -151,41 +179,20 @@ templ EventsFilterForm(d EventsPageData) {
 				}
 			</div>
 		</div>
-		<div class="events-filter-meta">
-			<div class="field events-view-field">
-				<label class="field-label" for="events-group">View</label>
-				<select class="input" id="events-group" name="group">
-					if d.Filter.Group == "" {
-						<option value="" selected>Timeline</option>
-					} else {
-						<option value="">Timeline</option>
-					}
-					if d.Filter.Group == "source" {
-						<option value="source" selected>Group by source</option>
-					} else {
-						<option value="source">Group by source</option>
-					}
-					if d.Filter.Group == "type" {
-						<option value="type" selected>Group by type</option>
-					} else {
-						<option value="type">Group by type</option>
-					}
-				</select>
+		if d.Filter.IsActive() {
+			<div class="filter-chips" aria-label="Active filters">
+				for _, chip := range d.Filter.Chips() {
+					<span class="filter-chip">
+						<span class="filter-chip-k">{ chip.Label }</span>
+						<span class="filter-chip-v">{ chip.Value }</span>
+						<a class="filter-chip-remove" href={ templ.URL(chip.RemoveURL) } hx-get={ templ.URL(chip.RemoveURL) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true" aria-label={ "Remove " + chip.Label + " filter" }>&times;</a>
+					</span>
+				}
 			</div>
-			if d.Filter.IsActive() {
-				<div class="filter-chips" aria-label="Active filters">
-					for _, chip := range d.Filter.Chips() {
-						<span class="filter-chip">
-							<span class="filter-chip-k">{ chip.Label }</span>
-							<span class="filter-chip-v">{ chip.Value }</span>
-							<a class="filter-chip-remove" href={ templ.URL(chip.RemoveURL) } hx-get={ templ.URL(chip.RemoveURL) } hx-target="#events-panel" hx-swap="innerHTML" hx-push-url="true" aria-label={ "Remove " + chip.Label + " filter" }>&times;</a>
-						</span>
-					}
-				</div>
-			}
-			if d.Filter.Group != "" && d.Filter.HiddenQuery() != "" {
-				<input type="hidden" name="hide" value={ d.Filter.HiddenQuery() }/>
-			}
+		}
+		if d.Filter.Group != "" && d.Filter.HiddenQuery() != "" {
+			<input type="hidden" name="hide" value={ d.Filter.HiddenQuery() }/>
+		}
 		</div>
 	</form>
 }
@@ -242,7 +249,7 @@ templ EventsResults(d EventsPageData) {
 							<th>Title</th>
 							<th>Type</th>
 							<th>Severity</th>
-							<th>When</th>
+							<th>When<span data-local-offset></span></th>
 						</tr>
 					</thead>
 					<tbody id="events-tbody">
@@ -292,8 +299,9 @@ templ EventsResults(d EventsPageData) {
 	}
 }
 
-// EventsPanel is the HTMX fragment: filter form plus results, so chips,
-// type links, and the view control stay in sync with the URL.
+// EventsPanel is the HTMX fragment: header, view control, filter form,
+// and results, so chips, type links, and the view control stay in sync
+// with the URL.
 templ EventsPanel(d EventsPageData) {
 	@EventsFilterForm(d)
 	<div id="events-results">
@@ -304,7 +312,6 @@ templ EventsPanel(d EventsPageData) {
 // EventsPage is the full events list with search, filters, and pagination.
 templ EventsPage(d EventsPageData) {
 	@Layout("Events", d.CSRFToken, true, "events") {
-		@PageHeader("Events", "The latest events projected from ingested RawEvents.")
 		<div id="events-panel">
 			@EventsPanel(d)
 		</div>

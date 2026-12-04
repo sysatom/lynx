@@ -1253,6 +1253,13 @@ func FormatMonthDay(t time.Time) string {
 	return t.UTC().Format("01-02")
 }
 
+// FormatMonthDayTime formats a UTC timestamp as MM-DD HH:mm for compact
+// list cells. The browser rewrites it locally; the full year and zone
+// stay in the hover title.
+func FormatMonthDayTime(t time.Time) string {
+	return t.UTC().Format("01-02 15:04")
+}
+
 // FormatDateTimeAttr formats a timestamp for a <time datetime> attribute.
 func FormatDateTimeAttr(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)

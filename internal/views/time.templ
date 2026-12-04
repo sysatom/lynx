@@ -47,3 +47,9 @@ templ LocalRelative(t time.Time) {
 templ LocalDateTimeMinutes(t time.Time) {
 	<time datetime={ FormatDateTimeAttr(t) } data-local="minutes">{ FormatDateTimeMinutes(t) }</time>
 }
+
+// LocalMonthDayTime renders MM-DD HH:mm. The browser rewrites it to the
+// local timezone and puts the full year and zone in the title for hover.
+templ LocalMonthDayTime(t time.Time) {
+	<time datetime={ FormatDateTimeAttr(t) } data-local="mdhm" title={ FormatOccurred(t) }>{ FormatMonthDayTime(t) }</time>
+}
