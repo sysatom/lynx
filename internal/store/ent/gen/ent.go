@@ -19,6 +19,9 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notification"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notifychannel"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifydelivery"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifyhold"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifysetting"
 	"github.com/sysatom/lynx/internal/store/ent/gen/oauthconnection"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
@@ -93,6 +96,9 @@ func checkColumn(t, c string) error {
 			ingestheartbeat.Table: ingestheartbeat.ValidColumn,
 			notification.Table:    notification.ValidColumn,
 			notifychannel.Table:   notifychannel.ValidColumn,
+			notifydelivery.Table:  notifydelivery.ValidColumn,
+			notifyhold.Table:      notifyhold.ValidColumn,
+			notifysetting.Table:   notifysetting.ValidColumn,
 			oauthconnection.Table: oauthconnection.ValidColumn,
 			outboxmessage.Table:   outboxmessage.ValidColumn,
 			pipeline.Table:        pipeline.ValidColumn,

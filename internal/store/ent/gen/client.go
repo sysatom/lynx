@@ -21,6 +21,9 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notification"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notifychannel"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifydelivery"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifyhold"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifysetting"
 	"github.com/sysatom/lynx/internal/store/ent/gen/oauthconnection"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
@@ -49,6 +52,12 @@ type Client struct {
 	Notification *NotificationClient
 	// NotifyChannel is the client for interacting with the NotifyChannel builders.
 	NotifyChannel *NotifyChannelClient
+	// NotifyDelivery is the client for interacting with the NotifyDelivery builders.
+	NotifyDelivery *NotifyDeliveryClient
+	// NotifyHold is the client for interacting with the NotifyHold builders.
+	NotifyHold *NotifyHoldClient
+	// NotifySetting is the client for interacting with the NotifySetting builders.
+	NotifySetting *NotifySettingClient
 	// OAuthConnection is the client for interacting with the OAuthConnection builders.
 	OAuthConnection *OAuthConnectionClient
 	// OutboxMessage is the client for interacting with the OutboxMessage builders.
@@ -81,6 +90,9 @@ func (c *Client) init() {
 	c.IngestHeartbeat = NewIngestHeartbeatClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
 	c.NotifyChannel = NewNotifyChannelClient(c.config)
+	c.NotifyDelivery = NewNotifyDeliveryClient(c.config)
+	c.NotifyHold = NewNotifyHoldClient(c.config)
+	c.NotifySetting = NewNotifySettingClient(c.config)
 	c.OAuthConnection = NewOAuthConnectionClient(c.config)
 	c.OutboxMessage = NewOutboxMessageClient(c.config)
 	c.Pipeline = NewPipelineClient(c.config)
@@ -187,6 +199,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		IngestHeartbeat: NewIngestHeartbeatClient(cfg),
 		Notification:    NewNotificationClient(cfg),
 		NotifyChannel:   NewNotifyChannelClient(cfg),
+		NotifyDelivery:  NewNotifyDeliveryClient(cfg),
+		NotifyHold:      NewNotifyHoldClient(cfg),
+		NotifySetting:   NewNotifySettingClient(cfg),
 		OAuthConnection: NewOAuthConnectionClient(cfg),
 		OutboxMessage:   NewOutboxMessageClient(cfg),
 		Pipeline:        NewPipelineClient(cfg),
@@ -220,6 +235,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		IngestHeartbeat: NewIngestHeartbeatClient(cfg),
 		Notification:    NewNotificationClient(cfg),
 		NotifyChannel:   NewNotifyChannelClient(cfg),
+		NotifyDelivery:  NewNotifyDeliveryClient(cfg),
+		NotifyHold:      NewNotifyHoldClient(cfg),
+		NotifySetting:   NewNotifySettingClient(cfg),
 		OAuthConnection: NewOAuthConnectionClient(cfg),
 		OutboxMessage:   NewOutboxMessageClient(cfg),
 		Pipeline:        NewPipelineClient(cfg),
@@ -257,8 +275,9 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIToken, c.ConnectorState, c.Event, c.EventRollup, c.IngestHeartbeat,
-		c.Notification, c.NotifyChannel, c.OAuthConnection, c.OutboxMessage,
-		c.Pipeline, c.PipelineRun, c.RawEvent, c.Session, c.User,
+		c.Notification, c.NotifyChannel, c.NotifyDelivery, c.NotifyHold,
+		c.NotifySetting, c.OAuthConnection, c.OutboxMessage, c.Pipeline, c.PipelineRun,
+		c.RawEvent, c.Session, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -269,8 +288,9 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIToken, c.ConnectorState, c.Event, c.EventRollup, c.IngestHeartbeat,
-		c.Notification, c.NotifyChannel, c.OAuthConnection, c.OutboxMessage,
-		c.Pipeline, c.PipelineRun, c.RawEvent, c.Session, c.User,
+		c.Notification, c.NotifyChannel, c.NotifyDelivery, c.NotifyHold,
+		c.NotifySetting, c.OAuthConnection, c.OutboxMessage, c.Pipeline, c.PipelineRun,
+		c.RawEvent, c.Session, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -293,6 +313,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Notification.mutate(ctx, m)
 	case *NotifyChannelMutation:
 		return c.NotifyChannel.mutate(ctx, m)
+	case *NotifyDeliveryMutation:
+		return c.NotifyDelivery.mutate(ctx, m)
+	case *NotifyHoldMutation:
+		return c.NotifyHold.mutate(ctx, m)
+	case *NotifySettingMutation:
+		return c.NotifySetting.mutate(ctx, m)
 	case *OAuthConnectionMutation:
 		return c.OAuthConnection.mutate(ctx, m)
 	case *OutboxMessageMutation:
@@ -1243,6 +1269,405 @@ func (c *NotifyChannelClient) mutate(ctx context.Context, m *NotifyChannelMutati
 	}
 }
 
+// NotifyDeliveryClient is a client for the NotifyDelivery schema.
+type NotifyDeliveryClient struct {
+	config
+}
+
+// NewNotifyDeliveryClient returns a client for the NotifyDelivery from the given config.
+func NewNotifyDeliveryClient(c config) *NotifyDeliveryClient {
+	return &NotifyDeliveryClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `notifydelivery.Hooks(f(g(h())))`.
+func (c *NotifyDeliveryClient) Use(hooks ...Hook) {
+	c.hooks.NotifyDelivery = append(c.hooks.NotifyDelivery, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `notifydelivery.Intercept(f(g(h())))`.
+func (c *NotifyDeliveryClient) Intercept(interceptors ...Interceptor) {
+	c.inters.NotifyDelivery = append(c.inters.NotifyDelivery, interceptors...)
+}
+
+// Create returns a builder for creating a NotifyDelivery entity.
+func (c *NotifyDeliveryClient) Create() *NotifyDeliveryCreate {
+	mutation := newNotifyDeliveryMutation(c.config, OpCreate)
+	return &NotifyDeliveryCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of NotifyDelivery entities.
+func (c *NotifyDeliveryClient) CreateBulk(builders ...*NotifyDeliveryCreate) *NotifyDeliveryCreateBulk {
+	return &NotifyDeliveryCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NotifyDeliveryClient) MapCreateBulk(slice any, setFunc func(*NotifyDeliveryCreate, int)) *NotifyDeliveryCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NotifyDeliveryCreateBulk{err: fmt.Errorf("calling to NotifyDeliveryClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NotifyDeliveryCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NotifyDeliveryCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for NotifyDelivery.
+func (c *NotifyDeliveryClient) Update() *NotifyDeliveryUpdate {
+	mutation := newNotifyDeliveryMutation(c.config, OpUpdate)
+	return &NotifyDeliveryUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NotifyDeliveryClient) UpdateOne(_m *NotifyDelivery) *NotifyDeliveryUpdateOne {
+	mutation := newNotifyDeliveryMutation(c.config, OpUpdateOne, withNotifyDelivery(_m))
+	return &NotifyDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NotifyDeliveryClient) UpdateOneID(id string) *NotifyDeliveryUpdateOne {
+	mutation := newNotifyDeliveryMutation(c.config, OpUpdateOne, withNotifyDeliveryID(id))
+	return &NotifyDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for NotifyDelivery.
+func (c *NotifyDeliveryClient) Delete() *NotifyDeliveryDelete {
+	mutation := newNotifyDeliveryMutation(c.config, OpDelete)
+	return &NotifyDeliveryDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NotifyDeliveryClient) DeleteOne(_m *NotifyDelivery) *NotifyDeliveryDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NotifyDeliveryClient) DeleteOneID(id string) *NotifyDeliveryDeleteOne {
+	builder := c.Delete().Where(notifydelivery.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NotifyDeliveryDeleteOne{builder}
+}
+
+// Query returns a query builder for NotifyDelivery.
+func (c *NotifyDeliveryClient) Query() *NotifyDeliveryQuery {
+	return &NotifyDeliveryQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNotifyDelivery},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a NotifyDelivery entity by its id.
+func (c *NotifyDeliveryClient) Get(ctx context.Context, id string) (*NotifyDelivery, error) {
+	return c.Query().Where(notifydelivery.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NotifyDeliveryClient) GetX(ctx context.Context, id string) *NotifyDelivery {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *NotifyDeliveryClient) Hooks() []Hook {
+	return c.hooks.NotifyDelivery
+}
+
+// Interceptors returns the client interceptors.
+func (c *NotifyDeliveryClient) Interceptors() []Interceptor {
+	return c.inters.NotifyDelivery
+}
+
+func (c *NotifyDeliveryClient) mutate(ctx context.Context, m *NotifyDeliveryMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NotifyDeliveryCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NotifyDeliveryUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NotifyDeliveryUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NotifyDeliveryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("gen: unknown NotifyDelivery mutation op: %q", m.Op())
+	}
+}
+
+// NotifyHoldClient is a client for the NotifyHold schema.
+type NotifyHoldClient struct {
+	config
+}
+
+// NewNotifyHoldClient returns a client for the NotifyHold from the given config.
+func NewNotifyHoldClient(c config) *NotifyHoldClient {
+	return &NotifyHoldClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `notifyhold.Hooks(f(g(h())))`.
+func (c *NotifyHoldClient) Use(hooks ...Hook) {
+	c.hooks.NotifyHold = append(c.hooks.NotifyHold, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `notifyhold.Intercept(f(g(h())))`.
+func (c *NotifyHoldClient) Intercept(interceptors ...Interceptor) {
+	c.inters.NotifyHold = append(c.inters.NotifyHold, interceptors...)
+}
+
+// Create returns a builder for creating a NotifyHold entity.
+func (c *NotifyHoldClient) Create() *NotifyHoldCreate {
+	mutation := newNotifyHoldMutation(c.config, OpCreate)
+	return &NotifyHoldCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of NotifyHold entities.
+func (c *NotifyHoldClient) CreateBulk(builders ...*NotifyHoldCreate) *NotifyHoldCreateBulk {
+	return &NotifyHoldCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NotifyHoldClient) MapCreateBulk(slice any, setFunc func(*NotifyHoldCreate, int)) *NotifyHoldCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NotifyHoldCreateBulk{err: fmt.Errorf("calling to NotifyHoldClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NotifyHoldCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NotifyHoldCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for NotifyHold.
+func (c *NotifyHoldClient) Update() *NotifyHoldUpdate {
+	mutation := newNotifyHoldMutation(c.config, OpUpdate)
+	return &NotifyHoldUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NotifyHoldClient) UpdateOne(_m *NotifyHold) *NotifyHoldUpdateOne {
+	mutation := newNotifyHoldMutation(c.config, OpUpdateOne, withNotifyHold(_m))
+	return &NotifyHoldUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NotifyHoldClient) UpdateOneID(id string) *NotifyHoldUpdateOne {
+	mutation := newNotifyHoldMutation(c.config, OpUpdateOne, withNotifyHoldID(id))
+	return &NotifyHoldUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for NotifyHold.
+func (c *NotifyHoldClient) Delete() *NotifyHoldDelete {
+	mutation := newNotifyHoldMutation(c.config, OpDelete)
+	return &NotifyHoldDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NotifyHoldClient) DeleteOne(_m *NotifyHold) *NotifyHoldDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NotifyHoldClient) DeleteOneID(id string) *NotifyHoldDeleteOne {
+	builder := c.Delete().Where(notifyhold.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NotifyHoldDeleteOne{builder}
+}
+
+// Query returns a query builder for NotifyHold.
+func (c *NotifyHoldClient) Query() *NotifyHoldQuery {
+	return &NotifyHoldQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNotifyHold},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a NotifyHold entity by its id.
+func (c *NotifyHoldClient) Get(ctx context.Context, id string) (*NotifyHold, error) {
+	return c.Query().Where(notifyhold.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NotifyHoldClient) GetX(ctx context.Context, id string) *NotifyHold {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *NotifyHoldClient) Hooks() []Hook {
+	return c.hooks.NotifyHold
+}
+
+// Interceptors returns the client interceptors.
+func (c *NotifyHoldClient) Interceptors() []Interceptor {
+	return c.inters.NotifyHold
+}
+
+func (c *NotifyHoldClient) mutate(ctx context.Context, m *NotifyHoldMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NotifyHoldCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NotifyHoldUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NotifyHoldUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NotifyHoldDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("gen: unknown NotifyHold mutation op: %q", m.Op())
+	}
+}
+
+// NotifySettingClient is a client for the NotifySetting schema.
+type NotifySettingClient struct {
+	config
+}
+
+// NewNotifySettingClient returns a client for the NotifySetting from the given config.
+func NewNotifySettingClient(c config) *NotifySettingClient {
+	return &NotifySettingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `notifysetting.Hooks(f(g(h())))`.
+func (c *NotifySettingClient) Use(hooks ...Hook) {
+	c.hooks.NotifySetting = append(c.hooks.NotifySetting, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `notifysetting.Intercept(f(g(h())))`.
+func (c *NotifySettingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.NotifySetting = append(c.inters.NotifySetting, interceptors...)
+}
+
+// Create returns a builder for creating a NotifySetting entity.
+func (c *NotifySettingClient) Create() *NotifySettingCreate {
+	mutation := newNotifySettingMutation(c.config, OpCreate)
+	return &NotifySettingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of NotifySetting entities.
+func (c *NotifySettingClient) CreateBulk(builders ...*NotifySettingCreate) *NotifySettingCreateBulk {
+	return &NotifySettingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *NotifySettingClient) MapCreateBulk(slice any, setFunc func(*NotifySettingCreate, int)) *NotifySettingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &NotifySettingCreateBulk{err: fmt.Errorf("calling to NotifySettingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*NotifySettingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &NotifySettingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for NotifySetting.
+func (c *NotifySettingClient) Update() *NotifySettingUpdate {
+	mutation := newNotifySettingMutation(c.config, OpUpdate)
+	return &NotifySettingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *NotifySettingClient) UpdateOne(_m *NotifySetting) *NotifySettingUpdateOne {
+	mutation := newNotifySettingMutation(c.config, OpUpdateOne, withNotifySetting(_m))
+	return &NotifySettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *NotifySettingClient) UpdateOneID(id string) *NotifySettingUpdateOne {
+	mutation := newNotifySettingMutation(c.config, OpUpdateOne, withNotifySettingID(id))
+	return &NotifySettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for NotifySetting.
+func (c *NotifySettingClient) Delete() *NotifySettingDelete {
+	mutation := newNotifySettingMutation(c.config, OpDelete)
+	return &NotifySettingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *NotifySettingClient) DeleteOne(_m *NotifySetting) *NotifySettingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *NotifySettingClient) DeleteOneID(id string) *NotifySettingDeleteOne {
+	builder := c.Delete().Where(notifysetting.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &NotifySettingDeleteOne{builder}
+}
+
+// Query returns a query builder for NotifySetting.
+func (c *NotifySettingClient) Query() *NotifySettingQuery {
+	return &NotifySettingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeNotifySetting},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a NotifySetting entity by its id.
+func (c *NotifySettingClient) Get(ctx context.Context, id string) (*NotifySetting, error) {
+	return c.Query().Where(notifysetting.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *NotifySettingClient) GetX(ctx context.Context, id string) *NotifySetting {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *NotifySettingClient) Hooks() []Hook {
+	return c.hooks.NotifySetting
+}
+
+// Interceptors returns the client interceptors.
+func (c *NotifySettingClient) Interceptors() []Interceptor {
+	return c.inters.NotifySetting
+}
+
+func (c *NotifySettingClient) mutate(ctx context.Context, m *NotifySettingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&NotifySettingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&NotifySettingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&NotifySettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&NotifySettingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("gen: unknown NotifySetting mutation op: %q", m.Op())
+	}
+}
+
 // OAuthConnectionClient is a client for the OAuthConnection schema.
 type OAuthConnectionClient struct {
 	config
@@ -2178,12 +2603,12 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 type (
 	hooks struct {
 		APIToken, ConnectorState, Event, EventRollup, IngestHeartbeat, Notification,
-		NotifyChannel, OAuthConnection, OutboxMessage, Pipeline, PipelineRun, RawEvent,
-		Session, User []ent.Hook
+		NotifyChannel, NotifyDelivery, NotifyHold, NotifySetting, OAuthConnection,
+		OutboxMessage, Pipeline, PipelineRun, RawEvent, Session, User []ent.Hook
 	}
 	inters struct {
 		APIToken, ConnectorState, Event, EventRollup, IngestHeartbeat, Notification,
-		NotifyChannel, OAuthConnection, OutboxMessage, Pipeline, PipelineRun, RawEvent,
-		Session, User []ent.Interceptor
+		NotifyChannel, NotifyDelivery, NotifyHold, NotifySetting, OAuthConnection,
+		OutboxMessage, Pipeline, PipelineRun, RawEvent, Session, User []ent.Interceptor
 	}
 )

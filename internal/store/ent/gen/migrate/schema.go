@@ -149,6 +149,77 @@ var (
 		Columns:    NotifyChannelsColumns,
 		PrimaryKey: []*schema.Column{NotifyChannelsColumns[0]},
 	}
+	// NotifyDeliveriesColumns holds the columns for the "notify_deliveries" table.
+	NotifyDeliveriesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "channel_id", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString},
+		{Name: "sent_at", Type: field.TypeTime},
+	}
+	// NotifyDeliveriesTable holds the schema information for the "notify_deliveries" table.
+	NotifyDeliveriesTable = &schema.Table{
+		Name:       "notify_deliveries",
+		Columns:    NotifyDeliveriesColumns,
+		PrimaryKey: []*schema.Column{NotifyDeliveriesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "notifydelivery_channel_id_title_sent_at",
+				Unique:  false,
+				Columns: []*schema.Column{NotifyDeliveriesColumns[1], NotifyDeliveriesColumns[2], NotifyDeliveriesColumns[3]},
+			},
+			{
+				Name:    "notifydelivery_sent_at",
+				Unique:  false,
+				Columns: []*schema.Column{NotifyDeliveriesColumns[3]},
+			},
+		},
+	}
+	// NotifyHoldsColumns holds the columns for the "notify_holds" table.
+	NotifyHoldsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "channel_id", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString},
+		{Name: "body", Type: field.TypeString, Default: ""},
+		{Name: "reason", Type: field.TypeString},
+		{Name: "group_key", Type: field.TypeString},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// NotifyHoldsTable holds the schema information for the "notify_holds" table.
+	NotifyHoldsTable = &schema.Table{
+		Name:       "notify_holds",
+		Columns:    NotifyHoldsColumns,
+		PrimaryKey: []*schema.Column{NotifyHoldsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "notifyhold_reason_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{NotifyHoldsColumns[4], NotifyHoldsColumns[6]},
+			},
+			{
+				Name:    "notifyhold_channel_id_group_key",
+				Unique:  false,
+				Columns: []*schema.Column{NotifyHoldsColumns[1], NotifyHoldsColumns[5]},
+			},
+		},
+	}
+	// NotifySettingsColumns holds the columns for the "notify_settings" table.
+	NotifySettingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "quiet_enabled", Type: field.TypeBool, Default: false},
+		{Name: "quiet_start", Type: field.TypeString, Default: "22:00"},
+		{Name: "quiet_end", Type: field.TypeString, Default: "07:00"},
+		{Name: "timezone", Type: field.TypeString, Default: "UTC"},
+		{Name: "storm_enabled", Type: field.TypeBool, Default: true},
+		{Name: "storm_window_sec", Type: field.TypeInt, Default: 60},
+		{Name: "storm_max", Type: field.TypeInt, Default: 1},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// NotifySettingsTable holds the schema information for the "notify_settings" table.
+	NotifySettingsTable = &schema.Table{
+		Name:       "notify_settings",
+		Columns:    NotifySettingsColumns,
+		PrimaryKey: []*schema.Column{NotifySettingsColumns[0]},
+	}
 	// OauthConnectionsColumns holds the columns for the "oauth_connections" table.
 	OauthConnectionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -311,6 +382,9 @@ var (
 		IngestHeartbeatsTable,
 		NotificationsTable,
 		NotifyChannelsTable,
+		NotifyDeliveriesTable,
+		NotifyHoldsTable,
+		NotifySettingsTable,
 		OauthConnectionsTable,
 		OutboxMessagesTable,
 		PipelinesTable,
@@ -342,6 +416,15 @@ func init() {
 	}
 	NotifyChannelsTable.Annotation = &entsql.Annotation{
 		Table: "notify_channels",
+	}
+	NotifyDeliveriesTable.Annotation = &entsql.Annotation{
+		Table: "notify_deliveries",
+	}
+	NotifyHoldsTable.Annotation = &entsql.Annotation{
+		Table: "notify_holds",
+	}
+	NotifySettingsTable.Annotation = &entsql.Annotation{
+		Table: "notify_settings",
 	}
 	OauthConnectionsTable.Annotation = &entsql.Annotation{
 		Table: "oauth_connections",

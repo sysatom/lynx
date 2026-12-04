@@ -26,6 +26,12 @@ type Tx struct {
 	Notification *NotificationClient
 	// NotifyChannel is the client for interacting with the NotifyChannel builders.
 	NotifyChannel *NotifyChannelClient
+	// NotifyDelivery is the client for interacting with the NotifyDelivery builders.
+	NotifyDelivery *NotifyDeliveryClient
+	// NotifyHold is the client for interacting with the NotifyHold builders.
+	NotifyHold *NotifyHoldClient
+	// NotifySetting is the client for interacting with the NotifySetting builders.
+	NotifySetting *NotifySettingClient
 	// OAuthConnection is the client for interacting with the OAuthConnection builders.
 	OAuthConnection *OAuthConnectionClient
 	// OutboxMessage is the client for interacting with the OutboxMessage builders.
@@ -178,6 +184,9 @@ func (tx *Tx) init() {
 	tx.IngestHeartbeat = NewIngestHeartbeatClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
 	tx.NotifyChannel = NewNotifyChannelClient(tx.config)
+	tx.NotifyDelivery = NewNotifyDeliveryClient(tx.config)
+	tx.NotifyHold = NewNotifyHoldClient(tx.config)
+	tx.NotifySetting = NewNotifySettingClient(tx.config)
 	tx.OAuthConnection = NewOAuthConnectionClient(tx.config)
 	tx.OutboxMessage = NewOutboxMessageClient(tx.config)
 	tx.Pipeline = NewPipelineClient(tx.config)

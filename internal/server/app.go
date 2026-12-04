@@ -90,7 +90,7 @@ func New(cfg config.Config) (*App, error) {
 			})
 		}
 		return out, nil
-	})
+	}).WithGovernance(st, st)
 	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration()).WithCatalog(catalog)
 	worker, err := NewOutboxWorker(rdb, ev, runner, outbox)
 	if err != nil {
@@ -147,6 +147,7 @@ func (a *App) Listen() error {
 	}()
 	go a.connRun.Run(ctx)
 	go a.retentionLoop(ctx)
+	go a.notifyFlushLoop(ctx)
 	flog.Module("server").Info().Msgf("lynx listening on %s (LAN; do not expose to the public Internet without a TLS reverse proxy)", a.cfg.Listen)
 	return a.fiber.Listen(a.cfg.Listen)
 }
@@ -183,6 +184,21 @@ func (a *App) Shutdown() {
 	}
 	if err := a.rdb.Close(); err != nil {
 		flog.Module("server").Error().Err(err).Msg("close redis")
+	}
+}
+
+func (a *App) notifyFlushLoop(ctx context.Context) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := a.notify.Flush(ctx, time.Now().UTC()); err != nil && ctx.Err() == nil {
+				flog.Module("notify").Error().Err(err).Msg("notify digest flush")
+			}
+		}
 	}
 }
 

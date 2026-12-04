@@ -380,6 +380,64 @@ func (a *App) handleTestNotifyChannel(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"ok": true})
 }
 
+func (a *App) handleGetNotifySettings(c fiber.Ctx) error {
+	settings, err := a.store.GetNotifySettings(c.Context())
+	if err != nil {
+		return err
+	}
+	held, err := a.store.CountNotifyHolds(c.Context())
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{
+		"settings": fiber.Map{
+			"quiet_enabled":    settings.QuietEnabled,
+			"quiet_start":      settings.QuietStart,
+			"quiet_end":        settings.QuietEnd,
+			"timezone":         settings.Timezone,
+			"storm_enabled":    settings.StormEnabled,
+			"storm_window_sec": settings.StormWindowSec,
+			"storm_max":        settings.StormMax,
+		},
+		"held_count": held,
+	})
+}
+
+func (a *App) handleSaveNotifySettings(c fiber.Ctx) error {
+	var body struct {
+		QuietEnabled   bool   `json:"quiet_enabled"`
+		QuietStart     string `json:"quiet_start"`
+		QuietEnd       string `json:"quiet_end"`
+		Timezone       string `json:"timezone"`
+		StormEnabled   bool   `json:"storm_enabled"`
+		StormWindowSec int    `json:"storm_window_sec"`
+		StormMax       int    `json:"storm_max"`
+	}
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	settings := notify.Settings{
+		QuietEnabled:   body.QuietEnabled,
+		QuietStart:     body.QuietStart,
+		QuietEnd:       body.QuietEnd,
+		Timezone:       body.Timezone,
+		StormEnabled:   body.StormEnabled,
+		StormWindowSec: body.StormWindowSec,
+		StormMax:       body.StormMax,
+	}
+	if err := settings.Validate(); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if err := a.store.SaveNotifySettings(c.Context(), settings); err != nil {
+		return err
+	}
+	flog.Module("server").Info().
+		Bool("quiet_enabled", settings.QuietEnabled).
+		Bool("storm_enabled", settings.StormEnabled).
+		Msg("notify settings saved")
+	return c.JSON(fiber.Map{"ok": true})
+}
+
 func (a *App) handleTestSavedNotifyChannel(c fiber.Ctx) error {
 	id := c.Params("id")
 	existing, err := a.store.GetNotifyChannel(c.Context(), id)

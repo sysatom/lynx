@@ -27,6 +27,15 @@ type Notification func(*sql.Selector)
 // NotifyChannel is the predicate function for notifychannel builders.
 type NotifyChannel func(*sql.Selector)
 
+// NotifyDelivery is the predicate function for notifydelivery builders.
+type NotifyDelivery func(*sql.Selector)
+
+// NotifyHold is the predicate function for notifyhold builders.
+type NotifyHold func(*sql.Selector)
+
+// NotifySetting is the predicate function for notifysetting builders.
+type NotifySetting func(*sql.Selector)
+
 // OAuthConnection is the predicate function for oauthconnection builders.
 type OAuthConnection func(*sql.Selector)
 

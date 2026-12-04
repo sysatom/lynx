@@ -370,6 +370,49 @@ a:hover {
   max-width: 40rem;
 }
 
+.notify-settings-form {
+  max-width: 36rem;
+  padding: 14px 16px 16px;
+}
+
+.notify-settings-scope {
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+
+.notify-settings-primary .check,
+.notify-settings-secondary .check {
+  margin-top: 0;
+}
+
+.notify-settings-form .field-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.notify-settings-form .field-row-narrow {
+  grid-template-columns: repeat(2, minmax(7rem, 10rem));
+}
+
+.notify-settings-secondary {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--lynx-border);
+}
+
+.notify-settings-form > .btn {
+  margin-top: 14px;
+}
+
+@media (max-width: 40rem) {
+  .notify-settings-form .field-row,
+  .notify-settings-form .field-row-narrow {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .about-card p {
   margin: 0 0 12px;
 }

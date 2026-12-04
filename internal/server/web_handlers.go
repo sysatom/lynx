@@ -333,11 +333,29 @@ func (a *App) handleNotificationsPage(c fiber.Ctx) error {
 			HasPassword: views.NotifyChannelHasPassword(ch.Kind, ch.Config),
 		})
 	}
+	settings, err := a.store.GetNotifySettings(c.Context())
+	if err != nil {
+		return err
+	}
+	held, err := a.store.CountNotifyHolds(c.Context())
+	if err != nil {
+		return err
+	}
 	return a.render(c, views.NotificationsPage(views.NotificationsPageData{
 		CSRFToken:   csrfFromLocals(c),
 		Channels:    channelRows,
 		Rows:        rows,
 		UnreadCount: unread,
+		Settings: views.NotifySettingsView{
+			QuietEnabled:   settings.QuietEnabled,
+			QuietStart:     settings.QuietStart,
+			QuietEnd:       settings.QuietEnd,
+			Timezone:       settings.Timezone,
+			StormEnabled:   settings.StormEnabled,
+			StormWindowSec: settings.StormWindowSec,
+			StormMax:       settings.StormMax,
+			HeldCount:      held,
+		},
 	}))
 }
 

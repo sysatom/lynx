@@ -41,6 +41,8 @@ func (a *App) routes() {
 	api.Get("/notifications", a.requireSession, a.handleNotificationsAPI)
 	api.Post("/notifications/read-all", a.requireSession, a.requireCSRF, a.handleMarkAllNotificationsRead)
 	api.Post("/notifications/:id/read", a.requireSession, a.requireCSRF, a.handleMarkNotificationRead)
+	api.Get("/notify/settings", a.requireSession, a.handleGetNotifySettings)
+	api.Post("/notify/settings", a.requireSession, a.requireCSRF, a.handleSaveNotifySettings)
 	api.Get("/notify/channels", a.requireSession, a.handleListNotifyChannels)
 	api.Post("/notify/channels", a.requireSession, a.requireCSRF, a.handleSaveNotifyChannel)
 	api.Post("/notify/channels/test", a.requireSession, a.requireCSRF, a.handleTestNotifyChannel)

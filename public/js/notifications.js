@@ -353,7 +353,45 @@ async function lynxMarkAllNotificationsRead(btn) {
     .forEach((item) => lynxApplyNotificationRead(item));
 }
 
+async function lynxSaveNotifySettings(event) {
+  event.preventDefault();
+  const errorBox = document.getElementById('notify-settings-error');
+  const okBox = document.getElementById('notify-settings-ok');
+  const submit = document.getElementById('notify-settings-submit');
+  errorBox.hidden = true;
+  okBox.hidden = true;
+  const body = {
+    quiet_enabled: document.getElementById('notify-quiet-enabled').checked,
+    quiet_start: document.getElementById('notify-quiet-start').value,
+    quiet_end: document.getElementById('notify-quiet-end').value,
+    timezone: document.getElementById('notify-timezone').value.trim(),
+    storm_enabled: document.getElementById('notify-storm-enabled').checked,
+    storm_window_sec: Number(document.getElementById('notify-storm-window').value),
+    storm_max: Number(document.getElementById('notify-storm-max').value),
+  };
+  submit.disabled = true;
+  submit.textContent = 'Saving...';
+  try {
+    await lynxNotifyRequest('/api/v1/notify/settings', {
+      method: 'POST',
+      headers: lynxNotifyJSONHeaders(),
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    submit.disabled = false;
+    submit.textContent = 'Save';
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+    return false;
+  }
+  submit.disabled = false;
+  submit.textContent = 'Save';
+  okBox.hidden = false;
+  return false;
+}
+
 Object.assign(window, {
+  lynxSaveNotifySettings,
   lynxOpenCreateChannel,
   lynxCloseChannelDialog,
   lynxEditChannel,

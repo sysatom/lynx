@@ -18,6 +18,9 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notification"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notifychannel"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifydelivery"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifyhold"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifysetting"
 	"github.com/sysatom/lynx/internal/store/ent/gen/oauthconnection"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
@@ -44,6 +47,9 @@ const (
 	TypeIngestHeartbeat = "IngestHeartbeat"
 	TypeNotification    = "Notification"
 	TypeNotifyChannel   = "NotifyChannel"
+	TypeNotifyDelivery  = "NotifyDelivery"
+	TypeNotifyHold      = "NotifyHold"
+	TypeNotifySetting   = "NotifySetting"
 	TypeOAuthConnection = "OAuthConnection"
 	TypeOutboxMessage   = "OutboxMessage"
 	TypePipeline        = "Pipeline"
@@ -3987,6 +3993,1827 @@ func (m *NotifyChannelMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *NotifyChannelMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown NotifyChannel edge %s", name)
+}
+
+// NotifyDeliveryMutation represents an operation that mutates the NotifyDelivery nodes in the graph.
+type NotifyDeliveryMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	channel_id    *string
+	title         *string
+	sent_at       *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*NotifyDelivery, error)
+	predicates    []predicate.NotifyDelivery
+}
+
+var _ ent.Mutation = (*NotifyDeliveryMutation)(nil)
+
+// notifydeliveryOption allows management of the mutation configuration using functional options.
+type notifydeliveryOption func(*NotifyDeliveryMutation)
+
+// newNotifyDeliveryMutation creates new mutation for the NotifyDelivery entity.
+func newNotifyDeliveryMutation(c config, op Op, opts ...notifydeliveryOption) *NotifyDeliveryMutation {
+	m := &NotifyDeliveryMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeNotifyDelivery,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withNotifyDeliveryID sets the ID field of the mutation.
+func withNotifyDeliveryID(id string) notifydeliveryOption {
+	return func(m *NotifyDeliveryMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *NotifyDelivery
+		)
+		m.oldValue = func(ctx context.Context) (*NotifyDelivery, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().NotifyDelivery.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withNotifyDelivery sets the old NotifyDelivery of the mutation.
+func withNotifyDelivery(node *NotifyDelivery) notifydeliveryOption {
+	return func(m *NotifyDeliveryMutation) {
+		m.oldValue = func(context.Context) (*NotifyDelivery, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m NotifyDeliveryMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m NotifyDeliveryMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("gen: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of NotifyDelivery entities.
+func (m *NotifyDeliveryMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *NotifyDeliveryMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *NotifyDeliveryMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().NotifyDelivery.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetChannelID sets the "channel_id" field.
+func (m *NotifyDeliveryMutation) SetChannelID(s string) {
+	m.channel_id = &s
+}
+
+// ChannelID returns the value of the "channel_id" field in the mutation.
+func (m *NotifyDeliveryMutation) ChannelID() (r string, exists bool) {
+	v := m.channel_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChannelID returns the old "channel_id" field's value of the NotifyDelivery entity.
+// If the NotifyDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyDeliveryMutation) OldChannelID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChannelID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChannelID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChannelID: %w", err)
+	}
+	return oldValue.ChannelID, nil
+}
+
+// ResetChannelID resets all changes to the "channel_id" field.
+func (m *NotifyDeliveryMutation) ResetChannelID() {
+	m.channel_id = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *NotifyDeliveryMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *NotifyDeliveryMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the NotifyDelivery entity.
+// If the NotifyDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyDeliveryMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *NotifyDeliveryMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetSentAt sets the "sent_at" field.
+func (m *NotifyDeliveryMutation) SetSentAt(t time.Time) {
+	m.sent_at = &t
+}
+
+// SentAt returns the value of the "sent_at" field in the mutation.
+func (m *NotifyDeliveryMutation) SentAt() (r time.Time, exists bool) {
+	v := m.sent_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSentAt returns the old "sent_at" field's value of the NotifyDelivery entity.
+// If the NotifyDelivery object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyDeliveryMutation) OldSentAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSentAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSentAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSentAt: %w", err)
+	}
+	return oldValue.SentAt, nil
+}
+
+// ResetSentAt resets all changes to the "sent_at" field.
+func (m *NotifyDeliveryMutation) ResetSentAt() {
+	m.sent_at = nil
+}
+
+// Where appends a list predicates to the NotifyDeliveryMutation builder.
+func (m *NotifyDeliveryMutation) Where(ps ...predicate.NotifyDelivery) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the NotifyDeliveryMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *NotifyDeliveryMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.NotifyDelivery, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *NotifyDeliveryMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *NotifyDeliveryMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (NotifyDelivery).
+func (m *NotifyDeliveryMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *NotifyDeliveryMutation) Fields() []string {
+	fields := make([]string, 0, 3)
+	if m.channel_id != nil {
+		fields = append(fields, notifydelivery.FieldChannelID)
+	}
+	if m.title != nil {
+		fields = append(fields, notifydelivery.FieldTitle)
+	}
+	if m.sent_at != nil {
+		fields = append(fields, notifydelivery.FieldSentAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *NotifyDeliveryMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case notifydelivery.FieldChannelID:
+		return m.ChannelID()
+	case notifydelivery.FieldTitle:
+		return m.Title()
+	case notifydelivery.FieldSentAt:
+		return m.SentAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *NotifyDeliveryMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case notifydelivery.FieldChannelID:
+		return m.OldChannelID(ctx)
+	case notifydelivery.FieldTitle:
+		return m.OldTitle(ctx)
+	case notifydelivery.FieldSentAt:
+		return m.OldSentAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown NotifyDelivery field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NotifyDeliveryMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case notifydelivery.FieldChannelID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChannelID(v)
+		return nil
+	case notifydelivery.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case notifydelivery.FieldSentAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSentAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown NotifyDelivery field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *NotifyDeliveryMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *NotifyDeliveryMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NotifyDeliveryMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown NotifyDelivery numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *NotifyDeliveryMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *NotifyDeliveryMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *NotifyDeliveryMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown NotifyDelivery nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *NotifyDeliveryMutation) ResetField(name string) error {
+	switch name {
+	case notifydelivery.FieldChannelID:
+		m.ResetChannelID()
+		return nil
+	case notifydelivery.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case notifydelivery.FieldSentAt:
+		m.ResetSentAt()
+		return nil
+	}
+	return fmt.Errorf("unknown NotifyDelivery field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *NotifyDeliveryMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *NotifyDeliveryMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *NotifyDeliveryMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *NotifyDeliveryMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *NotifyDeliveryMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *NotifyDeliveryMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *NotifyDeliveryMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown NotifyDelivery unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *NotifyDeliveryMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown NotifyDelivery edge %s", name)
+}
+
+// NotifyHoldMutation represents an operation that mutates the NotifyHold nodes in the graph.
+type NotifyHoldMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *string
+	channel_id    *string
+	title         *string
+	body          *string
+	reason        *string
+	group_key     *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*NotifyHold, error)
+	predicates    []predicate.NotifyHold
+}
+
+var _ ent.Mutation = (*NotifyHoldMutation)(nil)
+
+// notifyholdOption allows management of the mutation configuration using functional options.
+type notifyholdOption func(*NotifyHoldMutation)
+
+// newNotifyHoldMutation creates new mutation for the NotifyHold entity.
+func newNotifyHoldMutation(c config, op Op, opts ...notifyholdOption) *NotifyHoldMutation {
+	m := &NotifyHoldMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeNotifyHold,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withNotifyHoldID sets the ID field of the mutation.
+func withNotifyHoldID(id string) notifyholdOption {
+	return func(m *NotifyHoldMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *NotifyHold
+		)
+		m.oldValue = func(ctx context.Context) (*NotifyHold, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().NotifyHold.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withNotifyHold sets the old NotifyHold of the mutation.
+func withNotifyHold(node *NotifyHold) notifyholdOption {
+	return func(m *NotifyHoldMutation) {
+		m.oldValue = func(context.Context) (*NotifyHold, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m NotifyHoldMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m NotifyHoldMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("gen: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of NotifyHold entities.
+func (m *NotifyHoldMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *NotifyHoldMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *NotifyHoldMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().NotifyHold.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetChannelID sets the "channel_id" field.
+func (m *NotifyHoldMutation) SetChannelID(s string) {
+	m.channel_id = &s
+}
+
+// ChannelID returns the value of the "channel_id" field in the mutation.
+func (m *NotifyHoldMutation) ChannelID() (r string, exists bool) {
+	v := m.channel_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChannelID returns the old "channel_id" field's value of the NotifyHold entity.
+// If the NotifyHold object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyHoldMutation) OldChannelID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChannelID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChannelID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChannelID: %w", err)
+	}
+	return oldValue.ChannelID, nil
+}
+
+// ResetChannelID resets all changes to the "channel_id" field.
+func (m *NotifyHoldMutation) ResetChannelID() {
+	m.channel_id = nil
+}
+
+// SetTitle sets the "title" field.
+func (m *NotifyHoldMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *NotifyHoldMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the NotifyHold entity.
+// If the NotifyHold object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyHoldMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *NotifyHoldMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetBody sets the "body" field.
+func (m *NotifyHoldMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *NotifyHoldMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the NotifyHold entity.
+// If the NotifyHold object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyHoldMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *NotifyHoldMutation) ResetBody() {
+	m.body = nil
+}
+
+// SetReason sets the "reason" field.
+func (m *NotifyHoldMutation) SetReason(s string) {
+	m.reason = &s
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *NotifyHoldMutation) Reason() (r string, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the NotifyHold entity.
+// If the NotifyHold object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyHoldMutation) OldReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *NotifyHoldMutation) ResetReason() {
+	m.reason = nil
+}
+
+// SetGroupKey sets the "group_key" field.
+func (m *NotifyHoldMutation) SetGroupKey(s string) {
+	m.group_key = &s
+}
+
+// GroupKey returns the value of the "group_key" field in the mutation.
+func (m *NotifyHoldMutation) GroupKey() (r string, exists bool) {
+	v := m.group_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGroupKey returns the old "group_key" field's value of the NotifyHold entity.
+// If the NotifyHold object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyHoldMutation) OldGroupKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGroupKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGroupKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGroupKey: %w", err)
+	}
+	return oldValue.GroupKey, nil
+}
+
+// ResetGroupKey resets all changes to the "group_key" field.
+func (m *NotifyHoldMutation) ResetGroupKey() {
+	m.group_key = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *NotifyHoldMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *NotifyHoldMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the NotifyHold entity.
+// If the NotifyHold object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifyHoldMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *NotifyHoldMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the NotifyHoldMutation builder.
+func (m *NotifyHoldMutation) Where(ps ...predicate.NotifyHold) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the NotifyHoldMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *NotifyHoldMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.NotifyHold, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *NotifyHoldMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *NotifyHoldMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (NotifyHold).
+func (m *NotifyHoldMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *NotifyHoldMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.channel_id != nil {
+		fields = append(fields, notifyhold.FieldChannelID)
+	}
+	if m.title != nil {
+		fields = append(fields, notifyhold.FieldTitle)
+	}
+	if m.body != nil {
+		fields = append(fields, notifyhold.FieldBody)
+	}
+	if m.reason != nil {
+		fields = append(fields, notifyhold.FieldReason)
+	}
+	if m.group_key != nil {
+		fields = append(fields, notifyhold.FieldGroupKey)
+	}
+	if m.created_at != nil {
+		fields = append(fields, notifyhold.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *NotifyHoldMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case notifyhold.FieldChannelID:
+		return m.ChannelID()
+	case notifyhold.FieldTitle:
+		return m.Title()
+	case notifyhold.FieldBody:
+		return m.Body()
+	case notifyhold.FieldReason:
+		return m.Reason()
+	case notifyhold.FieldGroupKey:
+		return m.GroupKey()
+	case notifyhold.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *NotifyHoldMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case notifyhold.FieldChannelID:
+		return m.OldChannelID(ctx)
+	case notifyhold.FieldTitle:
+		return m.OldTitle(ctx)
+	case notifyhold.FieldBody:
+		return m.OldBody(ctx)
+	case notifyhold.FieldReason:
+		return m.OldReason(ctx)
+	case notifyhold.FieldGroupKey:
+		return m.OldGroupKey(ctx)
+	case notifyhold.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown NotifyHold field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NotifyHoldMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case notifyhold.FieldChannelID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChannelID(v)
+		return nil
+	case notifyhold.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case notifyhold.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	case notifyhold.FieldReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case notifyhold.FieldGroupKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGroupKey(v)
+		return nil
+	case notifyhold.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown NotifyHold field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *NotifyHoldMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *NotifyHoldMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NotifyHoldMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown NotifyHold numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *NotifyHoldMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *NotifyHoldMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *NotifyHoldMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown NotifyHold nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *NotifyHoldMutation) ResetField(name string) error {
+	switch name {
+	case notifyhold.FieldChannelID:
+		m.ResetChannelID()
+		return nil
+	case notifyhold.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case notifyhold.FieldBody:
+		m.ResetBody()
+		return nil
+	case notifyhold.FieldReason:
+		m.ResetReason()
+		return nil
+	case notifyhold.FieldGroupKey:
+		m.ResetGroupKey()
+		return nil
+	case notifyhold.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown NotifyHold field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *NotifyHoldMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *NotifyHoldMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *NotifyHoldMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *NotifyHoldMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *NotifyHoldMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *NotifyHoldMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *NotifyHoldMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown NotifyHold unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *NotifyHoldMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown NotifyHold edge %s", name)
+}
+
+// NotifySettingMutation represents an operation that mutates the NotifySetting nodes in the graph.
+type NotifySettingMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *string
+	quiet_enabled       *bool
+	quiet_start         *string
+	quiet_end           *string
+	timezone            *string
+	storm_enabled       *bool
+	storm_window_sec    *int
+	addstorm_window_sec *int
+	storm_max           *int
+	addstorm_max        *int
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*NotifySetting, error)
+	predicates          []predicate.NotifySetting
+}
+
+var _ ent.Mutation = (*NotifySettingMutation)(nil)
+
+// notifysettingOption allows management of the mutation configuration using functional options.
+type notifysettingOption func(*NotifySettingMutation)
+
+// newNotifySettingMutation creates new mutation for the NotifySetting entity.
+func newNotifySettingMutation(c config, op Op, opts ...notifysettingOption) *NotifySettingMutation {
+	m := &NotifySettingMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeNotifySetting,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withNotifySettingID sets the ID field of the mutation.
+func withNotifySettingID(id string) notifysettingOption {
+	return func(m *NotifySettingMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *NotifySetting
+		)
+		m.oldValue = func(ctx context.Context) (*NotifySetting, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().NotifySetting.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withNotifySetting sets the old NotifySetting of the mutation.
+func withNotifySetting(node *NotifySetting) notifysettingOption {
+	return func(m *NotifySettingMutation) {
+		m.oldValue = func(context.Context) (*NotifySetting, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m NotifySettingMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m NotifySettingMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("gen: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of NotifySetting entities.
+func (m *NotifySettingMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *NotifySettingMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *NotifySettingMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().NotifySetting.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetQuietEnabled sets the "quiet_enabled" field.
+func (m *NotifySettingMutation) SetQuietEnabled(b bool) {
+	m.quiet_enabled = &b
+}
+
+// QuietEnabled returns the value of the "quiet_enabled" field in the mutation.
+func (m *NotifySettingMutation) QuietEnabled() (r bool, exists bool) {
+	v := m.quiet_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuietEnabled returns the old "quiet_enabled" field's value of the NotifySetting entity.
+// If the NotifySetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifySettingMutation) OldQuietEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuietEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuietEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuietEnabled: %w", err)
+	}
+	return oldValue.QuietEnabled, nil
+}
+
+// ResetQuietEnabled resets all changes to the "quiet_enabled" field.
+func (m *NotifySettingMutation) ResetQuietEnabled() {
+	m.quiet_enabled = nil
+}
+
+// SetQuietStart sets the "quiet_start" field.
+func (m *NotifySettingMutation) SetQuietStart(s string) {
+	m.quiet_start = &s
+}
+
+// QuietStart returns the value of the "quiet_start" field in the mutation.
+func (m *NotifySettingMutation) QuietStart() (r string, exists bool) {
+	v := m.quiet_start
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuietStart returns the old "quiet_start" field's value of the NotifySetting entity.
+// If the NotifySetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifySettingMutation) OldQuietStart(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuietStart is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuietStart requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuietStart: %w", err)
+	}
+	return oldValue.QuietStart, nil
+}
+
+// ResetQuietStart resets all changes to the "quiet_start" field.
+func (m *NotifySettingMutation) ResetQuietStart() {
+	m.quiet_start = nil
+}
+
+// SetQuietEnd sets the "quiet_end" field.
+func (m *NotifySettingMutation) SetQuietEnd(s string) {
+	m.quiet_end = &s
+}
+
+// QuietEnd returns the value of the "quiet_end" field in the mutation.
+func (m *NotifySettingMutation) QuietEnd() (r string, exists bool) {
+	v := m.quiet_end
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuietEnd returns the old "quiet_end" field's value of the NotifySetting entity.
+// If the NotifySetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifySettingMutation) OldQuietEnd(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuietEnd is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuietEnd requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuietEnd: %w", err)
+	}
+	return oldValue.QuietEnd, nil
+}
+
+// ResetQuietEnd resets all changes to the "quiet_end" field.
+func (m *NotifySettingMutation) ResetQuietEnd() {
+	m.quiet_end = nil
+}
+
+// SetTimezone sets the "timezone" field.
+func (m *NotifySettingMutation) SetTimezone(s string) {
+	m.timezone = &s
+}
+
+// Timezone returns the value of the "timezone" field in the mutation.
+func (m *NotifySettingMutation) Timezone() (r string, exists bool) {
+	v := m.timezone
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTimezone returns the old "timezone" field's value of the NotifySetting entity.
+// If the NotifySetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifySettingMutation) OldTimezone(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTimezone is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTimezone requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTimezone: %w", err)
+	}
+	return oldValue.Timezone, nil
+}
+
+// ResetTimezone resets all changes to the "timezone" field.
+func (m *NotifySettingMutation) ResetTimezone() {
+	m.timezone = nil
+}
+
+// SetStormEnabled sets the "storm_enabled" field.
+func (m *NotifySettingMutation) SetStormEnabled(b bool) {
+	m.storm_enabled = &b
+}
+
+// StormEnabled returns the value of the "storm_enabled" field in the mutation.
+func (m *NotifySettingMutation) StormEnabled() (r bool, exists bool) {
+	v := m.storm_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStormEnabled returns the old "storm_enabled" field's value of the NotifySetting entity.
+// If the NotifySetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifySettingMutation) OldStormEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStormEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStormEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStormEnabled: %w", err)
+	}
+	return oldValue.StormEnabled, nil
+}
+
+// ResetStormEnabled resets all changes to the "storm_enabled" field.
+func (m *NotifySettingMutation) ResetStormEnabled() {
+	m.storm_enabled = nil
+}
+
+// SetStormWindowSec sets the "storm_window_sec" field.
+func (m *NotifySettingMutation) SetStormWindowSec(i int) {
+	m.storm_window_sec = &i
+	m.addstorm_window_sec = nil
+}
+
+// StormWindowSec returns the value of the "storm_window_sec" field in the mutation.
+func (m *NotifySettingMutation) StormWindowSec() (r int, exists bool) {
+	v := m.storm_window_sec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStormWindowSec returns the old "storm_window_sec" field's value of the NotifySetting entity.
+// If the NotifySetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifySettingMutation) OldStormWindowSec(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStormWindowSec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStormWindowSec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStormWindowSec: %w", err)
+	}
+	return oldValue.StormWindowSec, nil
+}
+
+// AddStormWindowSec adds i to the "storm_window_sec" field.
+func (m *NotifySettingMutation) AddStormWindowSec(i int) {
+	if m.addstorm_window_sec != nil {
+		*m.addstorm_window_sec += i
+	} else {
+		m.addstorm_window_sec = &i
+	}
+}
+
+// AddedStormWindowSec returns the value that was added to the "storm_window_sec" field in this mutation.
+func (m *NotifySettingMutation) AddedStormWindowSec() (r int, exists bool) {
+	v := m.addstorm_window_sec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStormWindowSec resets all changes to the "storm_window_sec" field.
+func (m *NotifySettingMutation) ResetStormWindowSec() {
+	m.storm_window_sec = nil
+	m.addstorm_window_sec = nil
+}
+
+// SetStormMax sets the "storm_max" field.
+func (m *NotifySettingMutation) SetStormMax(i int) {
+	m.storm_max = &i
+	m.addstorm_max = nil
+}
+
+// StormMax returns the value of the "storm_max" field in the mutation.
+func (m *NotifySettingMutation) StormMax() (r int, exists bool) {
+	v := m.storm_max
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStormMax returns the old "storm_max" field's value of the NotifySetting entity.
+// If the NotifySetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifySettingMutation) OldStormMax(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStormMax is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStormMax requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStormMax: %w", err)
+	}
+	return oldValue.StormMax, nil
+}
+
+// AddStormMax adds i to the "storm_max" field.
+func (m *NotifySettingMutation) AddStormMax(i int) {
+	if m.addstorm_max != nil {
+		*m.addstorm_max += i
+	} else {
+		m.addstorm_max = &i
+	}
+}
+
+// AddedStormMax returns the value that was added to the "storm_max" field in this mutation.
+func (m *NotifySettingMutation) AddedStormMax() (r int, exists bool) {
+	v := m.addstorm_max
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStormMax resets all changes to the "storm_max" field.
+func (m *NotifySettingMutation) ResetStormMax() {
+	m.storm_max = nil
+	m.addstorm_max = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *NotifySettingMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *NotifySettingMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the NotifySetting entity.
+// If the NotifySetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotifySettingMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *NotifySettingMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the NotifySettingMutation builder.
+func (m *NotifySettingMutation) Where(ps ...predicate.NotifySetting) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the NotifySettingMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *NotifySettingMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.NotifySetting, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *NotifySettingMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *NotifySettingMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (NotifySetting).
+func (m *NotifySettingMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *NotifySettingMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.quiet_enabled != nil {
+		fields = append(fields, notifysetting.FieldQuietEnabled)
+	}
+	if m.quiet_start != nil {
+		fields = append(fields, notifysetting.FieldQuietStart)
+	}
+	if m.quiet_end != nil {
+		fields = append(fields, notifysetting.FieldQuietEnd)
+	}
+	if m.timezone != nil {
+		fields = append(fields, notifysetting.FieldTimezone)
+	}
+	if m.storm_enabled != nil {
+		fields = append(fields, notifysetting.FieldStormEnabled)
+	}
+	if m.storm_window_sec != nil {
+		fields = append(fields, notifysetting.FieldStormWindowSec)
+	}
+	if m.storm_max != nil {
+		fields = append(fields, notifysetting.FieldStormMax)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, notifysetting.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *NotifySettingMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case notifysetting.FieldQuietEnabled:
+		return m.QuietEnabled()
+	case notifysetting.FieldQuietStart:
+		return m.QuietStart()
+	case notifysetting.FieldQuietEnd:
+		return m.QuietEnd()
+	case notifysetting.FieldTimezone:
+		return m.Timezone()
+	case notifysetting.FieldStormEnabled:
+		return m.StormEnabled()
+	case notifysetting.FieldStormWindowSec:
+		return m.StormWindowSec()
+	case notifysetting.FieldStormMax:
+		return m.StormMax()
+	case notifysetting.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *NotifySettingMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case notifysetting.FieldQuietEnabled:
+		return m.OldQuietEnabled(ctx)
+	case notifysetting.FieldQuietStart:
+		return m.OldQuietStart(ctx)
+	case notifysetting.FieldQuietEnd:
+		return m.OldQuietEnd(ctx)
+	case notifysetting.FieldTimezone:
+		return m.OldTimezone(ctx)
+	case notifysetting.FieldStormEnabled:
+		return m.OldStormEnabled(ctx)
+	case notifysetting.FieldStormWindowSec:
+		return m.OldStormWindowSec(ctx)
+	case notifysetting.FieldStormMax:
+		return m.OldStormMax(ctx)
+	case notifysetting.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown NotifySetting field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NotifySettingMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case notifysetting.FieldQuietEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuietEnabled(v)
+		return nil
+	case notifysetting.FieldQuietStart:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuietStart(v)
+		return nil
+	case notifysetting.FieldQuietEnd:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuietEnd(v)
+		return nil
+	case notifysetting.FieldTimezone:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTimezone(v)
+		return nil
+	case notifysetting.FieldStormEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStormEnabled(v)
+		return nil
+	case notifysetting.FieldStormWindowSec:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStormWindowSec(v)
+		return nil
+	case notifysetting.FieldStormMax:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStormMax(v)
+		return nil
+	case notifysetting.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown NotifySetting field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *NotifySettingMutation) AddedFields() []string {
+	var fields []string
+	if m.addstorm_window_sec != nil {
+		fields = append(fields, notifysetting.FieldStormWindowSec)
+	}
+	if m.addstorm_max != nil {
+		fields = append(fields, notifysetting.FieldStormMax)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *NotifySettingMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case notifysetting.FieldStormWindowSec:
+		return m.AddedStormWindowSec()
+	case notifysetting.FieldStormMax:
+		return m.AddedStormMax()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *NotifySettingMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case notifysetting.FieldStormWindowSec:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStormWindowSec(v)
+		return nil
+	case notifysetting.FieldStormMax:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStormMax(v)
+		return nil
+	}
+	return fmt.Errorf("unknown NotifySetting numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *NotifySettingMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *NotifySettingMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *NotifySettingMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown NotifySetting nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *NotifySettingMutation) ResetField(name string) error {
+	switch name {
+	case notifysetting.FieldQuietEnabled:
+		m.ResetQuietEnabled()
+		return nil
+	case notifysetting.FieldQuietStart:
+		m.ResetQuietStart()
+		return nil
+	case notifysetting.FieldQuietEnd:
+		m.ResetQuietEnd()
+		return nil
+	case notifysetting.FieldTimezone:
+		m.ResetTimezone()
+		return nil
+	case notifysetting.FieldStormEnabled:
+		m.ResetStormEnabled()
+		return nil
+	case notifysetting.FieldStormWindowSec:
+		m.ResetStormWindowSec()
+		return nil
+	case notifysetting.FieldStormMax:
+		m.ResetStormMax()
+		return nil
+	case notifysetting.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown NotifySetting field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *NotifySettingMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *NotifySettingMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *NotifySettingMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *NotifySettingMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *NotifySettingMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *NotifySettingMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *NotifySettingMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown NotifySetting unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *NotifySettingMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown NotifySetting edge %s", name)
 }
 
 // OAuthConnectionMutation represents an operation that mutates the OAuthConnection nodes in the graph.

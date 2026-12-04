@@ -20,6 +20,23 @@ Until 1.0, prefer the correct foundation over compatibility shims. Domain names 
 * Style covered by lint: follow `go tool task lint` / `revive.toml` / oxlint — do not restate here.
 * Naming: [docs/architecture/naming.md](docs/architecture/naming.md).
 
+## Web UI
+
+Panel UI must stay restrained, hierarchical, and built for real operator
+habits — not a marketing or “AI app” look.
+
+* Restrained: reuse `public/css/app.css` tokens and components. No new
+  visual system, decorative gradients, glow, heavy shadows, oversized
+  radii, equal-weight dashboard grids, or ornamental icons.
+* Hierarchy: the common task is obvious first (primary controls);
+  rare or advanced fields are secondary (smaller block, divider, or
+  quieter copy). Do not give every field the same visual weight.
+* Real usage: short operational English labels and hints. An admin
+  should finish the frequent path in a few clear controls, not fill a
+  lab-style form of peer widgets.
+* Product UI strings stay English. Match density and patterns already
+  used on Events, Pipelines, Auth, and Notifications.
+
 ## Decisions and docs
 
 * Non-trivial changes include an Agent Note in the same change. [scope](.agents/notes/README.md)

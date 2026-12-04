@@ -49,7 +49,8 @@ type Channel struct {
 // ListChannelsFunc loads enabled notify channels from storage.
 type ListChannelsFunc func(ctx context.Context) ([]Channel, error)
 
-// Service sends notifications with simple per-channel throttling.
+// Service sends notifications with simple per-channel throttling
+// and optional quiet-hours / storm governance.
 type Service struct {
 	inapp    InAppStore
 	list     ListChannelsFunc
@@ -57,6 +58,9 @@ type Service struct {
 	mu       sync.Mutex
 	lastSent map[string]time.Time
 	minGap   time.Duration
+	settings SettingsStore
+	holds    HoldStore
+	now      func() time.Time
 }
 
 // NewService constructs a notify service.
@@ -67,6 +71,7 @@ func NewService(inapp InAppStore, list ListChannelsFunc) *Service {
 		client:   resty.New().SetTimeout(10 * time.Second),
 		lastSent: map[string]time.Time{},
 		minGap:   2 * time.Second,
+		now:      time.Now,
 	}
 }
 
@@ -86,17 +91,29 @@ func (s *Service) Notify(ctx context.Context, title, body, channelID string) err
 		if !ch.Enabled {
 			return errors.New("channel disabled")
 		}
+		now := s.now()
+		held, herr := s.maybeHold(ctx, ch, title, body, now)
+		if herr != nil {
+			return herr
+		}
+		if held {
+			return nil
+		}
 		if !s.allow(ch.ID) {
 			return nil
 		}
-		return s.deliver(ctx, ch, title, body)
+		if err := s.deliver(ctx, ch, title, body); err != nil {
+			return err
+		}
+		return s.recordDelivery(ctx, ch, title, now)
 	}
 	return errors.New("channel not found")
 }
 
 // Test delivers title and body to ch through the same path as Notify,
-// without looking the channel up, checking Enabled, or applying the
-// send throttle. The channel does not need to be stored.
+// without looking the channel up, checking Enabled, applying the send
+// throttle, or quiet-hours / storm governance. The channel does not
+// need to be stored.
 func (s *Service) Test(ctx context.Context, ch Channel, title, body string) error {
 	return s.deliver(ctx, ch, title, body)
 }

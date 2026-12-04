@@ -93,6 +93,42 @@ func (f NotifyChannelFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Valu
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.NotifyChannelMutation", m)
 }
 
+// The NotifyDeliveryFunc type is an adapter to allow the use of ordinary
+// function as NotifyDelivery mutator.
+type NotifyDeliveryFunc func(context.Context, *gen.NotifyDeliveryMutation) (gen.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f NotifyDeliveryFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, error) {
+	if mv, ok := m.(*gen.NotifyDeliveryMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.NotifyDeliveryMutation", m)
+}
+
+// The NotifyHoldFunc type is an adapter to allow the use of ordinary
+// function as NotifyHold mutator.
+type NotifyHoldFunc func(context.Context, *gen.NotifyHoldMutation) (gen.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f NotifyHoldFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, error) {
+	if mv, ok := m.(*gen.NotifyHoldMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.NotifyHoldMutation", m)
+}
+
+// The NotifySettingFunc type is an adapter to allow the use of ordinary
+// function as NotifySetting mutator.
+type NotifySettingFunc func(context.Context, *gen.NotifySettingMutation) (gen.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f NotifySettingFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, error) {
+	if mv, ok := m.(*gen.NotifySettingMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.NotifySettingMutation", m)
+}
+
 // The OAuthConnectionFunc type is an adapter to allow the use of ordinary
 // function as OAuthConnection mutator.
 type OAuthConnectionFunc func(context.Context, *gen.OAuthConnectionMutation) (gen.Value, error)

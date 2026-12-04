@@ -12,6 +12,9 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notification"
 	"github.com/sysatom/lynx/internal/store/ent/gen/notifychannel"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifydelivery"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifyhold"
+	"github.com/sysatom/lynx/internal/store/ent/gen/notifysetting"
 	"github.com/sysatom/lynx/internal/store/ent/gen/oauthconnection"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
@@ -184,6 +187,94 @@ func init() {
 	notifychannelDescID := notifychannelFields[0].Descriptor()
 	// notifychannel.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	notifychannel.IDValidator = notifychannelDescID.Validators[0].(func(string) error)
+	notifydeliveryFields := schema.NotifyDelivery{}.Fields()
+	_ = notifydeliveryFields
+	// notifydeliveryDescChannelID is the schema descriptor for channel_id field.
+	notifydeliveryDescChannelID := notifydeliveryFields[1].Descriptor()
+	// notifydelivery.ChannelIDValidator is a validator for the "channel_id" field. It is called by the builders before save.
+	notifydelivery.ChannelIDValidator = notifydeliveryDescChannelID.Validators[0].(func(string) error)
+	// notifydeliveryDescTitle is the schema descriptor for title field.
+	notifydeliveryDescTitle := notifydeliveryFields[2].Descriptor()
+	// notifydelivery.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	notifydelivery.TitleValidator = notifydeliveryDescTitle.Validators[0].(func(string) error)
+	// notifydeliveryDescSentAt is the schema descriptor for sent_at field.
+	notifydeliveryDescSentAt := notifydeliveryFields[3].Descriptor()
+	// notifydelivery.DefaultSentAt holds the default value on creation for the sent_at field.
+	notifydelivery.DefaultSentAt = notifydeliveryDescSentAt.Default.(func() time.Time)
+	// notifydeliveryDescID is the schema descriptor for id field.
+	notifydeliveryDescID := notifydeliveryFields[0].Descriptor()
+	// notifydelivery.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	notifydelivery.IDValidator = notifydeliveryDescID.Validators[0].(func(string) error)
+	notifyholdFields := schema.NotifyHold{}.Fields()
+	_ = notifyholdFields
+	// notifyholdDescChannelID is the schema descriptor for channel_id field.
+	notifyholdDescChannelID := notifyholdFields[1].Descriptor()
+	// notifyhold.ChannelIDValidator is a validator for the "channel_id" field. It is called by the builders before save.
+	notifyhold.ChannelIDValidator = notifyholdDescChannelID.Validators[0].(func(string) error)
+	// notifyholdDescTitle is the schema descriptor for title field.
+	notifyholdDescTitle := notifyholdFields[2].Descriptor()
+	// notifyhold.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	notifyhold.TitleValidator = notifyholdDescTitle.Validators[0].(func(string) error)
+	// notifyholdDescBody is the schema descriptor for body field.
+	notifyholdDescBody := notifyholdFields[3].Descriptor()
+	// notifyhold.DefaultBody holds the default value on creation for the body field.
+	notifyhold.DefaultBody = notifyholdDescBody.Default.(string)
+	// notifyholdDescReason is the schema descriptor for reason field.
+	notifyholdDescReason := notifyholdFields[4].Descriptor()
+	// notifyhold.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
+	notifyhold.ReasonValidator = notifyholdDescReason.Validators[0].(func(string) error)
+	// notifyholdDescGroupKey is the schema descriptor for group_key field.
+	notifyholdDescGroupKey := notifyholdFields[5].Descriptor()
+	// notifyhold.GroupKeyValidator is a validator for the "group_key" field. It is called by the builders before save.
+	notifyhold.GroupKeyValidator = notifyholdDescGroupKey.Validators[0].(func(string) error)
+	// notifyholdDescCreatedAt is the schema descriptor for created_at field.
+	notifyholdDescCreatedAt := notifyholdFields[6].Descriptor()
+	// notifyhold.DefaultCreatedAt holds the default value on creation for the created_at field.
+	notifyhold.DefaultCreatedAt = notifyholdDescCreatedAt.Default.(func() time.Time)
+	// notifyholdDescID is the schema descriptor for id field.
+	notifyholdDescID := notifyholdFields[0].Descriptor()
+	// notifyhold.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	notifyhold.IDValidator = notifyholdDescID.Validators[0].(func(string) error)
+	notifysettingFields := schema.NotifySetting{}.Fields()
+	_ = notifysettingFields
+	// notifysettingDescQuietEnabled is the schema descriptor for quiet_enabled field.
+	notifysettingDescQuietEnabled := notifysettingFields[1].Descriptor()
+	// notifysetting.DefaultQuietEnabled holds the default value on creation for the quiet_enabled field.
+	notifysetting.DefaultQuietEnabled = notifysettingDescQuietEnabled.Default.(bool)
+	// notifysettingDescQuietStart is the schema descriptor for quiet_start field.
+	notifysettingDescQuietStart := notifysettingFields[2].Descriptor()
+	// notifysetting.DefaultQuietStart holds the default value on creation for the quiet_start field.
+	notifysetting.DefaultQuietStart = notifysettingDescQuietStart.Default.(string)
+	// notifysettingDescQuietEnd is the schema descriptor for quiet_end field.
+	notifysettingDescQuietEnd := notifysettingFields[3].Descriptor()
+	// notifysetting.DefaultQuietEnd holds the default value on creation for the quiet_end field.
+	notifysetting.DefaultQuietEnd = notifysettingDescQuietEnd.Default.(string)
+	// notifysettingDescTimezone is the schema descriptor for timezone field.
+	notifysettingDescTimezone := notifysettingFields[4].Descriptor()
+	// notifysetting.DefaultTimezone holds the default value on creation for the timezone field.
+	notifysetting.DefaultTimezone = notifysettingDescTimezone.Default.(string)
+	// notifysettingDescStormEnabled is the schema descriptor for storm_enabled field.
+	notifysettingDescStormEnabled := notifysettingFields[5].Descriptor()
+	// notifysetting.DefaultStormEnabled holds the default value on creation for the storm_enabled field.
+	notifysetting.DefaultStormEnabled = notifysettingDescStormEnabled.Default.(bool)
+	// notifysettingDescStormWindowSec is the schema descriptor for storm_window_sec field.
+	notifysettingDescStormWindowSec := notifysettingFields[6].Descriptor()
+	// notifysetting.DefaultStormWindowSec holds the default value on creation for the storm_window_sec field.
+	notifysetting.DefaultStormWindowSec = notifysettingDescStormWindowSec.Default.(int)
+	// notifysettingDescStormMax is the schema descriptor for storm_max field.
+	notifysettingDescStormMax := notifysettingFields[7].Descriptor()
+	// notifysetting.DefaultStormMax holds the default value on creation for the storm_max field.
+	notifysetting.DefaultStormMax = notifysettingDescStormMax.Default.(int)
+	// notifysettingDescUpdatedAt is the schema descriptor for updated_at field.
+	notifysettingDescUpdatedAt := notifysettingFields[8].Descriptor()
+	// notifysetting.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	notifysetting.DefaultUpdatedAt = notifysettingDescUpdatedAt.Default.(func() time.Time)
+	// notifysetting.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	notifysetting.UpdateDefaultUpdatedAt = notifysettingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// notifysettingDescID is the schema descriptor for id field.
+	notifysettingDescID := notifysettingFields[0].Descriptor()
+	// notifysetting.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	notifysetting.IDValidator = notifysettingDescID.Validators[0].(func(string) error)
 	oauthconnectionFields := schema.OAuthConnection{}.Fields()
 	_ = oauthconnectionFields
 	// oauthconnectionDescProvider is the schema descriptor for provider field.

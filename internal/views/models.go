@@ -958,12 +958,30 @@ type NotifyChannelRow struct {
 	HasPassword bool
 }
 
+// IntAttr formats an int for an HTML attribute value.
+func IntAttr(n int) string {
+	return strconv.Itoa(n)
+}
+
+// NotifySettingsView is the delivery-rules form on the notifications page.
+type NotifySettingsView struct {
+	QuietEnabled   bool
+	QuietStart     string
+	QuietEnd       string
+	Timezone       string
+	StormEnabled   bool
+	StormWindowSec int
+	StormMax       int
+	HeldCount      int
+}
+
 // NotificationsPageData is the notifications page model.
 type NotificationsPageData struct {
 	CSRFToken   string
 	Channels    []NotifyChannelRow
 	Rows        []NotificationRow
 	UnreadCount int
+	Settings    NotifySettingsView
 }
 
 // NotifyKindLabel is a short display label for a channel kind.

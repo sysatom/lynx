@@ -4,6 +4,30 @@ The Notifications page has two sections: delivery channels, and in-app
 notices produced by pipeline `notify` actions (including the implicit
 in-app path when a step has no channel).
 
+## Delivery rules
+
+The **Delivery rules** card sits above the channel list. Quiet hours
+come first (enable, start/end, timezone); storm suppression is under
+a divider. Rules apply only to webhook, ntfy, and email. In-app
+notices and channel **Test** are never held.
+
+### Quiet hours
+
+When enabled, external deliveries inside the daily window are stored
+and flushed as a digest when the window ends. Set an IANA timezone
+for the window (for example `Asia/Hong_Kong`), not the browser clock.
+A window may cross midnight (`22:00`–`07:00`).
+
+### Storm suppression
+
+When enabled, Lynx allows at most **Max immediate** deliveries of the
+same title on the same channel inside the window (default: 1 per 60
+seconds). Further matches wait for a digest. This is separate from
+the short per-channel send gap.
+
+Held items survive a process restart in Postgres. A background pass
+runs about once a minute to flush digests and prune storm markers.
+
 ## Channels
 
 Lynx delivers to four kinds:
