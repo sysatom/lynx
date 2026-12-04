@@ -24,6 +24,7 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen/oauthconnection"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
+	"github.com/sysatom/lynx/internal/store/ent/gen/pipelinecooldown"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipelinerun"
 	"github.com/sysatom/lynx/internal/store/ent/gen/predicate"
 	"github.com/sysatom/lynx/internal/store/ent/gen/rawevent"
@@ -40,39 +41,43 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeAPIToken        = "APIToken"
-	TypeConnectorState  = "ConnectorState"
-	TypeEvent           = "Event"
-	TypeEventRollup     = "EventRollup"
-	TypeIngestHeartbeat = "IngestHeartbeat"
-	TypeNotification    = "Notification"
-	TypeNotifyChannel   = "NotifyChannel"
-	TypeNotifyDelivery  = "NotifyDelivery"
-	TypeNotifyHold      = "NotifyHold"
-	TypeNotifySetting   = "NotifySetting"
-	TypeOAuthConnection = "OAuthConnection"
-	TypeOutboxMessage   = "OutboxMessage"
-	TypePipeline        = "Pipeline"
-	TypePipelineRun     = "PipelineRun"
-	TypeRawEvent        = "RawEvent"
-	TypeSession         = "Session"
-	TypeUser            = "User"
+	TypeAPIToken         = "APIToken"
+	TypeConnectorState   = "ConnectorState"
+	TypeEvent            = "Event"
+	TypeEventRollup      = "EventRollup"
+	TypeIngestHeartbeat  = "IngestHeartbeat"
+	TypeNotification     = "Notification"
+	TypeNotifyChannel    = "NotifyChannel"
+	TypeNotifyDelivery   = "NotifyDelivery"
+	TypeNotifyHold       = "NotifyHold"
+	TypeNotifySetting    = "NotifySetting"
+	TypeOAuthConnection  = "OAuthConnection"
+	TypeOutboxMessage    = "OutboxMessage"
+	TypePipeline         = "Pipeline"
+	TypePipelineCooldown = "PipelineCooldown"
+	TypePipelineRun      = "PipelineRun"
+	TypeRawEvent         = "RawEvent"
+	TypeSession          = "Session"
+	TypeUser             = "User"
 )
 
 // APITokenMutation represents an operation that mutates the APIToken nodes in the graph.
 type APITokenMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	name          *string
-	token_hash    *string
-	created_at    *time.Time
-	last_used_at  *time.Time
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*APIToken, error)
-	predicates    []predicate.APIToken
+	op                    Op
+	typ                   string
+	id                    *string
+	name                  *string
+	note                  *string
+	allowed_sources       *[]string
+	appendallowed_sources []string
+	token_hash            *string
+	created_at            *time.Time
+	last_used_at          *time.Time
+	clearedFields         map[string]struct{}
+	done                  bool
+	oldValue              func(context.Context) (*APIToken, error)
+	predicates            []predicate.APIToken
 }
 
 var _ ent.Mutation = (*APITokenMutation)(nil)
@@ -213,6 +218,93 @@ func (m *APITokenMutation) OldName(ctx context.Context) (v string, err error) {
 // ResetName resets all changes to the "name" field.
 func (m *APITokenMutation) ResetName() {
 	m.name = nil
+}
+
+// SetNote sets the "note" field.
+func (m *APITokenMutation) SetNote(s string) {
+	m.note = &s
+}
+
+// Note returns the value of the "note" field in the mutation.
+func (m *APITokenMutation) Note() (r string, exists bool) {
+	v := m.note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNote returns the old "note" field's value of the APIToken entity.
+// If the APIToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APITokenMutation) OldNote(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNote is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNote requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNote: %w", err)
+	}
+	return oldValue.Note, nil
+}
+
+// ResetNote resets all changes to the "note" field.
+func (m *APITokenMutation) ResetNote() {
+	m.note = nil
+}
+
+// SetAllowedSources sets the "allowed_sources" field.
+func (m *APITokenMutation) SetAllowedSources(s []string) {
+	m.allowed_sources = &s
+	m.appendallowed_sources = nil
+}
+
+// AllowedSources returns the value of the "allowed_sources" field in the mutation.
+func (m *APITokenMutation) AllowedSources() (r []string, exists bool) {
+	v := m.allowed_sources
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowedSources returns the old "allowed_sources" field's value of the APIToken entity.
+// If the APIToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APITokenMutation) OldAllowedSources(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowedSources is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowedSources requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowedSources: %w", err)
+	}
+	return oldValue.AllowedSources, nil
+}
+
+// AppendAllowedSources adds s to the "allowed_sources" field.
+func (m *APITokenMutation) AppendAllowedSources(s []string) {
+	m.appendallowed_sources = append(m.appendallowed_sources, s...)
+}
+
+// AppendedAllowedSources returns the list of values that were appended to the "allowed_sources" field in this mutation.
+func (m *APITokenMutation) AppendedAllowedSources() ([]string, bool) {
+	if len(m.appendallowed_sources) == 0 {
+		return nil, false
+	}
+	return m.appendallowed_sources, true
+}
+
+// ResetAllowedSources resets all changes to the "allowed_sources" field.
+func (m *APITokenMutation) ResetAllowedSources() {
+	m.allowed_sources = nil
+	m.appendallowed_sources = nil
 }
 
 // SetTokenHash sets the "token_hash" field.
@@ -370,9 +462,15 @@ func (m *APITokenMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APITokenMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 6)
 	if m.name != nil {
 		fields = append(fields, apitoken.FieldName)
+	}
+	if m.note != nil {
+		fields = append(fields, apitoken.FieldNote)
+	}
+	if m.allowed_sources != nil {
+		fields = append(fields, apitoken.FieldAllowedSources)
 	}
 	if m.token_hash != nil {
 		fields = append(fields, apitoken.FieldTokenHash)
@@ -393,6 +491,10 @@ func (m *APITokenMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case apitoken.FieldName:
 		return m.Name()
+	case apitoken.FieldNote:
+		return m.Note()
+	case apitoken.FieldAllowedSources:
+		return m.AllowedSources()
 	case apitoken.FieldTokenHash:
 		return m.TokenHash()
 	case apitoken.FieldCreatedAt:
@@ -410,6 +512,10 @@ func (m *APITokenMutation) OldField(ctx context.Context, name string) (ent.Value
 	switch name {
 	case apitoken.FieldName:
 		return m.OldName(ctx)
+	case apitoken.FieldNote:
+		return m.OldNote(ctx)
+	case apitoken.FieldAllowedSources:
+		return m.OldAllowedSources(ctx)
 	case apitoken.FieldTokenHash:
 		return m.OldTokenHash(ctx)
 	case apitoken.FieldCreatedAt:
@@ -431,6 +537,20 @@ func (m *APITokenMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetName(v)
+		return nil
+	case apitoken.FieldNote:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNote(v)
+		return nil
+	case apitoken.FieldAllowedSources:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowedSources(v)
 		return nil
 	case apitoken.FieldTokenHash:
 		v, ok := value.(string)
@@ -513,6 +633,12 @@ func (m *APITokenMutation) ResetField(name string) error {
 	switch name {
 	case apitoken.FieldName:
 		m.ResetName()
+		return nil
+	case apitoken.FieldNote:
+		m.ResetNote()
+		return nil
+	case apitoken.FieldAllowedSources:
+		m.ResetAllowedSources()
 		return nil
 	case apitoken.FieldTokenHash:
 		m.ResetTokenHash()
@@ -7426,6 +7552,554 @@ func (m *PipelineMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *PipelineMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Pipeline edge %s", name)
+}
+
+// PipelineCooldownMutation represents an operation that mutates the PipelineCooldown nodes in the graph.
+type PipelineCooldownMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *string
+	pipeline_id       *string
+	event_type        *string
+	source            *string
+	last_triggered_at *time.Time
+	created_at        *time.Time
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*PipelineCooldown, error)
+	predicates        []predicate.PipelineCooldown
+}
+
+var _ ent.Mutation = (*PipelineCooldownMutation)(nil)
+
+// pipelinecooldownOption allows management of the mutation configuration using functional options.
+type pipelinecooldownOption func(*PipelineCooldownMutation)
+
+// newPipelineCooldownMutation creates new mutation for the PipelineCooldown entity.
+func newPipelineCooldownMutation(c config, op Op, opts ...pipelinecooldownOption) *PipelineCooldownMutation {
+	m := &PipelineCooldownMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePipelineCooldown,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPipelineCooldownID sets the ID field of the mutation.
+func withPipelineCooldownID(id string) pipelinecooldownOption {
+	return func(m *PipelineCooldownMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PipelineCooldown
+		)
+		m.oldValue = func(ctx context.Context) (*PipelineCooldown, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PipelineCooldown.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPipelineCooldown sets the old PipelineCooldown of the mutation.
+func withPipelineCooldown(node *PipelineCooldown) pipelinecooldownOption {
+	return func(m *PipelineCooldownMutation) {
+		m.oldValue = func(context.Context) (*PipelineCooldown, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PipelineCooldownMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PipelineCooldownMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("gen: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of PipelineCooldown entities.
+func (m *PipelineCooldownMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PipelineCooldownMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PipelineCooldownMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PipelineCooldown.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPipelineID sets the "pipeline_id" field.
+func (m *PipelineCooldownMutation) SetPipelineID(s string) {
+	m.pipeline_id = &s
+}
+
+// PipelineID returns the value of the "pipeline_id" field in the mutation.
+func (m *PipelineCooldownMutation) PipelineID() (r string, exists bool) {
+	v := m.pipeline_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPipelineID returns the old "pipeline_id" field's value of the PipelineCooldown entity.
+// If the PipelineCooldown object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PipelineCooldownMutation) OldPipelineID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPipelineID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPipelineID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPipelineID: %w", err)
+	}
+	return oldValue.PipelineID, nil
+}
+
+// ResetPipelineID resets all changes to the "pipeline_id" field.
+func (m *PipelineCooldownMutation) ResetPipelineID() {
+	m.pipeline_id = nil
+}
+
+// SetEventType sets the "event_type" field.
+func (m *PipelineCooldownMutation) SetEventType(s string) {
+	m.event_type = &s
+}
+
+// EventType returns the value of the "event_type" field in the mutation.
+func (m *PipelineCooldownMutation) EventType() (r string, exists bool) {
+	v := m.event_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEventType returns the old "event_type" field's value of the PipelineCooldown entity.
+// If the PipelineCooldown object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PipelineCooldownMutation) OldEventType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEventType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEventType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEventType: %w", err)
+	}
+	return oldValue.EventType, nil
+}
+
+// ResetEventType resets all changes to the "event_type" field.
+func (m *PipelineCooldownMutation) ResetEventType() {
+	m.event_type = nil
+}
+
+// SetSource sets the "source" field.
+func (m *PipelineCooldownMutation) SetSource(s string) {
+	m.source = &s
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *PipelineCooldownMutation) Source() (r string, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the PipelineCooldown entity.
+// If the PipelineCooldown object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PipelineCooldownMutation) OldSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *PipelineCooldownMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetLastTriggeredAt sets the "last_triggered_at" field.
+func (m *PipelineCooldownMutation) SetLastTriggeredAt(t time.Time) {
+	m.last_triggered_at = &t
+}
+
+// LastTriggeredAt returns the value of the "last_triggered_at" field in the mutation.
+func (m *PipelineCooldownMutation) LastTriggeredAt() (r time.Time, exists bool) {
+	v := m.last_triggered_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastTriggeredAt returns the old "last_triggered_at" field's value of the PipelineCooldown entity.
+// If the PipelineCooldown object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PipelineCooldownMutation) OldLastTriggeredAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastTriggeredAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastTriggeredAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastTriggeredAt: %w", err)
+	}
+	return oldValue.LastTriggeredAt, nil
+}
+
+// ResetLastTriggeredAt resets all changes to the "last_triggered_at" field.
+func (m *PipelineCooldownMutation) ResetLastTriggeredAt() {
+	m.last_triggered_at = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *PipelineCooldownMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *PipelineCooldownMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the PipelineCooldown entity.
+// If the PipelineCooldown object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PipelineCooldownMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *PipelineCooldownMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the PipelineCooldownMutation builder.
+func (m *PipelineCooldownMutation) Where(ps ...predicate.PipelineCooldown) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PipelineCooldownMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PipelineCooldownMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PipelineCooldown, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PipelineCooldownMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PipelineCooldownMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PipelineCooldown).
+func (m *PipelineCooldownMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PipelineCooldownMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.pipeline_id != nil {
+		fields = append(fields, pipelinecooldown.FieldPipelineID)
+	}
+	if m.event_type != nil {
+		fields = append(fields, pipelinecooldown.FieldEventType)
+	}
+	if m.source != nil {
+		fields = append(fields, pipelinecooldown.FieldSource)
+	}
+	if m.last_triggered_at != nil {
+		fields = append(fields, pipelinecooldown.FieldLastTriggeredAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, pipelinecooldown.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PipelineCooldownMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case pipelinecooldown.FieldPipelineID:
+		return m.PipelineID()
+	case pipelinecooldown.FieldEventType:
+		return m.EventType()
+	case pipelinecooldown.FieldSource:
+		return m.Source()
+	case pipelinecooldown.FieldLastTriggeredAt:
+		return m.LastTriggeredAt()
+	case pipelinecooldown.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PipelineCooldownMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case pipelinecooldown.FieldPipelineID:
+		return m.OldPipelineID(ctx)
+	case pipelinecooldown.FieldEventType:
+		return m.OldEventType(ctx)
+	case pipelinecooldown.FieldSource:
+		return m.OldSource(ctx)
+	case pipelinecooldown.FieldLastTriggeredAt:
+		return m.OldLastTriggeredAt(ctx)
+	case pipelinecooldown.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown PipelineCooldown field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PipelineCooldownMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case pipelinecooldown.FieldPipelineID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPipelineID(v)
+		return nil
+	case pipelinecooldown.FieldEventType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEventType(v)
+		return nil
+	case pipelinecooldown.FieldSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case pipelinecooldown.FieldLastTriggeredAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastTriggeredAt(v)
+		return nil
+	case pipelinecooldown.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PipelineCooldown field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PipelineCooldownMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PipelineCooldownMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PipelineCooldownMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PipelineCooldown numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PipelineCooldownMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PipelineCooldownMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PipelineCooldownMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PipelineCooldown nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PipelineCooldownMutation) ResetField(name string) error {
+	switch name {
+	case pipelinecooldown.FieldPipelineID:
+		m.ResetPipelineID()
+		return nil
+	case pipelinecooldown.FieldEventType:
+		m.ResetEventType()
+		return nil
+	case pipelinecooldown.FieldSource:
+		m.ResetSource()
+		return nil
+	case pipelinecooldown.FieldLastTriggeredAt:
+		m.ResetLastTriggeredAt()
+		return nil
+	case pipelinecooldown.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PipelineCooldown field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PipelineCooldownMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PipelineCooldownMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PipelineCooldownMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PipelineCooldownMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PipelineCooldownMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PipelineCooldownMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PipelineCooldownMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown PipelineCooldown unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PipelineCooldownMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown PipelineCooldown edge %s", name)
 }
 
 // PipelineRunMutation represents an operation that mutates the PipelineRun nodes in the graph.

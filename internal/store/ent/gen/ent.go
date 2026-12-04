@@ -25,6 +25,7 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen/oauthconnection"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
+	"github.com/sysatom/lynx/internal/store/ent/gen/pipelinecooldown"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipelinerun"
 	"github.com/sysatom/lynx/internal/store/ent/gen/rawevent"
 	"github.com/sysatom/lynx/internal/store/ent/gen/session"
@@ -89,23 +90,24 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			apitoken.Table:        apitoken.ValidColumn,
-			connectorstate.Table:  connectorstate.ValidColumn,
-			event.Table:           event.ValidColumn,
-			eventrollup.Table:     eventrollup.ValidColumn,
-			ingestheartbeat.Table: ingestheartbeat.ValidColumn,
-			notification.Table:    notification.ValidColumn,
-			notifychannel.Table:   notifychannel.ValidColumn,
-			notifydelivery.Table:  notifydelivery.ValidColumn,
-			notifyhold.Table:      notifyhold.ValidColumn,
-			notifysetting.Table:   notifysetting.ValidColumn,
-			oauthconnection.Table: oauthconnection.ValidColumn,
-			outboxmessage.Table:   outboxmessage.ValidColumn,
-			pipeline.Table:        pipeline.ValidColumn,
-			pipelinerun.Table:     pipelinerun.ValidColumn,
-			rawevent.Table:        rawevent.ValidColumn,
-			session.Table:         session.ValidColumn,
-			user.Table:            user.ValidColumn,
+			apitoken.Table:         apitoken.ValidColumn,
+			connectorstate.Table:   connectorstate.ValidColumn,
+			event.Table:            event.ValidColumn,
+			eventrollup.Table:      eventrollup.ValidColumn,
+			ingestheartbeat.Table:  ingestheartbeat.ValidColumn,
+			notification.Table:     notification.ValidColumn,
+			notifychannel.Table:    notifychannel.ValidColumn,
+			notifydelivery.Table:   notifydelivery.ValidColumn,
+			notifyhold.Table:       notifyhold.ValidColumn,
+			notifysetting.Table:    notifysetting.ValidColumn,
+			oauthconnection.Table:  oauthconnection.ValidColumn,
+			outboxmessage.Table:    outboxmessage.ValidColumn,
+			pipeline.Table:         pipeline.ValidColumn,
+			pipelinecooldown.Table: pipelinecooldown.ValidColumn,
+			pipelinerun.Table:      pipelinerun.ValidColumn,
+			rawevent.Table:         rawevent.ValidColumn,
+			session.Table:          session.ValidColumn,
+			user.Table:             user.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

@@ -18,6 +18,7 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen/oauthconnection"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
+	"github.com/sysatom/lynx/internal/store/ent/gen/pipelinecooldown"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipelinerun"
 	"github.com/sysatom/lynx/internal/store/ent/gen/rawevent"
 	"github.com/sysatom/lynx/internal/store/ent/gen/session"
@@ -35,12 +36,20 @@ func init() {
 	apitokenDescName := apitokenFields[1].Descriptor()
 	// apitoken.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	apitoken.NameValidator = apitokenDescName.Validators[0].(func(string) error)
+	// apitokenDescNote is the schema descriptor for note field.
+	apitokenDescNote := apitokenFields[2].Descriptor()
+	// apitoken.DefaultNote holds the default value on creation for the note field.
+	apitoken.DefaultNote = apitokenDescNote.Default.(string)
+	// apitokenDescAllowedSources is the schema descriptor for allowed_sources field.
+	apitokenDescAllowedSources := apitokenFields[3].Descriptor()
+	// apitoken.DefaultAllowedSources holds the default value on creation for the allowed_sources field.
+	apitoken.DefaultAllowedSources = apitokenDescAllowedSources.Default.([]string)
 	// apitokenDescTokenHash is the schema descriptor for token_hash field.
-	apitokenDescTokenHash := apitokenFields[2].Descriptor()
+	apitokenDescTokenHash := apitokenFields[4].Descriptor()
 	// apitoken.TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
 	apitoken.TokenHashValidator = apitokenDescTokenHash.Validators[0].(func(string) error)
 	// apitokenDescCreatedAt is the schema descriptor for created_at field.
-	apitokenDescCreatedAt := apitokenFields[3].Descriptor()
+	apitokenDescCreatedAt := apitokenFields[5].Descriptor()
 	// apitoken.DefaultCreatedAt holds the default value on creation for the created_at field.
 	apitoken.DefaultCreatedAt = apitokenDescCreatedAt.Default.(func() time.Time)
 	// apitokenDescID is the schema descriptor for id field.
@@ -349,6 +358,28 @@ func init() {
 	pipelineDescID := pipelineFields[0].Descriptor()
 	// pipeline.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	pipeline.IDValidator = pipelineDescID.Validators[0].(func(string) error)
+	pipelinecooldownFields := schema.PipelineCooldown{}.Fields()
+	_ = pipelinecooldownFields
+	// pipelinecooldownDescPipelineID is the schema descriptor for pipeline_id field.
+	pipelinecooldownDescPipelineID := pipelinecooldownFields[1].Descriptor()
+	// pipelinecooldown.PipelineIDValidator is a validator for the "pipeline_id" field. It is called by the builders before save.
+	pipelinecooldown.PipelineIDValidator = pipelinecooldownDescPipelineID.Validators[0].(func(string) error)
+	// pipelinecooldownDescEventType is the schema descriptor for event_type field.
+	pipelinecooldownDescEventType := pipelinecooldownFields[2].Descriptor()
+	// pipelinecooldown.DefaultEventType holds the default value on creation for the event_type field.
+	pipelinecooldown.DefaultEventType = pipelinecooldownDescEventType.Default.(string)
+	// pipelinecooldownDescSource is the schema descriptor for source field.
+	pipelinecooldownDescSource := pipelinecooldownFields[3].Descriptor()
+	// pipelinecooldown.DefaultSource holds the default value on creation for the source field.
+	pipelinecooldown.DefaultSource = pipelinecooldownDescSource.Default.(string)
+	// pipelinecooldownDescCreatedAt is the schema descriptor for created_at field.
+	pipelinecooldownDescCreatedAt := pipelinecooldownFields[5].Descriptor()
+	// pipelinecooldown.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pipelinecooldown.DefaultCreatedAt = pipelinecooldownDescCreatedAt.Default.(func() time.Time)
+	// pipelinecooldownDescID is the schema descriptor for id field.
+	pipelinecooldownDescID := pipelinecooldownFields[0].Descriptor()
+	// pipelinecooldown.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	pipelinecooldown.IDValidator = pipelinecooldownDescID.Validators[0].(func(string) error)
 	pipelinerunFields := schema.PipelineRun{}.Fields()
 	_ = pipelinerunFields
 	// pipelinerunDescPipelineID is the schema descriptor for pipeline_id field.

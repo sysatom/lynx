@@ -35,6 +35,10 @@ templ PipelinesPage(d PipelinesPageData) {
 				<p class="stat-label">Stopped runs</p>
 				<p class="stat-value">{ d.Summary.Stopped }</p>
 			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Suppressed runs</p>
+				<p class="stat-value">{ d.Summary.Suppressed }</p>
+			</div>
 		</div>
 		if len(d.Rows) == 0 {
 			<div class="empty-state">
@@ -435,6 +439,34 @@ templ PipelineEditorPage(d PipelineEditorData) {
 						</label>
 					</div>
 					<label class="check">
+						if d.CooldownEnabled {
+							<input id="pipeline-trigger-cooldown" type="checkbox" checked onchange="document.getElementById('pipeline-trigger-cooldown-fields').hidden = !this.checked"/>
+						} else {
+							<input id="pipeline-trigger-cooldown" type="checkbox" onchange="document.getElementById('pipeline-trigger-cooldown-fields').hidden = !this.checked"/>
+						}
+						<span>Cooldown</span>
+						@FieldTip("When enabled, this pipeline runs at most once per window for the same RawEvent type and source. Later matches are recorded as suppressed, not stopped or failed. Try-run, Runs retry, and DLQ retry are not cooled down.")
+					</label>
+					if d.CooldownEnabled {
+						<div id="pipeline-trigger-cooldown-fields" class="notify-settings-fields">
+							<div class="field-row field-row-narrow">
+								<label class="field">
+									<span class="field-label" for="pipeline-trigger-cooldown-seconds">Window (seconds)</span>
+									<input id="pipeline-trigger-cooldown-seconds" class="input mono input-num" type="number" min="1" max="604800" value={ PipelineCooldownSecondsAttr(d.CooldownSeconds) }/>
+								</label>
+							</div>
+						</div>
+					} else {
+						<div id="pipeline-trigger-cooldown-fields" class="notify-settings-fields" hidden>
+							<div class="field-row field-row-narrow">
+								<label class="field">
+									<span class="field-label" for="pipeline-trigger-cooldown-seconds">Window (seconds)</span>
+									<input id="pipeline-trigger-cooldown-seconds" class="input mono input-num" type="number" min="1" max="604800" value={ PipelineCooldownSecondsAttr(d.CooldownSeconds) }/>
+								</label>
+							</div>
+						</div>
+					}
+					<label class="check">
 						if d.Enabled {
 							<input id="pipeline-enabled" type="checkbox" checked/>
 						} else {
@@ -566,8 +598,10 @@ templ PipelineRunTableRow(r PipelineRunRow) {
 		<td class="run-error">
 			if r.Error == "" {
 				<span class="muted">—</span>
-			} else {
+			} else if SummarizeDLQError(r.Error) == r.Error {
 				{ r.Error }
+			} else {
+				<span title={ r.Error }>{ SummarizeDLQError(r.Error) }</span>
 			}
 		</td>
 		<td class="actions-col">
@@ -637,6 +671,11 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 						} else {
 							<option value="stopped">Stopped</option>
 						}
+						if d.Status == "suppressed" {
+							<option value="suppressed" selected>Suppressed</option>
+						} else {
+							<option value="suppressed">Suppressed</option>
+						}
 					</select>
 				</div>
 				<div class="events-filter-actions">
@@ -663,6 +702,10 @@ templ PipelineRunsPage(d PipelineRunsPageData) {
 			<div class="card stat-card">
 				<p class="stat-label">Stopped runs</p>
 				<p class="stat-value">{ d.Summary.Stopped }</p>
+			</div>
+			<div class="card stat-card">
+				<p class="stat-label">Suppressed runs</p>
+				<p class="stat-value">{ d.Summary.Suppressed }</p>
 			</div>
 		</div>
 		if len(d.Rows) == 0 {
@@ -763,24 +806,64 @@ templ PipelineDLQLoadMore(nextURL string, hasMore bool, oob bool) {
 // PipelineDLQPage lists failed pipeline runs from the Redis DLQ stream.
 templ PipelineDLQPage(d PipelineDLQPageData) {
 	@Layout("Dead letters", d.CSRFToken, true, "pipelines") {
+		<div id="pipeline-dlq-page" data-pipeline={ d.Pipeline } data-matched={ Int64Attr(d.Matched) } data-matched-capped={ BoolAttr(d.MatchedCapped) } data-depth={ Int64Attr(d.Depth) }>
 		<div class="page-header-row">
 			<div>
 				<p class="back-link"><a href="/app/pipelines" onclick="return lynxGoBack(event)">&larr; Back to pipelines</a></p>
-				@PageHeader("Dead letters", "Failed pipeline runs published to the Redis stream lynx.pipeline_dlq. Retry runs the named pipeline against the stored RawEvent. A successful retry removes the message; a failed retry replaces it with the new error.")
+				@PageHeader("Dead letters", "Failed pipeline runs published to the Redis stream lynx.pipeline_dlq. Retry runs the current saved definition against the stored RawEvent. A successful retry removes the message; a failed retry replaces it with the new error.")
 				<p class="muted">{ PipelineDLQRetentionLabel(d.MaxLen, d.TTL) }</p>
+				if d.Depth > 0 || d.Pipeline != "" {
+					<p class="muted num">{ PipelineDLQCountHint(d) }</p>
+				}
 			</div>
 			if d.Depth > 0 {
-				<button class="btn btn-ghost" type="button" onclick="lynxClearDLQ()">Clear all</button>
+				<div class="button-row">
+					if len(d.Rows) > 0 {
+						<button class="btn" type="button" onclick="lynxRetryDLQBatch(false)">Retry page</button>
+						<button class="btn" type="button" onclick="lynxRetryDLQBatch(true)">Retry all</button>
+						<button class="btn btn-ghost" type="button" onclick="lynxDeleteDLQBatch(false)">Discard page</button>
+					}
+					<button class="btn btn-ghost" type="button" onclick="lynxDeleteDLQBatch(true)">Discard all</button>
+				</div>
 			}
 		</div>
+		<form class="card events-filter" method="get" action={ templ.URL(PipelineDLQURL()) }>
+			<div class="events-filter-grid pipeline-runs-filter">
+				<div class="field">
+					<label class="field-label" for="pipeline-dlq-filter">Pipeline</label>
+					<input id="pipeline-dlq-filter" class="input mono" type="text" name="pipeline" value={ d.Pipeline } placeholder="All pipelines" autocomplete="off"/>
+				</div>
+				<div class="events-filter-actions">
+					<button class="btn btn-primary" type="submit">Filter</button>
+					if d.Pipeline != "" {
+						<a class="btn btn-ghost" href={ templ.URL(PipelineDLQURL()) }>Clear</a>
+					}
+				</div>
+			</div>
+		</form>
 		<div class="stat-grid">
 			<div class="card stat-card">
-				<p class="stat-label">DLQ depth</p>
+				<p class="stat-label">Waiting</p>
 				<p class="stat-value">{ d.Depth }</p>
 			</div>
+			if d.Pipeline != "" {
+				<div class="card stat-card">
+					<p class="stat-label">Matching filter</p>
+					<p class="stat-value">
+						{ d.Matched }
+						if d.MatchedCapped {
+							<span class="muted">+</span>
+						}
+					</p>
+				</div>
+			}
 		</div>
 		if len(d.Rows) == 0 {
-			@EmptyState("No dead letters", "Failures appear here after a pipeline run is published to the DLQ. Run history on each pipeline still records the same error in Postgres.")
+			if d.Pipeline != "" {
+				@EmptyState("No dead letters match this pipeline", "Clear the pipeline filter to see every waiting message. The total still includes the whole stream.")
+			} else {
+				@EmptyState("No dead letters", "Failures appear here after a pipeline run is published to the DLQ. Run history on each pipeline still records the same error in Postgres.")
+			}
 		} else {
 			<div class="card">
 				<div class="table-wrap">
@@ -804,6 +887,7 @@ templ PipelineDLQPage(d PipelineDLQPageData) {
 			</div>
 			@PipelineDLQLoadMore(d.NextCursor, d.HasMore, false)
 		}
+		</div>
 		<script src="/static/js/pipelines.js"></script>
 	}
 }

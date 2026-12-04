@@ -29,6 +29,26 @@ func (_c *APITokenCreate) SetName(v string) *APITokenCreate {
 	return _c
 }
 
+// SetNote sets the "note" field.
+func (_c *APITokenCreate) SetNote(v string) *APITokenCreate {
+	_c.mutation.SetNote(v)
+	return _c
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_c *APITokenCreate) SetNillableNote(v *string) *APITokenCreate {
+	if v != nil {
+		_c.SetNote(*v)
+	}
+	return _c
+}
+
+// SetAllowedSources sets the "allowed_sources" field.
+func (_c *APITokenCreate) SetAllowedSources(v []string) *APITokenCreate {
+	_c.mutation.SetAllowedSources(v)
+	return _c
+}
+
 // SetTokenHash sets the "token_hash" field.
 func (_c *APITokenCreate) SetTokenHash(v string) *APITokenCreate {
 	_c.mutation.SetTokenHash(v)
@@ -104,6 +124,14 @@ func (_c *APITokenCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *APITokenCreate) defaults() {
+	if _, ok := _c.mutation.Note(); !ok {
+		v := apitoken.DefaultNote
+		_c.mutation.SetNote(v)
+	}
+	if _, ok := _c.mutation.AllowedSources(); !ok {
+		v := apitoken.DefaultAllowedSources
+		_c.mutation.SetAllowedSources(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := apitoken.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -119,6 +147,12 @@ func (_c *APITokenCreate) check() error {
 		if err := apitoken.NameValidator(v); err != nil {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`gen: validator failed for field "APIToken.name": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.Note(); !ok {
+		return &ValidationError{Name: "note", err: errors.New(`gen: missing required field "APIToken.note"`)}
+	}
+	if _, ok := _c.mutation.AllowedSources(); !ok {
+		return &ValidationError{Name: "allowed_sources", err: errors.New(`gen: missing required field "APIToken.allowed_sources"`)}
 	}
 	if _, ok := _c.mutation.TokenHash(); !ok {
 		return &ValidationError{Name: "token_hash", err: errors.New(`gen: missing required field "APIToken.token_hash"`)}
@@ -175,6 +209,14 @@ func (_c *APITokenCreate) createSpec() (*APIToken, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(apitoken.FieldName, field.TypeString, value)
 		_node.Name = value
+	}
+	if value, ok := _c.mutation.Note(); ok {
+		_spec.SetField(apitoken.FieldNote, field.TypeString, value)
+		_node.Note = value
+	}
+	if value, ok := _c.mutation.AllowedSources(); ok {
+		_spec.SetField(apitoken.FieldAllowedSources, field.TypeJSON, value)
+		_node.AllowedSources = value
 	}
 	if value, ok := _c.mutation.TokenHash(); ok {
 		_spec.SetField(apitoken.FieldTokenHash, field.TypeString, value)
@@ -249,6 +291,30 @@ func (u *APITokenUpsert) SetName(v string) *APITokenUpsert {
 // UpdateName sets the "name" field to the value that was provided on create.
 func (u *APITokenUpsert) UpdateName() *APITokenUpsert {
 	u.SetExcluded(apitoken.FieldName)
+	return u
+}
+
+// SetNote sets the "note" field.
+func (u *APITokenUpsert) SetNote(v string) *APITokenUpsert {
+	u.Set(apitoken.FieldNote, v)
+	return u
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *APITokenUpsert) UpdateNote() *APITokenUpsert {
+	u.SetExcluded(apitoken.FieldNote)
+	return u
+}
+
+// SetAllowedSources sets the "allowed_sources" field.
+func (u *APITokenUpsert) SetAllowedSources(v []string) *APITokenUpsert {
+	u.Set(apitoken.FieldAllowedSources, v)
+	return u
+}
+
+// UpdateAllowedSources sets the "allowed_sources" field to the value that was provided on create.
+func (u *APITokenUpsert) UpdateAllowedSources() *APITokenUpsert {
+	u.SetExcluded(apitoken.FieldAllowedSources)
 	return u
 }
 
@@ -344,6 +410,34 @@ func (u *APITokenUpsertOne) SetName(v string) *APITokenUpsertOne {
 func (u *APITokenUpsertOne) UpdateName() *APITokenUpsertOne {
 	return u.Update(func(s *APITokenUpsert) {
 		s.UpdateName()
+	})
+}
+
+// SetNote sets the "note" field.
+func (u *APITokenUpsertOne) SetNote(v string) *APITokenUpsertOne {
+	return u.Update(func(s *APITokenUpsert) {
+		s.SetNote(v)
+	})
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *APITokenUpsertOne) UpdateNote() *APITokenUpsertOne {
+	return u.Update(func(s *APITokenUpsert) {
+		s.UpdateNote()
+	})
+}
+
+// SetAllowedSources sets the "allowed_sources" field.
+func (u *APITokenUpsertOne) SetAllowedSources(v []string) *APITokenUpsertOne {
+	return u.Update(func(s *APITokenUpsert) {
+		s.SetAllowedSources(v)
+	})
+}
+
+// UpdateAllowedSources sets the "allowed_sources" field to the value that was provided on create.
+func (u *APITokenUpsertOne) UpdateAllowedSources() *APITokenUpsertOne {
+	return u.Update(func(s *APITokenUpsert) {
+		s.UpdateAllowedSources()
 	})
 }
 
@@ -611,6 +705,34 @@ func (u *APITokenUpsertBulk) SetName(v string) *APITokenUpsertBulk {
 func (u *APITokenUpsertBulk) UpdateName() *APITokenUpsertBulk {
 	return u.Update(func(s *APITokenUpsert) {
 		s.UpdateName()
+	})
+}
+
+// SetNote sets the "note" field.
+func (u *APITokenUpsertBulk) SetNote(v string) *APITokenUpsertBulk {
+	return u.Update(func(s *APITokenUpsert) {
+		s.SetNote(v)
+	})
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *APITokenUpsertBulk) UpdateNote() *APITokenUpsertBulk {
+	return u.Update(func(s *APITokenUpsert) {
+		s.UpdateNote()
+	})
+}
+
+// SetAllowedSources sets the "allowed_sources" field.
+func (u *APITokenUpsertBulk) SetAllowedSources(v []string) *APITokenUpsertBulk {
+	return u.Update(func(s *APITokenUpsert) {
+		s.SetAllowedSources(v)
+	})
+}
+
+// UpdateAllowedSources sets the "allowed_sources" field to the value that was provided on create.
+func (u *APITokenUpsertBulk) UpdateAllowedSources() *APITokenUpsertBulk {
+	return u.Update(func(s *APITokenUpsert) {
+		s.UpdateAllowedSources()
 	})
 }
 

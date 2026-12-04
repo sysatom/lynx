@@ -23,6 +23,7 @@ func (a *App) routes() {
 	api.Post("/logout", a.requireSession, a.requireCSRF, a.handleLogout)
 	api.Get("/tokens", a.requireSession, a.handleListTokens)
 	api.Post("/tokens", a.requireSession, a.requireCSRF, a.handleCreateToken)
+	api.Patch("/tokens/:id", a.requireSession, a.requireCSRF, a.handleUpdateToken)
 	api.Delete("/tokens/:id", a.requireSession, a.requireCSRF, a.handleDeleteToken)
 
 	api.Get("/events", a.requireSession, a.handleListEventsAPI)
@@ -36,6 +37,8 @@ func (a *App) routes() {
 	api.Post("/pipelines/:name/enabled", a.requireSession, a.requireCSRF, a.handleSetPipelineEnabledAPI)
 	api.Delete("/pipelines/:name", a.requireSession, a.requireCSRF, a.handleDeletePipelineAPI)
 	api.Post("/pipeline-dlq/clear", a.requireSession, a.requireCSRF, a.handleClearPipelineDLQ)
+	api.Post("/pipeline-dlq/retry", a.requireSession, a.requireCSRF, a.handleRetryPipelineDLQBatch)
+	api.Post("/pipeline-dlq/delete", a.requireSession, a.requireCSRF, a.handleDeletePipelineDLQBatch)
 	api.Post("/pipeline-dlq/:id/retry", a.requireSession, a.requireCSRF, a.handleRetryPipelineDLQ)
 	api.Delete("/pipeline-dlq/:id", a.requireSession, a.requireCSRF, a.handleDeletePipelineDLQ)
 	api.Get("/notifications", a.requireSession, a.handleNotificationsAPI)

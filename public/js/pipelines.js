@@ -277,6 +277,12 @@ function lynxCollectPipeline() {
     trigger: {
       type: document.getElementById('pipeline-trigger-type').value.trim(),
       severity: document.getElementById('pipeline-trigger-severity').value.trim(),
+      cooldown_enabled: document.getElementById('pipeline-trigger-cooldown').checked,
+      cooldown_seconds:
+        parseInt(
+          document.getElementById('pipeline-trigger-cooldown-seconds').value,
+          10,
+        ) || 0,
     },
     steps,
   };
@@ -664,18 +670,115 @@ async function lynxDeleteDLQ(btn) {
 }
 
 async function lynxClearDLQ() {
+  return lynxDeleteDLQBatch(true);
+}
+
+function lynxDLQPageState() {
+  const page = document.getElementById('pipeline-dlq-page');
+  const ids = [];
+  document.querySelectorAll('#pipeline-dlq-tbody [data-dlq-id]').forEach((el) => {
+    if (el.dataset.dlqId) {
+      ids.push(el.dataset.dlqId);
+    }
+  });
+  const pipeline = page ? (page.dataset.pipeline || '').trim() : '';
+  const depth = page ? parseInt(page.dataset.depth || '0', 10) : 0;
+  let matched = page ? parseInt(page.dataset.matched || '0', 10) : 0;
+  const capped = page && page.dataset.matchedCapped === 'true';
+  if (!pipeline) {
+    matched = depth;
+  }
+  return { ids, pipeline, depth, matched, capped };
+}
+
+function lynxDLQBatchBody(all, state) {
+  const body = { all: !!all, pipeline: state.pipeline };
+  if (!all) {
+    body.ids = state.ids;
+  }
+  return body;
+}
+
+async function lynxRetryDLQBatch(all) {
+  const state = lynxDLQPageState();
+  const count = all ? state.matched : state.ids.length;
+  if (!count) {
+    window.alert('No dead letters to retry.');
+    return;
+  }
+  const scope = all
+    ? state.pipeline
+      ? 'all ' +
+        count +
+        (state.capped ? '+' : '') +
+        ' matching "' +
+        state.pipeline +
+        '"'
+      : 'all ' + count + ' waiting'
+    : count + ' on this page';
   if (
     !window.confirm(
-      'Delete ALL dead letters? This cannot be undone.',
+      'Retry ' +
+        scope +
+        ' with the current saved definition? This does not replay the definition from when the run failed. A successful retry removes the message. A failed retry replaces it with the new error. At most 1000 messages are processed per request.',
     )
   ) {
     return;
   }
   try {
-    await lynxPipelineRequest('/api/v1/pipeline-dlq/clear', {
+    const data = await lynxPipelineRequest('/api/v1/pipeline-dlq/retry', {
       method: 'POST',
       headers: lynxPipelineJSONHeaders(),
-      body: '{}',
+      body: JSON.stringify(lynxDLQBatchBody(all, state)),
+    });
+    if (data && data.failed) {
+      window.alert(
+        'Retried ' +
+          (data.succeeded || 0) +
+          ', ' +
+          data.failed +
+          ' still failed' +
+          (data.error ? ': ' + data.error : '.'),
+      );
+    }
+  } catch (err) {
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
+async function lynxDeleteDLQBatch(all) {
+  const state = lynxDLQPageState();
+  const count = all ? state.matched : state.ids.length;
+  if (!count && !(all && !state.pipeline && state.depth === 0)) {
+    if (!count) {
+      window.alert('No dead letters to discard.');
+      return;
+    }
+  }
+  const scope = all
+    ? state.pipeline
+      ? 'all ' +
+        count +
+        (state.capped ? '+' : '') +
+        ' matching "' +
+        state.pipeline +
+        '"'
+      : 'ALL ' + (state.depth || count) + ' waiting'
+    : count + ' on this page';
+  if (
+    !window.confirm(
+      'Discard ' + scope + ' dead letters? This cannot be undone.',
+    )
+  ) {
+    return;
+  }
+  try {
+    await lynxPipelineRequest('/api/v1/pipeline-dlq/delete', {
+      method: 'POST',
+      headers: lynxPipelineJSONHeaders(),
+      body: JSON.stringify(lynxDLQBatchBody(all, state)),
     });
   } catch (err) {
     window.alert(err.message);

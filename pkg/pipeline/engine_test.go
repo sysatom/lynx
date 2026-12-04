@@ -53,7 +53,7 @@ func TestRunner_PresetVariablesRenderInNotifyStep(t *testing.T) {
 	occurred := time.Date(2026, 12, 2, 3, 4, 5, 0, time.UTC)
 	result, err := runner.HandleRawEvent(context.Background(), event.RawEvent{
 		ID: "re1", Source: "docker", ExternalID: "ext-9", Type: "docker.health",
-		Title: "Disk full",
+		Title:      "Disk full",
 		Payload:    []byte(`{"message":"hello","nested":{"count":2}}`),
 		OccurredAt: occurred,
 	})

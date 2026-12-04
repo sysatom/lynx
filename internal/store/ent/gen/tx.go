@@ -38,6 +38,8 @@ type Tx struct {
 	OutboxMessage *OutboxMessageClient
 	// Pipeline is the client for interacting with the Pipeline builders.
 	Pipeline *PipelineClient
+	// PipelineCooldown is the client for interacting with the PipelineCooldown builders.
+	PipelineCooldown *PipelineCooldownClient
 	// PipelineRun is the client for interacting with the PipelineRun builders.
 	PipelineRun *PipelineRunClient
 	// RawEvent is the client for interacting with the RawEvent builders.
@@ -190,6 +192,7 @@ func (tx *Tx) init() {
 	tx.OAuthConnection = NewOAuthConnectionClient(tx.config)
 	tx.OutboxMessage = NewOutboxMessageClient(tx.config)
 	tx.Pipeline = NewPipelineClient(tx.config)
+	tx.PipelineCooldown = NewPipelineCooldownClient(tx.config)
 	tx.PipelineRun = NewPipelineRunClient(tx.config)
 	tx.RawEvent = NewRawEventClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)

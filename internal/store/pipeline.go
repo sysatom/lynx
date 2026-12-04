@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"time"
@@ -136,6 +137,7 @@ type PipelineRunSummary struct {
 	Successful int
 	Failed     int
 	Stopped    int
+	Suppressed int
 	LastRunAt  *time.Time
 	LastStatus pipeline.RunStatus
 }
@@ -209,6 +211,8 @@ func addRunToSummary(sum *PipelineRunSummary, status pipeline.RunStatus, at time
 		sum.Successful++
 	case pipeline.RunStatusStopped:
 		sum.Stopped++
+	case pipeline.RunStatusSuppressed:
+		sum.Suppressed++
 	default:
 		sum.Failed++
 	}
@@ -362,4 +366,41 @@ func (s *Store) MarkNotificationRead(ctx context.Context, id string) (bool, erro
 // MarkAllNotificationsRead marks every unread in-app notice as read.
 func (s *Store) MarkAllNotificationsRead(ctx context.Context) (int, error) {
 	return s.client.Notification.Update().Where(notification.ReadEQ(false)).SetRead(true).Save(ctx)
+}
+
+// ClaimTrigger implements pipeline.CooldownStore. It persists the last
+// claimed trigger time in Postgres so a restart does not reset the window.
+func (s *Store) ClaimTrigger(ctx context.Context, pipelineName, typ, source string, window time.Duration) (bool, time.Time, error) {
+	if window <= 0 {
+		return true, time.Time{}, nil
+	}
+	now := time.Now().UTC()
+	secs := int(window / time.Second)
+	if secs < 1 {
+		secs = 1
+	}
+	const claimSQL = `
+INSERT INTO pipeline_cooldowns (id, pipeline_id, event_type, source, last_triggered_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $5)
+ON CONFLICT (pipeline_id, event_type, source)
+DO UPDATE SET last_triggered_at = EXCLUDED.last_triggered_at
+WHERE pipeline_cooldowns.last_triggered_at <= EXCLUDED.last_triggered_at - make_interval(secs => $6)
+RETURNING last_triggered_at`
+	var claimedAt time.Time
+	err := s.db.QueryRowContext(ctx, claimSQL, uuid.NewString(), pipelineName, typ, source, now, secs).Scan(&claimedAt)
+	if err == nil {
+		return true, claimedAt, nil
+	}
+	if err != sql.ErrNoRows {
+		return false, time.Time{}, err
+	}
+	var last time.Time
+	const readSQL = `
+SELECT last_triggered_at
+FROM pipeline_cooldowns
+WHERE pipeline_id = $1 AND event_type = $2 AND source = $3`
+	if err := s.db.QueryRowContext(ctx, readSQL, pipelineName, typ, source).Scan(&last); err != nil {
+		return false, time.Time{}, err
+	}
+	return false, last, nil
 }

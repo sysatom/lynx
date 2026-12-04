@@ -478,6 +478,16 @@ async function lynxTokenRequest(url, options) {
   return data;
 }
 
+function lynxParseTokenSources(raw, limitEnabled) {
+  if (!limitEnabled) {
+    return [];
+  }
+  return String(raw || '')
+    .split(/[,\n]/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
 function lynxOpenCreateToken() {
   const dialog = document.getElementById('create-token-dialog');
   const errorBox = document.getElementById('create-token-error');
@@ -485,6 +495,10 @@ function lynxOpenCreateToken() {
   errorBox.hidden = true;
   errorBox.textContent = '';
   document.getElementById('create-token-form').reset();
+  const sourceFields = document.getElementById('create-token-sources-fields');
+  if (sourceFields) {
+    sourceFields.hidden = true;
+  }
   submit.disabled = false;
   submit.textContent = 'Create';
   lynxShowDialog(dialog);
@@ -506,6 +520,11 @@ async function lynxCreateToken(event) {
     errorBox.hidden = false;
     return false;
   }
+  const note = document.getElementById('create-token-note').value.trim();
+  const allowedSources = lynxParseTokenSources(
+    document.getElementById('create-token-sources').value,
+    document.getElementById('create-token-limit-sources').checked,
+  );
   submit.disabled = true;
   submit.textContent = 'Creating...';
   let data;
@@ -513,7 +532,7 @@ async function lynxCreateToken(event) {
     data = await lynxTokenRequest('/api/v1/tokens', {
       method: 'POST',
       headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, note, allowed_sources: allowedSources }),
     });
   } catch (err) {
     submit.disabled = false;
@@ -551,6 +570,66 @@ function lynxFinishCreatedToken() {
     lynxCloseDialog(dialog);
   }
   window.location.reload();
+}
+
+function lynxCloseEditToken() {
+  lynxCloseDialog(document.getElementById('edit-token-dialog'));
+}
+
+function lynxOpenEditToken(btn) {
+  const dialog = document.getElementById('edit-token-dialog');
+  const errorBox = document.getElementById('edit-token-error');
+  const submit = document.getElementById('edit-token-submit');
+  errorBox.hidden = true;
+  errorBox.textContent = '';
+  document.getElementById('edit-token-id').value = btn.dataset.tokenId || '';
+  document.getElementById('edit-token-name').value = btn.dataset.tokenName || '';
+  document.getElementById('edit-token-note').value = btn.dataset.tokenNote || '';
+  const sources = btn.dataset.tokenSources || '';
+  document.getElementById('edit-token-sources').value = sources;
+  const limit = sources.trim().length > 0;
+  document.getElementById('edit-token-limit-sources').checked = limit;
+  document.getElementById('edit-token-sources-fields').hidden = !limit;
+  submit.disabled = false;
+  submit.textContent = 'Save';
+  lynxShowDialog(dialog);
+  document.getElementById('edit-token-name').focus();
+}
+
+async function lynxSaveToken(event) {
+  event.preventDefault();
+  const id = document.getElementById('edit-token-id').value.trim();
+  const name = document.getElementById('edit-token-name').value.trim();
+  const errorBox = document.getElementById('edit-token-error');
+  const submit = document.getElementById('edit-token-submit');
+  if (!name) {
+    errorBox.textContent = 'Name is required.';
+    errorBox.hidden = false;
+    return false;
+  }
+  const note = document.getElementById('edit-token-note').value.trim();
+  const allowedSources = lynxParseTokenSources(
+    document.getElementById('edit-token-sources').value,
+    document.getElementById('edit-token-limit-sources').checked,
+  );
+  submit.disabled = true;
+  submit.textContent = 'Saving...';
+  try {
+    await lynxTokenRequest('/api/v1/tokens/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ name, note, allowed_sources: allowedSources }),
+    });
+  } catch (err) {
+    submit.disabled = false;
+    submit.textContent = 'Save';
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+    return false;
+  }
+  lynxCloseEditToken();
+  window.location.reload();
+  return false;
 }
 
 async function lynxRevokeToken(btn) {

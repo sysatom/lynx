@@ -7,7 +7,22 @@ session is separate; exporters and agents use ingest API tokens.
 
 After setup, open **Tokens** to list tokens, create a named token, and
 revoke one. The plaintext secret is shown only at creation; copy it then.
-A revoked token immediately stops working for ingest and MCP.
+A revoked token immediately stops working for ingest and MCP. The
+secret is never shown again, and last-used logs only record the token
+id.
+
+Give each token a short name and, if helpful, a note (for example a
+hostname) so you can tell machines apart. You can edit the name, note,
+and source allowlist later; the secret does not change. **Last used**
+updates when the token successfully ingests events, at most once a
+minute. MCP calls that only use the token for tools do not update it.
+
+An optional source allowlist restricts which RawEvent `source` values
+that token may ingest. An empty list allows every source. If any item
+in a batch is not allowed, the whole request is rejected with HTTP 403
+and nothing is written. Use this when a retired edge node should lose
+access without revoking tokens for other sources, or revoke the token
+outright.
 
 The bootstrap token from `/app/setup` is one of these tokens.
 

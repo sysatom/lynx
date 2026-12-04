@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -149,7 +150,7 @@ func (a *App) handleSetup(c fiber.Ctx) error {
 		return err
 	}
 	tid := uuid.NewString()
-	if err := a.store.CreateAPIToken(c.Context(), tid, "bootstrap", thash); err != nil {
+	if err := a.store.CreateAPIToken(c.Context(), tid, "bootstrap", "", thash, nil); err != nil {
 		return err
 	}
 	flog.Module("auth").Info().Str("user_id", user.ID).Str("token_id", tid).Msg("initial setup completed")
@@ -374,24 +375,51 @@ func (a *App) handleListTokens(c fiber.Ctx) error {
 
 func (a *App) handleCreateToken(c fiber.Ctx) error {
 	var body struct {
-		Name string `json:"name"`
+		Name           string   `json:"name"`
+		Note           string   `json:"note"`
+		AllowedSources []string `json:"allowed_sources"`
 	}
 	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
 	}
-	if body.Name == "" {
-		body.Name = "token"
+	name, note, sources, err := normalizeTokenMetadata(body.Name, body.Note, body.AllowedSources)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	plain, hash, err := auth.NewAPIToken()
 	if err != nil {
 		return err
 	}
 	id := uuid.NewString()
-	if err := a.store.CreateAPIToken(c.Context(), id, body.Name, hash); err != nil {
+	if err := a.store.CreateAPIToken(c.Context(), id, name, note, hash, sources); err != nil {
 		return err
 	}
-	flog.Module("auth").Info().Str("token_id", id).Str("name", body.Name).Msg("api token created")
+	flog.Module("auth").Info().Str("token_id", id).Str("name", name).Int("allowed_sources", len(sources)).Msg("api token created")
 	return c.JSON(fiber.Map{"id": id, "token": plain})
+}
+
+func (a *App) handleUpdateToken(c fiber.Ctx) error {
+	var body struct {
+		Name           string   `json:"name"`
+		Note           string   `json:"note"`
+		AllowedSources []string `json:"allowed_sources"`
+	}
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	name, note, sources, err := normalizeTokenMetadata(body.Name, body.Note, body.AllowedSources)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	updated, err := a.store.UpdateAPIToken(c.Context(), c.Params("id"), name, note, sources)
+	if err != nil {
+		return err
+	}
+	if !updated {
+		return fiber.NewError(fiber.StatusNotFound, "token not found")
+	}
+	flog.Module("auth").Info().Str("token_id", c.Params("id")).Str("name", name).Int("allowed_sources", len(sources)).Msg("api token updated")
+	return c.JSON(fiber.Map{"ok": true})
 }
 
 func (a *App) handleDeleteToken(c fiber.Ctx) error {
@@ -404,6 +432,47 @@ func (a *App) handleDeleteToken(c fiber.Ctx) error {
 	}
 	flog.Module("auth").Info().Str("token_id", c.Params("id")).Msg("api token deleted")
 	return c.JSON(fiber.Map{"ok": true})
+}
+
+const (
+	maxTokenNameLen     = 128
+	maxTokenNoteLen     = 256
+	maxTokenSourceLen   = 64
+	maxTokenSourceCount = 32
+)
+
+func normalizeTokenMetadata(name, note string, sources []string) (string, string, []string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "token"
+	}
+	if len(name) > maxTokenNameLen {
+		return "", "", nil, fmt.Errorf("name must be at most %d characters", maxTokenNameLen)
+	}
+	note = strings.TrimSpace(note)
+	if len(note) > maxTokenNoteLen {
+		return "", "", nil, fmt.Errorf("note must be at most %d characters", maxTokenNoteLen)
+	}
+	out := make([]string, 0, len(sources))
+	seen := map[string]struct{}{}
+	for _, raw := range sources {
+		s := strings.TrimSpace(raw)
+		if s == "" {
+			continue
+		}
+		if len(s) > maxTokenSourceLen {
+			return "", "", nil, fmt.Errorf("source %q is longer than %d characters", s, maxTokenSourceLen)
+		}
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+		if len(out) > maxTokenSourceCount {
+			return "", "", nil, fmt.Errorf("at most %d allowed sources", maxTokenSourceCount)
+		}
+	}
+	return name, note, out, nil
 }
 
 var _ = rand.Reader // reserved for CSRF entropy helpers

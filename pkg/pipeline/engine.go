@@ -17,12 +17,13 @@ import (
 
 // Runner executes matching pipelines for a RawEvent.
 type Runner struct {
-	defs    DefinitionStore
-	notify  Notifier
-	http    *resty.Client
-	policy  *action.HTTPPolicy
-	runs    RunStore
-	catalog *event.Catalog
+	defs      DefinitionStore
+	notify    Notifier
+	http      *resty.Client
+	policy    *action.HTTPPolicy
+	runs      RunStore
+	catalog   *event.Catalog
+	cooldowns CooldownStore
 }
 
 // DefinitionStore loads enabled pipelines.
@@ -33,6 +34,13 @@ type DefinitionStore interface {
 // RunStore records pipeline runs.
 type RunStore interface {
 	InsertRun(ctx context.Context, id, pipelineID, rawEventID, status, errMsg string) error
+}
+
+// CooldownStore claims a trigger cooldown window for one pipeline,
+// event type, and source. A false claimed result means the window is
+// still open and the trigger should be recorded as suppressed, not run.
+type CooldownStore interface {
+	ClaimTrigger(ctx context.Context, pipeline, typ, source string, window time.Duration) (claimed bool, last time.Time, err error)
 }
 
 // Notifier delivers in-app or channel notifications.
@@ -55,6 +63,14 @@ func NewRunner(defs DefinitionStore, notify Notifier, policy *action.HTTPPolicy,
 // severity matches the Event.Severity written for that RawEvent type.
 func (r *Runner) WithCatalog(c *event.Catalog) *Runner {
 	r.catalog = c
+	return r
+}
+
+// WithCooldown records and enforces per-pipeline trigger cooldowns.
+// When unset, cooldown-enabled pipelines run on every match (the same
+// behavior as a definition with cooldown disabled).
+func (r *Runner) WithCooldown(c CooldownStore) *Runner {
+	r.cooldowns = c
 	return r
 }
 
@@ -121,6 +137,27 @@ func (r *Runner) runPipeline(ctx context.Context, def Definition, re event.RawEv
 	return pipelineRunResult{runErr: runErr}
 }
 
+func (r *Runner) suppressIfCoolingDown(ctx context.Context, def Definition, re event.RawEvent) (bool, error) {
+	window := def.Trigger.CooldownWindow()
+	if window == 0 || r.cooldowns == nil {
+		return false, nil
+	}
+	claimed, last, err := r.cooldowns.ClaimTrigger(ctx, def.Name, re.Type, re.Source, window)
+	if err != nil {
+		return false, fmt.Errorf("claim cooldown: %w", err)
+	}
+	if claimed {
+		return false, nil
+	}
+	runID := re.ID + ":" + def.Name
+	if r.runs != nil {
+		if ierr := r.runs.InsertRun(ctx, runID, def.Name, re.ID, string(RunStatusSuppressed), CooldownReason(last, window)); ierr != nil {
+			return false, fmt.Errorf("insert run: %w", ierr)
+		}
+	}
+	return true, nil
+}
+
 // HandleRawEvent runs all matching pipelines.
 // Pipeline step failures are collected for DLQ; sibling pipelines still run.
 // A stopped run is not a failure.
@@ -133,6 +170,13 @@ func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleR
 	sev := r.eventSeverity(re.Type)
 	for _, def := range defs {
 		if !def.Trigger.Matches(re.Type, sev) {
+			continue
+		}
+		skipped, skipErr := r.suppressIfCoolingDown(ctx, def, re)
+		if skipErr != nil {
+			return result, skipErr
+		}
+		if skipped {
 			continue
 		}
 		// Each pipeline gets its own template data so set does not leak.
@@ -170,6 +214,13 @@ func (r *Runner) TriggerDefinition(ctx context.Context, def Definition, re event
 	}
 	if !def.Trigger.Matches(re.Type, r.eventSeverity(re.Type)) {
 		return HandleResult{}, ErrPipelineTriggerMismatch
+	}
+	skipped, skipErr := r.suppressIfCoolingDown(ctx, def, re)
+	if skipErr != nil {
+		return HandleResult{}, skipErr
+	}
+	if skipped {
+		return HandleResult{}, nil
 	}
 	var result HandleResult
 	out := r.runPipeline(ctx, def, re, templateData(re))

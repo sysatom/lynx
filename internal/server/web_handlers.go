@@ -279,7 +279,7 @@ func (a *App) handlePipelinesPage(c fiber.Ctx) error {
 		summary := byPipeline[p.Name]
 		rows = append(rows, views.PipelineRow{
 			Name: p.Name, Enabled: p.Enabled, TriggerType: p.Trigger.Type, TriggerSeverity: p.Trigger.Severity, Steps: len(p.Steps),
-			Runs: summary.Total, FailedRuns: summary.Failed, StoppedRuns: summary.Stopped,
+			Runs: summary.Total, FailedRuns: summary.Failed, StoppedRuns: summary.Stopped, SuppressedRuns: summary.Suppressed,
 			LastRunAt: summary.LastRunAt, LastRunStatus: summary.LastStatus,
 		})
 	}
@@ -296,7 +296,7 @@ func (a *App) handlePipelinesPage(c fiber.Ctx) error {
 		TotalPipelines: len(items),
 		DLQDepth:       dlqDepth,
 		Summary: views.RunSummary{
-			Total: total.Total, Successful: total.Successful, Failed: total.Failed, Stopped: total.Stopped,
+			Total: total.Total, Successful: total.Successful, Failed: total.Failed, Stopped: total.Stopped, Suppressed: total.Suppressed,
 		},
 	}))
 }
@@ -404,7 +404,8 @@ func (a *App) handleAuthPage(c fiber.Ctx) error {
 	rows := make([]views.TokenRow, 0, len(tokens))
 	for _, t := range tokens {
 		rows = append(rows, views.TokenRow{
-			ID: t.ID, Name: t.Name, CreatedAt: t.CreatedAt, LastUsedAt: t.LastUsedAt,
+			ID: t.ID, Name: t.Name, Note: t.Note, AllowedSources: t.AllowedSources,
+			CreatedAt: t.CreatedAt, LastUsedAt: t.LastUsedAt,
 		})
 	}
 	return a.render(c, views.AuthPage(views.AuthPageData{CSRFToken: csrfFromLocals(c), Tokens: rows}))

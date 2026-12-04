@@ -13,6 +13,8 @@ var (
 	APITokensColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
+		{Name: "note", Type: field.TypeString, Default: ""},
+		{Name: "allowed_sources", Type: field.TypeJSON},
 		{Name: "token_hash", Type: field.TypeString, Unique: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "last_used_at", Type: field.TypeTime, Nullable: true},
@@ -276,6 +278,28 @@ var (
 		Columns:    PipelinesColumns,
 		PrimaryKey: []*schema.Column{PipelinesColumns[0]},
 	}
+	// PipelineCooldownsColumns holds the columns for the "pipeline_cooldowns" table.
+	PipelineCooldownsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "pipeline_id", Type: field.TypeString},
+		{Name: "event_type", Type: field.TypeString, Default: ""},
+		{Name: "source", Type: field.TypeString, Default: ""},
+		{Name: "last_triggered_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// PipelineCooldownsTable holds the schema information for the "pipeline_cooldowns" table.
+	PipelineCooldownsTable = &schema.Table{
+		Name:       "pipeline_cooldowns",
+		Columns:    PipelineCooldownsColumns,
+		PrimaryKey: []*schema.Column{PipelineCooldownsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pipelinecooldown_pipeline_id_event_type_source",
+				Unique:  true,
+				Columns: []*schema.Column{PipelineCooldownsColumns[1], PipelineCooldownsColumns[2], PipelineCooldownsColumns[3]},
+			},
+		},
+	}
 	// PipelineRunsColumns holds the columns for the "pipeline_runs" table.
 	PipelineRunsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -388,6 +412,7 @@ var (
 		OauthConnectionsTable,
 		OutboxMessagesTable,
 		PipelinesTable,
+		PipelineCooldownsTable,
 		PipelineRunsTable,
 		RawEventsTable,
 		SessionsTable,
@@ -434,6 +459,9 @@ func init() {
 	}
 	PipelinesTable.Annotation = &entsql.Annotation{
 		Table: "pipelines",
+	}
+	PipelineCooldownsTable.Annotation = &entsql.Annotation{
+		Table: "pipeline_cooldowns",
 	}
 	PipelineRunsTable.Annotation = &entsql.Annotation{
 		Table: "pipeline_runs",

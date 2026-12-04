@@ -45,6 +45,9 @@ type OutboxMessage func(*sql.Selector)
 // Pipeline is the predicate function for pipeline builders.
 type Pipeline func(*sql.Selector)
 
+// PipelineCooldown is the predicate function for pipelinecooldown builders.
+type PipelineCooldown func(*sql.Selector)
+
 // PipelineRun is the predicate function for pipelinerun builders.
 type PipelineRun func(*sql.Selector)
 

@@ -165,6 +165,18 @@ func (f PipelineFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.PipelineMutation", m)
 }
 
+// The PipelineCooldownFunc type is an adapter to allow the use of ordinary
+// function as PipelineCooldown mutator.
+type PipelineCooldownFunc func(context.Context, *gen.PipelineCooldownMutation) (gen.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PipelineCooldownFunc) Mutate(ctx context.Context, m gen.Mutation) (gen.Value, error) {
+	if mv, ok := m.(*gen.PipelineCooldownMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *gen.PipelineCooldownMutation", m)
+}
+
 // The PipelineRunFunc type is an adapter to allow the use of ordinary
 // function as PipelineRun mutator.
 type PipelineRunFunc func(context.Context, *gen.PipelineRunMutation) (gen.Value, error)

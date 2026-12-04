@@ -3,6 +3,7 @@
 package gen
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -19,6 +20,10 @@ type APIToken struct {
 	ID string `json:"id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
+	// Note holds the value of the "note" field.
+	Note string `json:"note,omitempty"`
+	// AllowedSources holds the value of the "allowed_sources" field.
+	AllowedSources []string `json:"allowed_sources,omitempty"`
 	// TokenHash holds the value of the "token_hash" field.
 	TokenHash string `json:"token_hash,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -33,7 +38,9 @@ func (*APIToken) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case apitoken.FieldID, apitoken.FieldName, apitoken.FieldTokenHash:
+		case apitoken.FieldAllowedSources:
+			values[i] = new([]byte)
+		case apitoken.FieldID, apitoken.FieldName, apitoken.FieldNote, apitoken.FieldTokenHash:
 			values[i] = new(sql.NullString)
 		case apitoken.FieldCreatedAt, apitoken.FieldLastUsedAt:
 			values[i] = new(sql.NullTime)
@@ -63,6 +70,20 @@ func (_m *APIToken) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
 			} else if value.Valid {
 				_m.Name = value.String
+			}
+		case apitoken.FieldNote:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field note", values[i])
+			} else if value.Valid {
+				_m.Note = value.String
+			}
+		case apitoken.FieldAllowedSources:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field allowed_sources", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.AllowedSources); err != nil {
+					return fmt.Errorf("unmarshal field allowed_sources: %w", err)
+				}
 			}
 		case apitoken.FieldTokenHash:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -121,6 +142,12 @@ func (_m *APIToken) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
+	builder.WriteString(", ")
+	builder.WriteString("note=")
+	builder.WriteString(_m.Note)
+	builder.WriteString(", ")
+	builder.WriteString("allowed_sources=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AllowedSources))
 	builder.WriteString(", ")
 	builder.WriteString("token_hash=")
 	builder.WriteString(_m.TokenHash)

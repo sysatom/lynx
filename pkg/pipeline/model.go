@@ -40,6 +40,10 @@ const (
 	RunStatusStopped RunStatus = "stopped"
 	// RunStatusFailed records a run whose steps failed.
 	RunStatusFailed RunStatus = "failed"
+	// RunStatusSuppressed records a matching trigger that was not
+	// executed because the pipeline cooldown window was still open.
+	// It is not a failure, not a stopped run, and is not a DLQ event.
+	RunStatusSuppressed RunStatus = "suppressed"
 )
 
 // ActionKinds returns the closed set in editor and documentation order.
@@ -71,10 +75,13 @@ type Definition struct {
 	Steps   []Step  `json:"steps"`
 }
 
-// Trigger selects RawEvents by type and optional severity.
+// Trigger selects RawEvents by type and optional severity, and may
+// debounce repeated matches of the same type and source.
 type Trigger struct {
-	Type     string `json:"type"`               // RawEvent.type; empty matches every type
-	Severity string `json:"severity,omitempty"` // Event severity from the type catalog; empty matches every severity
+	Type            string `json:"type"`                       // RawEvent.type; empty matches every type
+	Severity        string `json:"severity,omitempty"`         // Event severity from the type catalog; empty matches every severity
+	CooldownEnabled bool   `json:"cooldown_enabled,omitempty"` // when true, only one trigger per type+source may run inside CooldownSeconds
+	CooldownSeconds int    `json:"cooldown_seconds,omitempty"` // window length in seconds; required when CooldownEnabled is true
 }
 
 // Step is one lean action.

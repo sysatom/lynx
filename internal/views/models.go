@@ -880,6 +880,7 @@ type RunSummary struct {
 	Successful int
 	Failed     int
 	Stopped    int
+	Suppressed int
 }
 
 // PipelineRow is one pipeline summary row.
@@ -892,6 +893,7 @@ type PipelineRow struct {
 	Runs            int
 	FailedRuns      int
 	StoppedRuns     int
+	SuppressedRuns  int
 	LastRunAt       *time.Time
 	LastRunStatus   pipeline.RunStatus
 }
@@ -935,6 +937,8 @@ type PipelineEditorData struct {
 	Enabled         bool
 	TriggerType     string
 	TriggerSeverity string
+	CooldownEnabled bool
+	CooldownSeconds int
 	Steps           []PipelineStepView
 	DefinitionJSON  string
 	RecentEvents    []PipelineTryEvent
@@ -993,13 +997,48 @@ type PipelineDLQRow struct {
 
 // PipelineDLQPageData is the pipeline dead-letters page model.
 type PipelineDLQPageData struct {
-	CSRFToken  string
-	Depth      int64
-	MaxLen     int
-	TTL        string
-	Rows       []PipelineDLQRow
-	NextCursor string
-	HasMore    bool
+	CSRFToken     string
+	Depth         int64
+	Matched       int64
+	MatchedCapped bool
+	Pipeline      string
+	MaxLen        int
+	TTL           string
+	Rows          []PipelineDLQRow
+	NextCursor    string
+	HasMore       bool
+}
+
+// PipelineDLQCountHint describes how many dead letters are waiting,
+// including an optional pipeline filter.
+func PipelineDLQCountHint(d PipelineDLQPageData) string {
+	switch {
+	case d.Pipeline != "" && d.MatchedCapped:
+		return fmt.Sprintf("Showing %d of %d+ matching %s (%d waiting in total).", len(d.Rows), d.Matched, d.Pipeline, d.Depth)
+	case d.Pipeline != "":
+		return fmt.Sprintf("Showing %d of %d matching %s (%d waiting in total).", len(d.Rows), d.Matched, d.Pipeline, d.Depth)
+	case d.Depth <= 0:
+		return "No dead letters waiting."
+	default:
+		return fmt.Sprintf("Showing %d of %d waiting.", len(d.Rows), d.Depth)
+	}
+}
+
+// SummarizeDLQError returns a short, single-line error for the DLQ table.
+// The original string is left intact on the row for the title tooltip.
+func SummarizeDLQError(err string) string {
+	s := strings.TrimSpace(err)
+	if s == "" {
+		return ""
+	}
+	if i := strings.IndexAny(s, "\r\n"); i >= 0 {
+		s = strings.TrimSpace(s[:i])
+	}
+	s = strings.Join(strings.Fields(s), " ")
+	if len(s) > 140 {
+		return s[:137] + "..."
+	}
+	return s
 }
 
 // PipelineDLQRetentionLabel describes the configured stream caps for the page.
@@ -1022,6 +1061,7 @@ func PipelineDLQRetentionLabel(maxLen int, ttl string) string {
 
 // PipelineDLQRowsData is the HTMX fragment for additional DLQ rows.
 type PipelineDLQRowsData struct {
+	Pipeline   string
 	Rows       []PipelineDLQRow
 	NextCursor string
 	HasMore    bool
@@ -1050,6 +1090,28 @@ type NotifyChannelRow struct {
 // IntAttr formats an int for an HTML attribute value.
 func IntAttr(n int) string {
 	return strconv.Itoa(n)
+}
+
+// Int64Attr renders an int64 for an HTML attribute.
+func Int64Attr(n int64) string {
+	return strconv.FormatInt(n, 10)
+}
+
+// BoolAttr renders a bool for an HTML attribute.
+func BoolAttr(v bool) string {
+	if v {
+		return "true"
+	}
+	return "false"
+}
+
+// PipelineCooldownSecondsAttr is the editor window value; 60 is the
+// default shown when a pipeline has no stored window yet.
+func PipelineCooldownSecondsAttr(seconds int) string {
+	if seconds < 1 {
+		return "60"
+	}
+	return strconv.Itoa(seconds)
 }
 
 // NotifySettingsView is the delivery-rules form on the notifications page.
@@ -1132,10 +1194,25 @@ func (d HealthPageData) Attention() bool {
 
 // TokenRow is safe API token metadata for display.
 type TokenRow struct {
-	ID         string
-	Name       string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
+	ID             string
+	Name           string
+	Note           string
+	AllowedSources []string
+	CreatedAt      time.Time
+	LastUsedAt     *time.Time
+}
+
+// TokenSourcesLabel is the compact allowlist display for the Tokens table.
+func TokenSourcesLabel(sources []string) string {
+	if len(sources) == 0 {
+		return "All sources"
+	}
+	return strings.Join(sources, ", ")
+}
+
+// TokenSourcesAttr serializes an allowlist for a data attribute (no secret).
+func TokenSourcesAttr(sources []string) string {
+	return strings.Join(sources, "\n")
 }
 
 // AuthPageData is the auth page model.
@@ -1402,10 +1479,23 @@ func PipelineDLQURL() string {
 	return "/app/pipeline-dlq"
 }
 
+// PipelineDLQPageURL is the dead-letters page, optionally filtered by pipeline.
+func PipelineDLQPageURL(pipelineName string) string {
+	if pipelineName == "" {
+		return PipelineDLQURL()
+	}
+	q := url.Values{}
+	q.Set("pipeline", pipelineName)
+	return PipelineDLQURL() + "?" + q.Encode()
+}
+
 // PipelineDLQRowsURL builds the HTMX load-more URL for older DLQ messages.
-func PipelineDLQRowsURL(cursorID string) string {
+func PipelineDLQRowsURL(cursorID, pipelineName string) string {
 	q := url.Values{}
 	q.Set("cursor", cursorID)
+	if pipelineName != "" {
+		q.Set("pipeline", pipelineName)
+	}
 	return PipelineDLQURL() + "/rows?" + q.Encode()
 }
 
@@ -1414,7 +1504,7 @@ func PipelineRunStatusClass(status pipeline.RunStatus) string {
 	switch status {
 	case pipeline.RunStatusOK:
 		return "badge badge-success"
-	case pipeline.RunStatusStopped:
+	case pipeline.RunStatusStopped, pipeline.RunStatusSuppressed:
 		return "badge badge-muted"
 	default:
 		return "badge badge-error"
@@ -1433,6 +1523,8 @@ func PipelineRunStatusLabel(status pipeline.RunStatus) string {
 		return "Success"
 	case pipeline.RunStatusStopped:
 		return "Stopped"
+	case pipeline.RunStatusSuppressed:
+		return "Suppressed"
 	default:
 		return "Failed"
 	}

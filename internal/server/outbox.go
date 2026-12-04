@@ -132,6 +132,41 @@ func (o *RedisOutbox) ListDLQ(ctx context.Context, beforeID string, limit int) (
 	return out, nil
 }
 
+// ListDLQMatching returns DLQ messages newest first, optionally restricted
+// to one pipeline name. It may scan past unmatched messages to fill limit.
+func (o *RedisOutbox) ListDLQMatching(ctx context.Context, pipelineName, beforeID string, limit int) ([]DLQEntry, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 1000 {
+		limit = 1000
+	}
+	out := make([]DLQEntry, 0, limit)
+	cursor := beforeID
+	for {
+		batch, err := o.ListDLQ(ctx, cursor, 200)
+		if err != nil {
+			return nil, err
+		}
+		if len(batch) == 0 {
+			return out, nil
+		}
+		for _, entry := range batch {
+			if pipelineName != "" && entry.Pipeline != pipelineName {
+				continue
+			}
+			out = append(out, entry)
+			if len(out) == limit {
+				return out, nil
+			}
+		}
+		cursor = batch[len(batch)-1].ID
+		if len(batch) < 200 {
+			return out, nil
+		}
+	}
+}
+
 func parseDLQStreamMessage(m redis.XMessage) (DLQEntry, error) {
 	entry := DLQEntry{ID: m.ID, Time: streamIDTime(m.ID)}
 	msg, err := redisstream.DefaultMarshallerUnmarshaller{}.Unmarshal(streamValuesAsStrings(m.Values))

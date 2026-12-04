@@ -91,7 +91,7 @@ func New(cfg config.Config) (*App, error) {
 		}
 		return out, nil
 	}).WithGovernance(st, st)
-	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration()).WithCatalog(catalog)
+	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration()).WithCatalog(catalog).WithCooldown(st)
 	worker, err := NewOutboxWorker(rdb, ev, runner, outbox)
 	if err != nil {
 		_ = outbox.Close()

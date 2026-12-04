@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/sysatom/lynx/pkg/event"
@@ -44,4 +45,17 @@ func TestTrigger_Normalize(t *testing.T) {
 	tr.Normalize()
 	require.Equal(t, "demo.ping", tr.Type)
 	require.Equal(t, "warning", tr.Severity)
+}
+
+func TestValidateTrigger_Cooldown(t *testing.T) {
+	require.NoError(t, ValidateTrigger(Trigger{}))
+	require.NoError(t, ValidateTrigger(Trigger{CooldownSeconds: 60}))
+	require.NoError(t, ValidateTrigger(Trigger{CooldownEnabled: true, CooldownSeconds: 60}))
+	require.Error(t, ValidateTrigger(Trigger{CooldownEnabled: true}))
+	require.Error(t, ValidateTrigger(Trigger{CooldownEnabled: true, CooldownSeconds: 0}))
+	require.Error(t, ValidateTrigger(Trigger{CooldownSeconds: -1}))
+	require.Error(t, ValidateTrigger(Trigger{CooldownSeconds: MaxCooldownSeconds + 1}))
+	tr := Trigger{CooldownEnabled: true, CooldownSeconds: 30}
+	require.Equal(t, 30*time.Second, tr.CooldownWindow())
+	require.Zero(t, Trigger{CooldownSeconds: 30}.CooldownWindow())
 }

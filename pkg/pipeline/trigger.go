@@ -1,8 +1,10 @@
 package pipeline
 
 import (
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/sysatom/lynx/pkg/event"
 )
@@ -43,13 +45,36 @@ func KnownSeverity(s string) bool {
 // ValidateTrigger accepts an empty severity (match all) or one of the
 // known catalog values. Unknown values are rejected so a typo cannot
 // silently match nothing, or everything.
+// MaxCooldownSeconds is the longest allowed trigger cooldown window (7 days).
+const MaxCooldownSeconds = 7 * 24 * 60 * 60
+
 func ValidateTrigger(t Trigger) error {
 	s := strings.ToLower(strings.TrimSpace(t.Severity))
-	if s == "" {
-		return nil
-	}
-	if !KnownSeverity(s) {
+	if s != "" && !KnownSeverity(s) {
 		return fmt.Errorf("trigger severity %q is not one of info, warning, error, critical", t.Severity)
 	}
+	if t.CooldownSeconds < 0 || t.CooldownSeconds > MaxCooldownSeconds {
+		return fmt.Errorf("trigger cooldown must be between 1 and %d seconds", MaxCooldownSeconds)
+	}
+	if t.CooldownEnabled && t.CooldownSeconds < 1 {
+		return errors.New("trigger cooldown is enabled but cooldown_seconds is unset")
+	}
 	return nil
+}
+
+// CooldownWindow is the configured trigger cooldown duration, or 0 when
+// cooldown is disabled or the window is invalid.
+func (t Trigger) CooldownWindow() time.Duration {
+	if !t.CooldownEnabled || t.CooldownSeconds < 1 {
+		return 0
+	}
+	return time.Duration(t.CooldownSeconds) * time.Second
+}
+
+// CooldownReason is the recorded run error for a suppressed trigger.
+func CooldownReason(last time.Time, window time.Duration) string {
+	if last.IsZero() {
+		return fmt.Sprintf("cooldown: window %s is still open", window)
+	}
+	return fmt.Sprintf("cooldown: last trigger at %s (window %s)", last.UTC().Format(time.RFC3339), window)
 }

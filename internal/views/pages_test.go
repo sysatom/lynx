@@ -950,6 +950,8 @@ func TestAuthPage_ShowsCreateControlsWhenEmpty(t *testing.T) {
 	require.Contains(t, html, "No API tokens yet")
 	require.Contains(t, html, `onclick="lynxOpenCreateToken()"`)
 	require.Contains(t, html, `id="create-token-dialog"`)
+	require.Contains(t, html, `id="create-token-note"`)
+	require.Contains(t, html, `id="edit-token-dialog"`)
 	require.Contains(t, html, `id="created-token-dialog"`)
 	require.NotContains(t, html, "POST /api/v1/tokens")
 }
@@ -960,15 +962,21 @@ func TestAuthPage_ListsTokensWithRevoke(t *testing.T) {
 	require.NoError(t, AuthPage(AuthPageData{
 		CSRFToken: "csrf-token",
 		Tokens: []TokenRow{{
-			ID: "token-id-1", Name: "docker-exporter", CreatedAt: created,
+			ID: "token-id-1", Name: "docker-exporter", Note: "nas-01",
+			AllowedSources: []string{"docker"}, CreatedAt: created,
 		}},
 	}).Render(context.Background(), &buf))
 	html := buf.String()
 	require.Contains(t, html, "docker-exporter")
-	require.Contains(t, html, "token-id-1")
+	require.Contains(t, html, "nas-01")
+	require.Contains(t, html, "docker")
 	require.Contains(t, html, `data-token-id="token-id-1"`)
+	require.Contains(t, html, `onclick="lynxOpenEditToken(this)"`)
 	require.Contains(t, html, `onclick="lynxRevokeToken(this)"`)
 	require.Contains(t, html, ">Revoke</button>")
+	require.Contains(t, html, "row-menu")
+	require.NotContains(t, html, "token-hash")
+	require.NotContains(t, html, "lynx_")
 }
 
 func TestDeliveryRulesStatus(t *testing.T) {
@@ -1089,7 +1097,8 @@ func TestPipelineDLQPage_RendersEntriesAndRunsLink(t *testing.T) {
 	})
 	require.NoError(t, page.Render(context.Background(), &buf))
 	html := buf.String()
-	require.Contains(t, html, "DLQ depth")
+	require.Contains(t, html, "Waiting")
+	require.Contains(t, html, "1 of 1 waiting")
 	require.Contains(t, html, "disk-full")
 	require.Contains(t, html, `href="/app/pipelines/disk-full/runs"`)
 	require.Contains(t, html, "re-1")
@@ -1097,14 +1106,17 @@ func TestPipelineDLQPage_RendersEntriesAndRunsLink(t *testing.T) {
 	require.Contains(t, html, "webhook 502")
 	require.Contains(t, html, "lynxRetryDLQ")
 	require.Contains(t, html, "lynxDeleteDLQ")
-	require.Contains(t, html, "Clear all")
+	require.Contains(t, html, "lynxRetryDLQBatch")
+	require.Contains(t, html, "lynxDeleteDLQBatch")
+	require.Contains(t, html, "Retry page")
+	require.Contains(t, html, "Discard all")
 	require.Contains(t, html, "/static/js/pipelines.js")
 }
 
 func TestPipelineDLQPage_ShowsLoadMoreWithCursor(t *testing.T) {
 	var buf bytes.Buffer
 	page := PipelineDLQPage(PipelineDLQPageData{
-		Depth: 51, HasMore: true, NextCursor: PipelineDLQRowsURL("1733126400000-0"),
+		Depth: 51, HasMore: true, NextCursor: PipelineDLQRowsURL("1733126400000-0", ""),
 		Rows: []PipelineDLQRow{{ID: "1733126400000-0", Pipeline: "p", Error: "e"}},
 	})
 	require.NoError(t, page.Render(context.Background(), &buf))
@@ -1150,6 +1162,8 @@ func TestPipelineEditorPage_RendersTryRunControls(t *testing.T) {
 	})
 	require.NoError(t, page.Render(context.Background(), &buf))
 	html := buf.String()
+	require.Contains(t, html, `id="pipeline-trigger-cooldown"`)
+	require.Contains(t, html, `id="pipeline-trigger-cooldown-seconds"`)
 	require.Contains(t, html, `id="pipeline-try-event"`)
 	require.Contains(t, html, `value="re-1"`)
 	require.Contains(t, html, `id="pipeline-try-payload"`)
@@ -1210,4 +1224,29 @@ func TestAboutPage_RendersFactualCopyWithoutNavLink(t *testing.T) {
 	require.Contains(t, html, `</div></div><div class="alert alert-warning about-warning"`)
 	require.NotContains(t, html, "MIT License")
 	require.NotContains(t, html, "Apache License")
+}
+
+func TestSummarizeDLQError(t *testing.T) {
+	require.Equal(t, "webhook 502", SummarizeDLQError("webhook 502"))
+	require.Equal(t, "connection refused", SummarizeDLQError("connection refused\n<html>big dump</html>"))
+	long := strings.Repeat("e", 200)
+	sum := SummarizeDLQError(long)
+	require.True(t, strings.HasSuffix(sum, "..."))
+	require.LessOrEqual(t, len(sum), 140)
+}
+
+func TestPipelineDLQCountHint(t *testing.T) {
+	require.Equal(t, "No dead letters waiting.", PipelineDLQCountHint(PipelineDLQPageData{}))
+	require.Equal(t, "Showing 2 of 10 waiting.", PipelineDLQCountHint(PipelineDLQPageData{
+		Depth: 10, Rows: []PipelineDLQRow{{}, {}},
+	}))
+	require.Contains(t, PipelineDLQCountHint(PipelineDLQPageData{
+		Depth: 10, Matched: 3, Pipeline: "disk-full", Rows: []PipelineDLQRow{{}},
+	}), "matching disk-full")
+}
+
+func TestPipelineRunStatusLabel_Suppressed(t *testing.T) {
+	require.Equal(t, "Suppressed", PipelineRunStatusLabel(pipeline.RunStatusSuppressed))
+	require.Equal(t, "badge badge-muted", PipelineRunStatusClass(pipeline.RunStatusSuppressed))
+	require.False(t, IsFailedRunStatus(pipeline.RunStatusSuppressed))
 }

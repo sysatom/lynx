@@ -32,6 +32,10 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate stored icons: %w", err)
 	}
+	if err := migrateAPITokenColumns(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate api tokens: %w", err)
+	}
 	drv := entsql.OpenDB(dialect.Postgres, db)
 	client := gen.NewClient(gen.Driver(drv))
 	if err := client.Schema.Create(ctx); err != nil {

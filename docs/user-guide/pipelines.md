@@ -19,6 +19,17 @@ then open the editor to set the trigger and steps.
   (`info`, `warning`, `error`, or `critical`) matches the Event
   severity from the type catalog for that RawEvent type. Unknown
   severity values are rejected on save.
+- Trigger cooldown is optional. When it is enabled, a pipeline runs at
+  most once in the configured window (1 second to 7 days) for the same
+  RawEvent type and source. A later matching event in that window does
+  not run the steps; the match is recorded on **Runs** as `suppressed`
+  with the last-trigger time and window, not as `stopped` or `failed`,
+  and it is not published to the DLQ. The claim is stored in Postgres
+  (`pipeline_cooldowns`), so a restart does not reset the window.
+  Cooldown applies to normal ingest and to a named MCP
+  `trigger_pipeline` call. It does not apply to a try-run, a Runs
+  retry, a DLQ retry, or channel Test (the ~2s channel throttle and
+  delivery quiet hours / storm / digest are unchanged).
 - A `notify` step renders title and body templates and delivers to a
   [notification channel](./notifications.md). Leave the channel blank to
   use the in-app inbox; otherwise use the channel name or id.
@@ -81,31 +92,39 @@ event, without waiting for a real ingest.
 
 ## Runs and dead letters
 
-**Runs** shows recent executions, including `stopped` runs and their
-reasons. The page can be narrowed with `?status=ok`, `?status=failed`,
-or `?status=stopped`; the summary counters still cover every recorded
-run. RawEvent ids on the list (and on **Dead letters**) link to the
-Event detail page when that Event is still retained. If the Event has
-been deleted, the id stays plain text rather than becoming a dead link.
+**Runs** shows recent executions, including `stopped` and `suppressed`
+runs and their reasons. The page can be narrowed with `?status=ok`,
+`?status=failed`, `?status=stopped`, or `?status=suppressed`; the
+summary counters still cover every recorded run. RawEvent ids on the
+list (and on **Dead letters**) link to the Event detail page when that
+Event is still retained. If the Event has been deleted, the id stays
+plain text rather than becoming a dead link.
 
 Failed runs are also published to the Redis stream `lynx.pipeline_dlq`.
 There is no consumer; the stream is an inspection queue. **Dead letters**
 on the Pipelines page lists those messages (time, pipeline, RawEvent id,
-and error). The same error text is still stored on the run history in
-Postgres. A `stopped` run is not published to the DLQ.
+and a short error summary; the full error is on the tooltip when it was
+truncated). The page shows how many messages are waiting, and can be
+filtered by pipeline name. The same error text is still stored on the
+run history in Postgres. A `stopped` or `suppressed` run is not
+published to the DLQ.
 
 **Retry** (on a failed run, or on a dead letter) loads the **current**
 definition with `GetPipelineByName` and runs it against the stored
 RawEvent with `RunDefinition`, even if the pipeline is currently
 disabled or its trigger would not match. It does not replay a snapshot
-of the definition from when the run failed. A successful retry from the
-DLQ (including a deliberate stop) removes the message from the stream.
-A failed DLQ retry writes a new DLQ entry with the new error, then
-deletes the old one, so the failure is not silently dropped. Retrying
-from the Runs page records the new outcome on the same run id and does
-not change the DLQ stream. **Delete** removes one DLQ message;
-**Clear all** empties the stream. Missing pipelines or RawEvents leave
-the DLQ row in place.
+of the definition from when the run failed, and it is not subject to
+trigger cooldown. A successful retry from the DLQ (including a
+deliberate stop) removes the message from the stream. A failed DLQ
+retry writes a new DLQ entry with the new error, then deletes the old
+one, so the failure is not silently dropped. Retrying from the Runs
+page records the new outcome on the same run id and does not change
+the DLQ stream. **Delete** / **Discard** removes one DLQ message, or
+the current page, or all messages in the current filter (or the whole
+stream when no filter is set). Those discard actions ask for
+confirmation. Missing pipelines or RawEvents leave the DLQ row in
+place. Batch retry and discard process at most 1000 messages per
+request, which matches the default stream cap.
 
 The stream is trimmed automatically. Defaults are
 `retention.pipeline_dlq_maxlen: 1000` and

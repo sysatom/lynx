@@ -53,6 +53,8 @@ func (a *App) handlePipelineEditorPage(c fiber.Ctx) error {
 		Enabled:         def.Enabled,
 		TriggerType:     def.Trigger.Type,
 		TriggerSeverity: def.Trigger.Severity,
+		CooldownEnabled: def.Trigger.CooldownEnabled,
+		CooldownSeconds: def.Trigger.CooldownSeconds,
 		Steps:           steps,
 		DefinitionJSON:  string(defJSON),
 		RecentEvents:    tryEvents,
@@ -138,7 +140,7 @@ const pipelineRunsPageLimit = 50
 func normalizePipelineRunStatus(v string) pipeline.RunStatus {
 	status := pipeline.RunStatus(strings.TrimSpace(v))
 	switch status {
-	case pipeline.RunStatusOK, pipeline.RunStatusFailed, pipeline.RunStatusStopped:
+	case pipeline.RunStatusOK, pipeline.RunStatusFailed, pipeline.RunStatusStopped, pipeline.RunStatusSuppressed:
 		return status
 	default:
 		return ""
@@ -206,7 +208,7 @@ func (a *App) handlePipelineRunsPage(c fiber.Ctx) error {
 		Status:    status,
 		Rows:      rows,
 		Summary: views.RunSummary{
-			Total: summary.Total, Successful: summary.Successful, Failed: summary.Failed, Stopped: summary.Stopped,
+			Total: summary.Total, Successful: summary.Successful, Failed: summary.Failed, Stopped: summary.Stopped, Suppressed: summary.Suppressed,
 		},
 		NextCursor: next,
 		HasMore:    hasMore,
@@ -318,33 +320,52 @@ func (a *App) handleDeletePipelineAPI(c fiber.Ctx) error {
 }
 
 const pipelineDLQPageLimit = 50
+const pipelineDLQBatchLimit = 1000
+
+func pipelineDLQFilter(c fiber.Ctx) string {
+	return strings.TrimSpace(c.Query("pipeline"))
+}
 
 func (a *App) handlePipelineDLQPage(c fiber.Ctx) error {
 	depth, err := a.outbox.DLQDepth(c.Context())
 	if err != nil {
 		return err
 	}
+	filter := pipelineDLQFilter(c)
 	rows, next, hasMore, err := a.listPipelineDLQPage(c, "")
 	if err != nil {
 		return err
 	}
+	matched := depth
+	matchedCapped := false
+	if filter != "" {
+		matched, matchedCapped, err = a.countPipelineDLQ(c.Context(), filter)
+		if err != nil {
+			return err
+		}
+	}
 	return a.render(c, views.PipelineDLQPage(views.PipelineDLQPageData{
-		CSRFToken:  csrfFromLocals(c),
-		Depth:      depth,
-		MaxLen:     a.cfg.Retention.PipelineDLQMaxLen,
-		TTL:        a.cfg.Retention.PipelineDLQTTL,
-		Rows:       rows,
-		NextCursor: next,
-		HasMore:    hasMore,
+		CSRFToken:     csrfFromLocals(c),
+		Depth:         depth,
+		Matched:       matched,
+		MatchedCapped: matchedCapped,
+		Pipeline:      filter,
+		MaxLen:        a.cfg.Retention.PipelineDLQMaxLen,
+		TTL:           a.cfg.Retention.PipelineDLQTTL,
+		Rows:          rows,
+		NextCursor:    next,
+		HasMore:       hasMore,
 	}))
 }
 
 func (a *App) handlePipelineDLQRows(c fiber.Ctx) error {
+	filter := pipelineDLQFilter(c)
 	rows, next, hasMore, err := a.listPipelineDLQPage(c, c.Query("cursor"))
 	if err != nil {
 		return err
 	}
 	return a.render(c, views.PipelineDLQRowsFragment(views.PipelineDLQRowsData{
+		Pipeline:   filter,
 		Rows:       rows,
 		NextCursor: next,
 		HasMore:    hasMore,
@@ -352,7 +373,8 @@ func (a *App) handlePipelineDLQRows(c fiber.Ctx) error {
 }
 
 func (a *App) listPipelineDLQPage(c fiber.Ctx, beforeID string) ([]views.PipelineDLQRow, string, bool, error) {
-	entries, err := a.outbox.ListDLQ(c.Context(), beforeID, pipelineDLQPageLimit+1)
+	filter := pipelineDLQFilter(c)
+	entries, err := a.outbox.ListDLQMatching(c.Context(), filter, beforeID, pipelineDLQPageLimit+1)
 	if err != nil {
 		return nil, "", false, err
 	}
@@ -377,9 +399,99 @@ func (a *App) listPipelineDLQPage(c fiber.Ctx, beforeID string) ([]views.Pipelin
 	}
 	next := ""
 	if hasMore && len(rows) > 0 {
-		next = views.PipelineDLQRowsURL(rows[len(rows)-1].ID)
+		next = views.PipelineDLQRowsURL(rows[len(rows)-1].ID, filter)
 	}
 	return rows, next, hasMore, nil
+}
+
+func (a *App) countPipelineDLQ(ctx context.Context, pipelineName string) (int64, bool, error) {
+	entries, err := a.outbox.ListDLQMatching(ctx, pipelineName, "", pipelineDLQBatchLimit+1)
+	if err != nil {
+		return 0, false, err
+	}
+	n := int64(len(entries))
+	if n > pipelineDLQBatchLimit {
+		return pipelineDLQBatchLimit, true, nil
+	}
+	return n, false, nil
+}
+
+type pipelineDLQBatchRequest struct {
+	IDs      []string `json:"ids"`
+	All      bool     `json:"all"`
+	Pipeline string   `json:"pipeline"`
+}
+
+func (a *App) collectPipelineDLQBatch(ctx context.Context, req pipelineDLQBatchRequest) ([]DLQEntry, error) {
+	pipelineName := strings.TrimSpace(req.Pipeline)
+	if req.All {
+		return a.outbox.ListDLQMatching(ctx, pipelineName, "", pipelineDLQBatchLimit)
+	}
+	out := make([]DLQEntry, 0, len(req.IDs))
+	seen := map[string]struct{}{}
+	for _, id := range req.IDs {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		entry, ok, err := a.outbox.GetDLQ(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		if pipelineName != "" && entry.Pipeline != pipelineName {
+			continue
+		}
+		out = append(out, entry)
+		if len(out) >= pipelineDLQBatchLimit {
+			break
+		}
+	}
+	return out, nil
+}
+
+func (a *App) retryPipelineDLQEntry(ctx context.Context, entry DLQEntry) error {
+	if entry.Pipeline == "" || entry.RawEventID == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "dlq message is missing pipeline or raw_event_id")
+	}
+	def, err := a.store.GetPipelineByName(ctx, entry.Pipeline)
+	if err != nil {
+		return err
+	}
+	if def == nil {
+		return fiber.NewError(fiber.StatusNotFound, "pipeline not found")
+	}
+	re, err := a.store.GetRawEvent(ctx, entry.RawEventID)
+	if err != nil {
+		return err
+	}
+	if re == nil {
+		return fiber.NewError(fiber.StatusNotFound, "raw event not found")
+	}
+	// Operator retry always uses the current saved definition, never a
+	// historical snapshot, matching Runs retry.
+	if err := a.runner.RunDefinition(ctx, *def, *re); err != nil {
+		if derr := a.outbox.PublishDLQ(ctx, entry.Pipeline, entry.RawEventID, err.Error()); derr != nil {
+			return derr
+		}
+		if _, derr := a.outbox.DeleteDLQ(ctx, entry.ID); derr != nil {
+			flog.Module("pipeline").Error().Err(derr).Str("dlq_id", entry.ID).Msg("dlq retry failed; new entry published, old id not removed")
+			return derr
+		}
+		flog.Module("pipeline").Warn().Str("pipeline", entry.Pipeline).Str("raw_event_id", entry.RawEventID).Msg("pipeline dlq retry failed")
+		return err
+	}
+	if _, err := a.outbox.DeleteDLQ(ctx, entry.ID); err != nil {
+		return err
+	}
+	flog.Module("pipeline").Info().Str("pipeline", entry.Pipeline).Str("raw_event_id", entry.RawEventID).Msg("pipeline dlq retry succeeded")
+	return nil
 }
 
 func (a *App) handleRetryPipelineDLQ(c fiber.Ctx) error {
@@ -391,39 +503,71 @@ func (a *App) handleRetryPipelineDLQ(c fiber.Ctx) error {
 	if !ok {
 		return fiber.NewError(fiber.StatusNotFound, "dlq message not found")
 	}
-	if entry.Pipeline == "" || entry.RawEventID == "" {
-		return fiber.NewError(fiber.StatusBadRequest, "dlq message is missing pipeline or raw_event_id")
-	}
-	def, err := a.store.GetPipelineByName(c.Context(), entry.Pipeline)
-	if err != nil {
-		return err
-	}
-	if def == nil {
-		return fiber.NewError(fiber.StatusNotFound, "pipeline not found")
-	}
-	re, err := a.store.GetRawEvent(c.Context(), entry.RawEventID)
-	if err != nil {
-		return err
-	}
-	if re == nil {
-		return fiber.NewError(fiber.StatusNotFound, "raw event not found")
-	}
-	if err := a.runner.RunDefinition(c.Context(), *def, *re); err != nil {
-		if derr := a.outbox.PublishDLQ(c.Context(), entry.Pipeline, entry.RawEventID, err.Error()); derr != nil {
-			return derr
+	if err := a.retryPipelineDLQEntry(c.Context(), entry); err != nil {
+		if _, isFiber := err.(*fiber.Error); isFiber {
+			return err
 		}
-		if _, derr := a.outbox.DeleteDLQ(c.Context(), id); derr != nil {
-			flog.Module("pipeline").Error().Err(derr).Str("dlq_id", id).Msg("dlq retry failed; new entry published, old id not removed")
-			return derr
-		}
-		flog.Module("pipeline").Warn().Str("pipeline", entry.Pipeline).Str("raw_event_id", entry.RawEventID).Msg("pipeline dlq retry failed")
 		return c.JSON(fiber.Map{"ok": false, "retried": true, "error": err.Error()})
 	}
-	if _, err := a.outbox.DeleteDLQ(c.Context(), id); err != nil {
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (a *App) handleRetryPipelineDLQBatch(c fiber.Ctx) error {
+	var req pipelineDLQBatchRequest
+	if err := sonic.Unmarshal(c.Body(), &req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	entries, err := a.collectPipelineDLQBatch(c.Context(), req)
+	if err != nil {
 		return err
 	}
-	flog.Module("pipeline").Info().Str("pipeline", entry.Pipeline).Str("raw_event_id", entry.RawEventID).Msg("pipeline dlq retry succeeded")
-	return c.JSON(fiber.Map{"ok": true})
+	succeeded, failed := 0, 0
+	var first string
+	for _, entry := range entries {
+		if err := a.retryPipelineDLQEntry(c.Context(), entry); err != nil {
+			// Leave the row in place when retry cannot run (and when a
+			// fiber error is returned); count it as failed and continue.
+			failed++
+			if first == "" {
+				first = err.Error()
+			}
+			continue
+		}
+		succeeded++
+	}
+	flog.Module("pipeline").Info().Int("attempted", len(entries)).Int("succeeded", succeeded).Int("failed", failed).Str("pipeline", strings.TrimSpace(req.Pipeline)).Bool("all", req.All).Msg("pipeline dlq batch retry")
+	return c.JSON(fiber.Map{
+		"ok": failed == 0, "attempted": len(entries), "succeeded": succeeded, "failed": failed, "error": first,
+	})
+}
+
+func (a *App) handleDeletePipelineDLQBatch(c fiber.Ctx) error {
+	var req pipelineDLQBatchRequest
+	if err := sonic.Unmarshal(c.Body(), &req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	pipelineName := strings.TrimSpace(req.Pipeline)
+	if req.All && pipelineName == "" {
+		if err := a.outbox.ClearDLQ(c.Context()); err != nil {
+			return err
+		}
+		flog.Module("pipeline").Info().Msg("pipeline dlq cleared")
+		return c.JSON(fiber.Map{"ok": true, "cleared": true})
+	}
+	entries, err := a.collectPipelineDLQBatch(c.Context(), req)
+	if err != nil {
+		return err
+	}
+	ids := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		ids = append(ids, entry.ID)
+	}
+	n, err := a.outbox.DeleteDLQ(c.Context(), ids...)
+	if err != nil {
+		return err
+	}
+	flog.Module("pipeline").Info().Int64("deleted", n).Str("pipeline", pipelineName).Bool("all", req.All).Msg("pipeline dlq batch deleted")
+	return c.JSON(fiber.Map{"ok": true, "deleted": n})
 }
 
 func (a *App) handleDeletePipelineDLQ(c fiber.Ctx) error {

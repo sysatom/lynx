@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/sysatom/lynx/internal/store/ent/gen"
@@ -91,35 +92,76 @@ func (s *Store) DeleteSession(ctx context.Context, id string) error {
 	return err
 }
 
-// CreateAPIToken stores a hashed token.
-func (s *Store) CreateAPIToken(ctx context.Context, id, name, hash string) error {
+// CreateAPIToken stores a hashed token and optional metadata.
+func (s *Store) CreateAPIToken(ctx context.Context, id, name, note, hash string, allowedSources []string) error {
 	return s.client.APIToken.Create().
 		SetID(id).
 		SetName(name).
+		SetNote(note).
+		SetAllowedSources(normalizeTokenSources(allowedSources)).
 		SetTokenHash(hash).
 		Exec(ctx)
 }
 
-// LookupAPIToken finds a token by hash.
-func (s *Store) LookupAPIToken(ctx context.Context, hash string) (id string, ok bool, err error) {
+// LookupAPIToken finds a token by hash. It does not update last_used_at;
+// call TouchAPITokenLastUsed after a successful ingest.
+func (s *Store) LookupAPIToken(ctx context.Context, hash string) (*APITokenMeta, error) {
 	row, err := s.client.APIToken.Query().Where(apitoken.TokenHashEQ(hash)).Only(ctx)
 	if err != nil {
 		if gen.IsNotFound(err) {
-			return "", false, nil
+			return nil, nil
 		}
-		return "", false, err
+		return nil, err
 	}
-	now := time.Now().UTC()
-	_, _ = s.client.APIToken.UpdateOneID(row.ID).SetLastUsedAt(now).Save(ctx)
-	return row.ID, true, nil
+	meta := tokenMeta(row)
+	return &meta, nil
 }
 
-// APITokenMeta is safe token metadata.
+// apiTokenLastUsedMinInterval is the minimum time between last_used_at writes
+// so a chatty exporter does not update the row on every request.
+const apiTokenLastUsedMinInterval = time.Minute
+
+// TouchAPITokenLastUsed records that the token was used to ingest events.
+// Writes are debounced to at most once per apiTokenLastUsedMinInterval.
+func (s *Store) TouchAPITokenLastUsed(ctx context.Context, id string) error {
+	if id == "" {
+		return nil
+	}
+	now := time.Now().UTC()
+	cutoff := now.Add(-apiTokenLastUsedMinInterval)
+	n, err := s.client.APIToken.Update().
+		Where(
+			apitoken.IDEQ(id),
+			apitoken.Or(apitoken.LastUsedAtIsNil(), apitoken.LastUsedAtLT(cutoff)),
+		).
+		SetLastUsedAt(now).
+		Save(ctx)
+	if err != nil {
+		return err
+	}
+	_ = n
+	return nil
+}
+
+// APITokenMeta is safe token metadata (no hash, no secret).
 type APITokenMeta struct {
-	ID         string
-	Name       string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
+	ID             string
+	Name           string
+	Note           string
+	AllowedSources []string
+	CreatedAt      time.Time
+	LastUsedAt     *time.Time
+}
+
+func tokenMeta(r *gen.APIToken) APITokenMeta {
+	sources := r.AllowedSources
+	if sources == nil {
+		sources = []string{}
+	}
+	return APITokenMeta{
+		ID: r.ID, Name: r.Name, Note: r.Note, AllowedSources: sources,
+		CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt,
+	}
 }
 
 // ListAPITokens lists tokens without hashes.
@@ -130,9 +172,23 @@ func (s *Store) ListAPITokens(ctx context.Context) ([]APITokenMeta, error) {
 	}
 	out := make([]APITokenMeta, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, APITokenMeta{ID: r.ID, Name: r.Name, CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt})
+		out = append(out, tokenMeta(r))
 	}
 	return out, nil
+}
+
+// UpdateAPIToken updates editable metadata (name, note, source allowlist).
+func (s *Store) UpdateAPIToken(ctx context.Context, id, name, note string, allowedSources []string) (bool, error) {
+	n, err := s.client.APIToken.Update().
+		Where(apitoken.IDEQ(id)).
+		SetName(name).
+		SetNote(note).
+		SetAllowedSources(normalizeTokenSources(allowedSources)).
+		Save(ctx)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 // DeleteAPIToken deletes by id and reports whether a row existed.
@@ -142,4 +198,38 @@ func (s *Store) DeleteAPIToken(ctx context.Context, id string) (bool, error) {
 		return false, err
 	}
 	return n > 0, nil
+}
+
+func normalizeTokenSources(sources []string) []string {
+	if len(sources) == 0 {
+		return []string{}
+	}
+	out := make([]string, 0, len(sources))
+	seen := map[string]struct{}{}
+	for _, raw := range sources {
+		s := strings.TrimSpace(raw)
+		if s == "" {
+			continue
+		}
+		if _, ok := seen[s]; ok {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	return out
+}
+
+// TokenAllowsSource reports whether a token may ingest the given source.
+// An empty allowlist permits every source.
+func TokenAllowsSource(allowed []string, source string) bool {
+	if len(allowed) == 0 {
+		return true
+	}
+	for _, s := range allowed {
+		if s == source {
+			return true
+		}
+	}
+	return false
 }

@@ -64,7 +64,8 @@ and issues a bootstrap ingest token. Save all of those before you leave
 the page; the plaintext token is shown only once.
 
 Then sign in at `/app/login` with the password and a TOTP (or recovery)
-code. You can issue more ingest tokens later on the Tokens page; see
+code. You can issue more ingest tokens later on the Tokens page, add a note
+or source allowlist, and revoke a token when a node is retired; see
 [Ingest and tokens](./ingest.md).
 
 If TOTP and recovery codes are lost, follow

@@ -27,6 +27,7 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen/oauthconnection"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipeline"
+	"github.com/sysatom/lynx/internal/store/ent/gen/pipelinecooldown"
 	"github.com/sysatom/lynx/internal/store/ent/gen/pipelinerun"
 	"github.com/sysatom/lynx/internal/store/ent/gen/rawevent"
 	"github.com/sysatom/lynx/internal/store/ent/gen/session"
@@ -64,6 +65,8 @@ type Client struct {
 	OutboxMessage *OutboxMessageClient
 	// Pipeline is the client for interacting with the Pipeline builders.
 	Pipeline *PipelineClient
+	// PipelineCooldown is the client for interacting with the PipelineCooldown builders.
+	PipelineCooldown *PipelineCooldownClient
 	// PipelineRun is the client for interacting with the PipelineRun builders.
 	PipelineRun *PipelineRunClient
 	// RawEvent is the client for interacting with the RawEvent builders.
@@ -96,6 +99,7 @@ func (c *Client) init() {
 	c.OAuthConnection = NewOAuthConnectionClient(c.config)
 	c.OutboxMessage = NewOutboxMessageClient(c.config)
 	c.Pipeline = NewPipelineClient(c.config)
+	c.PipelineCooldown = NewPipelineCooldownClient(c.config)
 	c.PipelineRun = NewPipelineRunClient(c.config)
 	c.RawEvent = NewRawEventClient(c.config)
 	c.Session = NewSessionClient(c.config)
@@ -190,25 +194,26 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		APIToken:        NewAPITokenClient(cfg),
-		ConnectorState:  NewConnectorStateClient(cfg),
-		Event:           NewEventClient(cfg),
-		EventRollup:     NewEventRollupClient(cfg),
-		IngestHeartbeat: NewIngestHeartbeatClient(cfg),
-		Notification:    NewNotificationClient(cfg),
-		NotifyChannel:   NewNotifyChannelClient(cfg),
-		NotifyDelivery:  NewNotifyDeliveryClient(cfg),
-		NotifyHold:      NewNotifyHoldClient(cfg),
-		NotifySetting:   NewNotifySettingClient(cfg),
-		OAuthConnection: NewOAuthConnectionClient(cfg),
-		OutboxMessage:   NewOutboxMessageClient(cfg),
-		Pipeline:        NewPipelineClient(cfg),
-		PipelineRun:     NewPipelineRunClient(cfg),
-		RawEvent:        NewRawEventClient(cfg),
-		Session:         NewSessionClient(cfg),
-		User:            NewUserClient(cfg),
+		ctx:              ctx,
+		config:           cfg,
+		APIToken:         NewAPITokenClient(cfg),
+		ConnectorState:   NewConnectorStateClient(cfg),
+		Event:            NewEventClient(cfg),
+		EventRollup:      NewEventRollupClient(cfg),
+		IngestHeartbeat:  NewIngestHeartbeatClient(cfg),
+		Notification:     NewNotificationClient(cfg),
+		NotifyChannel:    NewNotifyChannelClient(cfg),
+		NotifyDelivery:   NewNotifyDeliveryClient(cfg),
+		NotifyHold:       NewNotifyHoldClient(cfg),
+		NotifySetting:    NewNotifySettingClient(cfg),
+		OAuthConnection:  NewOAuthConnectionClient(cfg),
+		OutboxMessage:    NewOutboxMessageClient(cfg),
+		Pipeline:         NewPipelineClient(cfg),
+		PipelineCooldown: NewPipelineCooldownClient(cfg),
+		PipelineRun:      NewPipelineRunClient(cfg),
+		RawEvent:         NewRawEventClient(cfg),
+		Session:          NewSessionClient(cfg),
+		User:             NewUserClient(cfg),
 	}, nil
 }
 
@@ -226,25 +231,26 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:             ctx,
-		config:          cfg,
-		APIToken:        NewAPITokenClient(cfg),
-		ConnectorState:  NewConnectorStateClient(cfg),
-		Event:           NewEventClient(cfg),
-		EventRollup:     NewEventRollupClient(cfg),
-		IngestHeartbeat: NewIngestHeartbeatClient(cfg),
-		Notification:    NewNotificationClient(cfg),
-		NotifyChannel:   NewNotifyChannelClient(cfg),
-		NotifyDelivery:  NewNotifyDeliveryClient(cfg),
-		NotifyHold:      NewNotifyHoldClient(cfg),
-		NotifySetting:   NewNotifySettingClient(cfg),
-		OAuthConnection: NewOAuthConnectionClient(cfg),
-		OutboxMessage:   NewOutboxMessageClient(cfg),
-		Pipeline:        NewPipelineClient(cfg),
-		PipelineRun:     NewPipelineRunClient(cfg),
-		RawEvent:        NewRawEventClient(cfg),
-		Session:         NewSessionClient(cfg),
-		User:            NewUserClient(cfg),
+		ctx:              ctx,
+		config:           cfg,
+		APIToken:         NewAPITokenClient(cfg),
+		ConnectorState:   NewConnectorStateClient(cfg),
+		Event:            NewEventClient(cfg),
+		EventRollup:      NewEventRollupClient(cfg),
+		IngestHeartbeat:  NewIngestHeartbeatClient(cfg),
+		Notification:     NewNotificationClient(cfg),
+		NotifyChannel:    NewNotifyChannelClient(cfg),
+		NotifyDelivery:   NewNotifyDeliveryClient(cfg),
+		NotifyHold:       NewNotifyHoldClient(cfg),
+		NotifySetting:    NewNotifySettingClient(cfg),
+		OAuthConnection:  NewOAuthConnectionClient(cfg),
+		OutboxMessage:    NewOutboxMessageClient(cfg),
+		Pipeline:         NewPipelineClient(cfg),
+		PipelineCooldown: NewPipelineCooldownClient(cfg),
+		PipelineRun:      NewPipelineRunClient(cfg),
+		RawEvent:         NewRawEventClient(cfg),
+		Session:          NewSessionClient(cfg),
+		User:             NewUserClient(cfg),
 	}, nil
 }
 
@@ -276,8 +282,8 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.APIToken, c.ConnectorState, c.Event, c.EventRollup, c.IngestHeartbeat,
 		c.Notification, c.NotifyChannel, c.NotifyDelivery, c.NotifyHold,
-		c.NotifySetting, c.OAuthConnection, c.OutboxMessage, c.Pipeline, c.PipelineRun,
-		c.RawEvent, c.Session, c.User,
+		c.NotifySetting, c.OAuthConnection, c.OutboxMessage, c.Pipeline,
+		c.PipelineCooldown, c.PipelineRun, c.RawEvent, c.Session, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -289,8 +295,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.APIToken, c.ConnectorState, c.Event, c.EventRollup, c.IngestHeartbeat,
 		c.Notification, c.NotifyChannel, c.NotifyDelivery, c.NotifyHold,
-		c.NotifySetting, c.OAuthConnection, c.OutboxMessage, c.Pipeline, c.PipelineRun,
-		c.RawEvent, c.Session, c.User,
+		c.NotifySetting, c.OAuthConnection, c.OutboxMessage, c.Pipeline,
+		c.PipelineCooldown, c.PipelineRun, c.RawEvent, c.Session, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -325,6 +331,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.OutboxMessage.mutate(ctx, m)
 	case *PipelineMutation:
 		return c.Pipeline.mutate(ctx, m)
+	case *PipelineCooldownMutation:
+		return c.PipelineCooldown.mutate(ctx, m)
 	case *PipelineRunMutation:
 		return c.PipelineRun.mutate(ctx, m)
 	case *RawEventMutation:
@@ -2067,6 +2075,139 @@ func (c *PipelineClient) mutate(ctx context.Context, m *PipelineMutation) (Value
 	}
 }
 
+// PipelineCooldownClient is a client for the PipelineCooldown schema.
+type PipelineCooldownClient struct {
+	config
+}
+
+// NewPipelineCooldownClient returns a client for the PipelineCooldown from the given config.
+func NewPipelineCooldownClient(c config) *PipelineCooldownClient {
+	return &PipelineCooldownClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pipelinecooldown.Hooks(f(g(h())))`.
+func (c *PipelineCooldownClient) Use(hooks ...Hook) {
+	c.hooks.PipelineCooldown = append(c.hooks.PipelineCooldown, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pipelinecooldown.Intercept(f(g(h())))`.
+func (c *PipelineCooldownClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PipelineCooldown = append(c.inters.PipelineCooldown, interceptors...)
+}
+
+// Create returns a builder for creating a PipelineCooldown entity.
+func (c *PipelineCooldownClient) Create() *PipelineCooldownCreate {
+	mutation := newPipelineCooldownMutation(c.config, OpCreate)
+	return &PipelineCooldownCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PipelineCooldown entities.
+func (c *PipelineCooldownClient) CreateBulk(builders ...*PipelineCooldownCreate) *PipelineCooldownCreateBulk {
+	return &PipelineCooldownCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PipelineCooldownClient) MapCreateBulk(slice any, setFunc func(*PipelineCooldownCreate, int)) *PipelineCooldownCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PipelineCooldownCreateBulk{err: fmt.Errorf("calling to PipelineCooldownClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PipelineCooldownCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PipelineCooldownCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PipelineCooldown.
+func (c *PipelineCooldownClient) Update() *PipelineCooldownUpdate {
+	mutation := newPipelineCooldownMutation(c.config, OpUpdate)
+	return &PipelineCooldownUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PipelineCooldownClient) UpdateOne(_m *PipelineCooldown) *PipelineCooldownUpdateOne {
+	mutation := newPipelineCooldownMutation(c.config, OpUpdateOne, withPipelineCooldown(_m))
+	return &PipelineCooldownUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PipelineCooldownClient) UpdateOneID(id string) *PipelineCooldownUpdateOne {
+	mutation := newPipelineCooldownMutation(c.config, OpUpdateOne, withPipelineCooldownID(id))
+	return &PipelineCooldownUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PipelineCooldown.
+func (c *PipelineCooldownClient) Delete() *PipelineCooldownDelete {
+	mutation := newPipelineCooldownMutation(c.config, OpDelete)
+	return &PipelineCooldownDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PipelineCooldownClient) DeleteOne(_m *PipelineCooldown) *PipelineCooldownDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PipelineCooldownClient) DeleteOneID(id string) *PipelineCooldownDeleteOne {
+	builder := c.Delete().Where(pipelinecooldown.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PipelineCooldownDeleteOne{builder}
+}
+
+// Query returns a query builder for PipelineCooldown.
+func (c *PipelineCooldownClient) Query() *PipelineCooldownQuery {
+	return &PipelineCooldownQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePipelineCooldown},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PipelineCooldown entity by its id.
+func (c *PipelineCooldownClient) Get(ctx context.Context, id string) (*PipelineCooldown, error) {
+	return c.Query().Where(pipelinecooldown.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PipelineCooldownClient) GetX(ctx context.Context, id string) *PipelineCooldown {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PipelineCooldownClient) Hooks() []Hook {
+	return c.hooks.PipelineCooldown
+}
+
+// Interceptors returns the client interceptors.
+func (c *PipelineCooldownClient) Interceptors() []Interceptor {
+	return c.inters.PipelineCooldown
+}
+
+func (c *PipelineCooldownClient) mutate(ctx context.Context, m *PipelineCooldownMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PipelineCooldownCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PipelineCooldownUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PipelineCooldownUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PipelineCooldownDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("gen: unknown PipelineCooldown mutation op: %q", m.Op())
+	}
+}
+
 // PipelineRunClient is a client for the PipelineRun schema.
 type PipelineRunClient struct {
 	config
@@ -2604,11 +2745,13 @@ type (
 	hooks struct {
 		APIToken, ConnectorState, Event, EventRollup, IngestHeartbeat, Notification,
 		NotifyChannel, NotifyDelivery, NotifyHold, NotifySetting, OAuthConnection,
-		OutboxMessage, Pipeline, PipelineRun, RawEvent, Session, User []ent.Hook
+		OutboxMessage, Pipeline, PipelineCooldown, PipelineRun, RawEvent, Session,
+		User []ent.Hook
 	}
 	inters struct {
 		APIToken, ConnectorState, Event, EventRollup, IngestHeartbeat, Notification,
 		NotifyChannel, NotifyDelivery, NotifyHold, NotifySetting, OAuthConnection,
-		OutboxMessage, Pipeline, PipelineRun, RawEvent, Session, User []ent.Interceptor
+		OutboxMessage, Pipeline, PipelineCooldown, PipelineRun, RawEvent, Session,
+		User []ent.Interceptor
 	}
 )

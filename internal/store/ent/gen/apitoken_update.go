@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/sysatom/lynx/internal/store/ent/gen/apitoken"
 	"github.com/sysatom/lynx/internal/store/ent/gen/predicate"
@@ -39,6 +40,32 @@ func (_u *APITokenUpdate) SetNillableName(v *string) *APITokenUpdate {
 	if v != nil {
 		_u.SetName(*v)
 	}
+	return _u
+}
+
+// SetNote sets the "note" field.
+func (_u *APITokenUpdate) SetNote(v string) *APITokenUpdate {
+	_u.mutation.SetNote(v)
+	return _u
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_u *APITokenUpdate) SetNillableNote(v *string) *APITokenUpdate {
+	if v != nil {
+		_u.SetNote(*v)
+	}
+	return _u
+}
+
+// SetAllowedSources sets the "allowed_sources" field.
+func (_u *APITokenUpdate) SetAllowedSources(v []string) *APITokenUpdate {
+	_u.mutation.SetAllowedSources(v)
+	return _u
+}
+
+// AppendAllowedSources appends value to the "allowed_sources" field.
+func (_u *APITokenUpdate) AppendAllowedSources(v []string) *APITokenUpdate {
+	_u.mutation.AppendAllowedSources(v)
 	return _u
 }
 
@@ -138,6 +165,17 @@ func (_u *APITokenUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(apitoken.FieldName, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Note(); ok {
+		_spec.SetField(apitoken.FieldNote, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AllowedSources(); ok {
+		_spec.SetField(apitoken.FieldAllowedSources, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAllowedSources(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, apitoken.FieldAllowedSources, value)
+		})
+	}
 	if value, ok := _u.mutation.TokenHash(); ok {
 		_spec.SetField(apitoken.FieldTokenHash, field.TypeString, value)
 	}
@@ -178,6 +216,32 @@ func (_u *APITokenUpdateOne) SetNillableName(v *string) *APITokenUpdateOne {
 	if v != nil {
 		_u.SetName(*v)
 	}
+	return _u
+}
+
+// SetNote sets the "note" field.
+func (_u *APITokenUpdateOne) SetNote(v string) *APITokenUpdateOne {
+	_u.mutation.SetNote(v)
+	return _u
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_u *APITokenUpdateOne) SetNillableNote(v *string) *APITokenUpdateOne {
+	if v != nil {
+		_u.SetNote(*v)
+	}
+	return _u
+}
+
+// SetAllowedSources sets the "allowed_sources" field.
+func (_u *APITokenUpdateOne) SetAllowedSources(v []string) *APITokenUpdateOne {
+	_u.mutation.SetAllowedSources(v)
+	return _u
+}
+
+// AppendAllowedSources appends value to the "allowed_sources" field.
+func (_u *APITokenUpdateOne) AppendAllowedSources(v []string) *APITokenUpdateOne {
+	_u.mutation.AppendAllowedSources(v)
 	return _u
 }
 
@@ -306,6 +370,17 @@ func (_u *APITokenUpdateOne) sqlSave(ctx context.Context) (_node *APIToken, err 
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(apitoken.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Note(); ok {
+		_spec.SetField(apitoken.FieldNote, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AllowedSources(); ok {
+		_spec.SetField(apitoken.FieldAllowedSources, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedAllowedSources(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, apitoken.FieldAllowedSources, value)
+		})
 	}
 	if value, ok := _u.mutation.TokenHash(); ok {
 		_spec.SetField(apitoken.FieldTokenHash, field.TypeString, value)

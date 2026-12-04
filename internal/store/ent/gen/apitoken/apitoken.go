@@ -15,6 +15,10 @@ const (
 	FieldID = "id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
+	// FieldNote holds the string denoting the note field in the database.
+	FieldNote = "note"
+	// FieldAllowedSources holds the string denoting the allowed_sources field in the database.
+	FieldAllowedSources = "allowed_sources"
 	// FieldTokenHash holds the string denoting the token_hash field in the database.
 	FieldTokenHash = "token_hash"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -29,6 +33,8 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldName,
+	FieldNote,
+	FieldAllowedSources,
 	FieldTokenHash,
 	FieldCreatedAt,
 	FieldLastUsedAt,
@@ -47,6 +53,10 @@ func ValidColumn(column string) bool {
 var (
 	// NameValidator is a validator for the "name" field. It is called by the builders before save.
 	NameValidator func(string) error
+	// DefaultNote holds the default value on creation for the "note" field.
+	DefaultNote string
+	// DefaultAllowedSources holds the default value on creation for the "allowed_sources" field.
+	DefaultAllowedSources []string
 	// TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
 	TokenHashValidator func(string) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -66,6 +76,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByName orders the results by the name field.
 func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
+}
+
+// ByNote orders the results by the note field.
+func ByNote(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNote, opts...).ToFunc()
 }
 
 // ByTokenHash orders the results by the token_hash field.
