@@ -78,6 +78,7 @@ func (a *App) handleIngest(c fiber.Ctx) error {
 			created++
 		}
 	}
+	observeIngest(len(body.Events), created, len(results)-created)
 	tokenID, _ := c.Locals("token_id").(string)
 	if err := a.store.TouchAPITokenLastUsed(c.Context(), tokenID); err != nil {
 		flog.Module("ingest").Warn().Err(err).Str("token_id", tokenID).Msg("failed to record token last used")

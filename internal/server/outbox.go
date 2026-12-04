@@ -86,6 +86,18 @@ func (o *RedisOutbox) QueueDepth(ctx context.Context) (int64, error) {
 	return o.rdb.XLen(ctx, outboxTopic).Result()
 }
 
+// PingStream reports whether Redis answers PING and the outbox stream
+// can be addressed with XLEN. A missing stream is not an error (XLEN is 0).
+func (o *RedisOutbox) PingStream(ctx context.Context) error {
+	if err := o.rdb.Ping(ctx).Err(); err != nil {
+		return err
+	}
+	if _, err := o.rdb.XLen(ctx, outboxTopic).Result(); err != nil {
+		return err
+	}
+	return nil
+}
+
 // DLQEntry is one failed pipeline run stored on the lynx.pipeline_dlq stream.
 type DLQEntry struct {
 	ID         string

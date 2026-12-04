@@ -360,23 +360,22 @@ func (a *App) handleNotificationsPage(c fiber.Ctx) error {
 }
 
 func (a *App) handleHealthPage(c fiber.Ctx) error {
-	depth, err := a.outbox.QueueDepth(c.Context())
-	if err != nil {
-		return err
+	pgUp, redisUp := a.dependencyFlags(c)
+	var depth, dlqDepth, rawN, evN int64
+	if redisUp && a.outbox != nil {
+		if n, err := a.outbox.QueueDepth(c.Context()); err == nil {
+			depth = n
+		}
+		if n, err := a.outbox.DLQDepth(c.Context()); err == nil {
+			dlqDepth = n
+		}
 	}
-	rawN, err := a.store.CountRawEvents(c.Context())
-	if err != nil {
-		return err
-	}
-	evN, err := a.store.CountEvents(c.Context())
-	if err != nil {
-		return err
-	}
-	var dlqDepth int64
-	if a.outbox != nil {
-		dlqDepth, err = a.outbox.DLQDepth(c.Context())
-		if err != nil {
-			return err
+	if pgUp {
+		if n, err := a.store.CountRawEvents(c.Context()); err == nil {
+			rawN = n
+		}
+		if n, err := a.store.CountEvents(c.Context()); err == nil {
+			evN = n
 		}
 	}
 	errRows := make([]views.HealthErrorRow, 0)
@@ -386,13 +385,15 @@ func (a *App) handleHealthPage(c fiber.Ctx) error {
 		})
 	}
 	return a.render(c, views.HealthPage(views.HealthPageData{
-		CSRFToken:    csrfFromLocals(c),
-		OutboxDepth:  depth,
-		DLQDepth:     dlqDepth,
-		RawEvents:    rawN,
-		Events:       evN,
-		RecentErrors: errRows,
-		GeneratedAt:  time.Now(),
+		CSRFToken:     csrfFromLocals(c),
+		OutboxDepth:   depth,
+		DLQDepth:      dlqDepth,
+		RawEvents:     rawN,
+		Events:        evN,
+		RecentErrors:  errRows,
+		GeneratedAt:   time.Now(),
+		PostgresUp:    boolPtr(pgUp),
+		RedisStreamUp: boolPtr(redisUp),
 	}))
 }
 

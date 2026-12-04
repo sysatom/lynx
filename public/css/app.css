@@ -1602,6 +1602,24 @@ a.hbar-filter-link:hover {
   font-size: 12px;
 }
 
+.health-deps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+.health-deps .app-status {
+  margin-left: 6px;
+}
+
+.health-metrics-note {
+  margin: 4px 0 12px;
+  font-size: 12px;
+}
+
 .health-alert {
   display: flex;
   align-items: flex-start;

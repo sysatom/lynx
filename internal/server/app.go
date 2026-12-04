@@ -20,6 +20,7 @@ import (
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/notify"
 	"github.com/sysatom/lynx/pkg/pipeline"
+	"github.com/sysatom/lynx/pkg/webhook"
 )
 
 // App is the running server.
@@ -67,7 +68,10 @@ func New(cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("outbox: %w", err)
 	}
 	// Transactional PG outbox is the write-path durability; Redis publish is drained asynchronously.
-	catalog := event.NewCatalog(catalogEntries)
+	// Webhook types are always registered so hook ingest stays in the
+	// catalog even when the matching poller is disabled. Enabled
+	// connector entries that follow overwrite overlapping types.
+	catalog := event.NewCatalog(append(webhook.CatalogEntries(), catalogEntries...))
 	ev := event.NewService(st, st, nil, catalog, cfg.Ingest.MaxPayloadJSON)
 	ev.SetStats(st)
 

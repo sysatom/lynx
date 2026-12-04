@@ -1,0 +1,168 @@
+package server
+
+import (
+	"strings"
+
+	"github.com/gofiber/fiber/v3"
+	"github.com/sysatom/lynx/internal/store"
+	"github.com/sysatom/lynx/pkg/auth"
+	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/flog"
+	"github.com/sysatom/lynx/pkg/webhook"
+	"golang.org/x/time/rate"
+)
+
+func (a *App) handleIngestHook(c fiber.Ctx) error {
+	if !a.cfg.Ingest.Hooks.EnabledOrDefault() {
+		return fiber.NewError(fiber.StatusNotFound, "not found")
+	}
+	preset := webhook.NormalizePreset(c.Params("preset"))
+	if !webhook.KnownPreset(preset) {
+		return fiber.NewError(fiber.StatusNotFound, "unknown hook preset")
+	}
+	if limit := a.cfg.Ingest.MaxBodyBytes; limit > 0 && int64(len(c.Body())) > limit {
+		return fiber.NewError(fiber.StatusRequestEntityTooLarge, "body too large")
+	}
+
+	tok, hmacOK, err := a.authenticateHook(c)
+	if err != nil {
+		return err
+	}
+
+	items, err := webhook.Map(webhook.Request{
+		Preset:  preset,
+		Body:    c.Body(),
+		Headers: hookHeader(c),
+		Query:   hookQuery(c),
+	}, webhook.MapOptions{})
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if len(items) > a.cfg.Ingest.MaxBatch {
+		return fiber.NewError(fiber.StatusBadRequest, "batch too large")
+	}
+	if len(items) == 0 {
+		// Empty Alertmanager/Grafana alerts[] is a successful no-op.
+		flog.Module("ingest").Info().Str("preset", preset).Int("received", 0).Msg("hook batch empty")
+		return c.JSON(fiber.Map{"results": []struct{}{}})
+	}
+
+	return a.writeHookBatch(c, preset, items, tok, hmacOK)
+}
+
+func (a *App) writeHookBatch(c fiber.Ctx, preset string, items []event.IngestItem, tok *store.APITokenMeta, hmacOK bool) error {
+	if tok != nil {
+		for _, item := range items {
+			if !store.TokenAllowsSource(tok.AllowedSources, item.Source) {
+				flog.Module("ingest").Warn().Str("token_id", tok.ID).Str("source", item.Source).Msg("hook rejected: source not allowed for token")
+				return fiber.NewError(fiber.StatusForbidden, "source not allowed for this token")
+			}
+		}
+	}
+	results, err := a.events.WriteRawEventBatch(c.Context(), items)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	created := 0
+	for _, r := range results {
+		if r.Created {
+			created++
+		}
+	}
+	observeIngest(len(items), created, len(results)-created)
+	for _, item := range items {
+		if err := a.store.TouchHeartbeat(c.Context(), item.Source, item.ExternalID); err != nil {
+			return err
+		}
+	}
+	if tok != nil {
+		if err := a.store.TouchAPITokenLastUsed(c.Context(), tok.ID); err != nil {
+			flog.Module("ingest").Warn().Err(err).Str("token_id", tok.ID).Msg("failed to record token last used")
+		}
+	}
+	logEvent := flog.Module("ingest").Info().Str("preset", preset).Int("received", len(items)).Int("created", created).Int("duplicates", len(results)-created)
+	if tok != nil {
+		logEvent = logEvent.Str("token_id", tok.ID)
+	}
+	if hmacOK {
+		logEvent = logEvent.Bool("hmac", true)
+	}
+	logEvent.Msg("hook batch stored")
+	return c.JSON(fiber.Map{"results": results})
+}
+
+func (a *App) authenticateHook(c fiber.Ctx) (*store.APITokenMeta, bool, error) {
+	secret := a.cfg.Ingest.Hooks.HMACSecret
+	presented := webhook.HasSignatureHeader(hookHeader(c))
+	hmacOK := secret != "" && webhook.ValidHMAC(secret, c.Body(), hookHeader(c))
+	if presented && secret != "" && !hmacOK {
+		flog.Module("ingest").Warn().Str("ip", c.IP()).Str("path", c.Path()).Msg("hook auth: invalid signature")
+		return nil, false, fiber.NewError(fiber.StatusUnauthorized, "invalid signature")
+	}
+
+	plain := hookTokenPlain(c)
+	var tok *store.APITokenMeta
+	if plain != "" {
+		hash := auth.HashAPIToken(plain)
+		found, err := a.store.LookupAPIToken(c.Context(), hash)
+		if err != nil {
+			return nil, false, err
+		}
+		if found == nil {
+			flog.Module("ingest").Warn().Str("ip", c.IP()).Str("path", c.Path()).Msg("hook auth: invalid token")
+			return nil, false, fiber.NewError(fiber.StatusUnauthorized, "invalid token")
+		}
+		tok = found
+		limAny, _ := ingestLimiters.LoadOrStore(tok.ID, rate.NewLimiter(rate.Limit(a.cfg.Ingest.RatePerMinute/60.0), int(a.cfg.Ingest.RatePerMinute/10)+1))
+		if !limAny.(*rate.Limiter).Allow() {
+			flog.Module("ingest").Warn().Str("token_id", tok.ID).Str("ip", c.IP()).Msg("hook rate limited")
+			return nil, false, fiber.NewError(fiber.StatusTooManyRequests, "rate limit")
+		}
+	}
+
+	if tok == nil && !hmacOK {
+		flog.Module("ingest").Warn().Str("ip", c.IP()).Str("path", c.Path()).Msg("hook auth: missing token or signature")
+		return nil, false, fiber.NewError(fiber.StatusUnauthorized, "missing token or signature")
+	}
+	return tok, hmacOK, nil
+}
+
+func hookTokenPlain(c fiber.Ctx) string {
+	if t := bearerToken(c); t != "" {
+		return t
+	}
+	if t := strings.TrimSpace(c.Get("X-Lynx-Token")); t != "" {
+		return t
+	}
+	return strings.TrimSpace(c.Query("token"))
+}
+
+func hookQuery(c fiber.Ctx) func(string) string {
+	headerFor := map[string]string{
+		"source":           "X-Lynx-Source",
+		"type":             "X-Lynx-Type",
+		"title":            "X-Lynx-Title",
+		"severity":         "X-Lynx-Severity",
+		"external_id":      "X-Lynx-External-Id",
+		"source_path":      "X-Lynx-Source-Path",
+		"type_path":        "X-Lynx-Type-Path",
+		"title_path":       "X-Lynx-Title-Path",
+		"severity_path":    "X-Lynx-Severity-Path",
+		"external_id_path": "X-Lynx-External-Id-Path",
+		"occurred_at_path": "X-Lynx-Occurred-At-Path",
+	}
+	return func(k string) string {
+		if h, ok := headerFor[k]; ok {
+			if v := strings.TrimSpace(c.Get(h)); v != "" {
+				return v
+			}
+		}
+		return strings.TrimSpace(c.Query(k))
+	}
+}
+
+func hookHeader(c fiber.Ctx) func(string) string {
+	return func(k string) string {
+		return c.Get(k)
+	}
+}

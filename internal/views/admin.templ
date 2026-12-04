@@ -502,6 +502,10 @@ templ HealthPage(d HealthPageData) {
 					<svg class="health-code-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 2.5 8 6 12.5"></path><path d="M10 3.5 13.5 8 10 12.5"></path></svg>
 					/healthz JSON
 				</a>
+				<a class="btn btn-ghost btn-sm health-healthz" href="/readyz">
+					<svg class="health-code-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 2.5 8 6 12.5"></path><path d="M10 3.5 13.5 8 10 12.5"></path></svg>
+					/readyz JSON
+				</a>
 			</div>
 		</div>
 		<div class="stat-grid">
@@ -537,6 +541,29 @@ templ HealthPage(d HealthPageData) {
 				<p class="health-kpi-meta">Projected</p>
 			</div>
 		</div>
+		if d.PostgresUp != nil || d.RedisStreamUp != nil {
+			<div class="health-deps">
+				if d.PostgresUp != nil {
+					<span>Postgres
+						if *d.PostgresUp {
+							<span class="app-status is-connected">OK</span>
+						} else {
+							<span class="app-status is-error">Down</span>
+						}
+					</span>
+				}
+				if d.RedisStreamUp != nil {
+					<span>Redis Stream
+						if *d.RedisStreamUp {
+							<span class="app-status is-connected">OK</span>
+						} else {
+							<span class="app-status is-error">Down</span>
+						}
+					</span>
+				}
+			</div>
+			<p class="muted health-metrics-note">Machine-readable probes: <code class="code-chip">/healthz</code>, <code class="code-chip">/readyz</code>, and <code class="code-chip">/metrics</code> (Prometheus text). <code class="code-chip">/metrics</code> is unauthenticated on the listen address unless <code class="code-chip">metrics.token</code> is set in lynx.yaml.</p>
+		}
 		<div id="health-tls-hint" class="alert alert-warning health-alert" role="status">
 			<svg class="health-alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.4 14.2 13.4H1.8L8 2.4Z"></path><path d="M8 6.6v3.1"></path><path d="M8 11.6v.1"></path></svg>
 			<p>Do not port-forward Lynx to the public Internet without a TLS reverse proxy.</p>
@@ -644,7 +671,7 @@ templ AuthPage(d AuthPageData) {
 				</div>
 			</div>
 		}
-		<p class="page-note">The plaintext token is shown only when you create it. Last used updates when the token ingests events (at most once a minute). Break-glass: see <code class="code-chip">docs/developer-guide/break-glass.md</code>.</p>
+		<p class="page-note">The plaintext token is shown only when you create it. Last used updates when the token ingests events (at most once a minute), including inbound webhooks at <code class="code-chip">POST /api/v1/ingest/hooks/{"{preset}"}</code>. Optional HMAC is <code class="code-chip">ingest.hooks.hmac_secret</code> in lynx.yaml and is never shown here. Break-glass: see <code class="code-chip">docs/developer-guide/break-glass.md</code>.</p>
 		<dialog id="create-token-dialog" class="dialog" aria-labelledby="create-token-title">
 			<div class="dialog-body">
 				<h2 id="create-token-title">Create ingest token</h2>

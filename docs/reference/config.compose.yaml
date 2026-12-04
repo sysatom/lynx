@@ -30,6 +30,13 @@ ingest:
   max_batch: 500
   rate_per_minute: 600
   max_payload_json: 262144
+  hooks:
+    enabled: true
+    hmac_secret: ""
+
+metrics:
+  enabled: true
+  token: ""
 
 panel:
   default_days: 7

@@ -24,6 +24,7 @@ type Config struct {
 	Action         ActionConfig     `json:"action" yaml:"action" mapstructure:"action"`
 	Connectors     ConnectorsConfig `json:"connectors" yaml:"connectors" mapstructure:"connectors"`
 	MCP            MCPConfig        `json:"mcp" yaml:"mcp" mapstructure:"mcp"`
+	Metrics        MetricsConfig    `json:"metrics" yaml:"metrics" mapstructure:"metrics"`
 	Log            LogConfig        `json:"log" yaml:"log" mapstructure:"log"`
 }
 
@@ -70,10 +71,48 @@ func (c RetentionConfig) PipelineDLQTTLDuration() time.Duration {
 
 // IngestConfig holds ingest limits.
 type IngestConfig struct {
-	MaxBodyBytes   int64   `json:"max_body_bytes" yaml:"max_body_bytes" mapstructure:"max_body_bytes"`
-	MaxBatch       int     `json:"max_batch" yaml:"max_batch" mapstructure:"max_batch"`
-	RatePerMinute  float64 `json:"rate_per_minute" yaml:"rate_per_minute" mapstructure:"rate_per_minute"`
-	MaxPayloadJSON int     `json:"max_payload_json" yaml:"max_payload_json" mapstructure:"max_payload_json"`
+	MaxBodyBytes   int64       `json:"max_body_bytes" yaml:"max_body_bytes" mapstructure:"max_body_bytes"`
+	MaxBatch       int         `json:"max_batch" yaml:"max_batch" mapstructure:"max_batch"`
+	RatePerMinute  float64     `json:"rate_per_minute" yaml:"rate_per_minute" mapstructure:"rate_per_minute"`
+	MaxPayloadJSON int         `json:"max_payload_json" yaml:"max_payload_json" mapstructure:"max_payload_json"`
+	Hooks          HooksConfig `json:"hooks" yaml:"hooks" mapstructure:"hooks"`
+}
+
+// HooksConfig controls the generic inbound webhook receiver.
+type HooksConfig struct {
+	// Enabled defaults to true when nil. Set false to disable the
+	// /api/v1/ingest/hooks endpoints.
+	Enabled *bool `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+	// HMACSecret is the shared signing key for senders that HMAC the
+	// body (Gitea, Forgejo, some NAS tools). Empty disables HMAC auth.
+	// Prefer ${VAR} expansion; the secret is never logged.
+	HMACSecret string `json:"hmac_secret" yaml:"hmac_secret" mapstructure:"hmac_secret"`
+}
+
+// EnabledOrDefault reports whether inbound hooks are on (default true).
+func (c HooksConfig) EnabledOrDefault() bool {
+	if c.Enabled == nil {
+		return true
+	}
+	return *c.Enabled
+}
+
+// MetricsConfig controls the Prometheus text /metrics endpoint.
+type MetricsConfig struct {
+	// Enabled defaults to true when nil. Set false to unbind /metrics.
+	Enabled *bool `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+	// Token, when set, requires Authorization: Bearer. An empty token
+	// leaves /metrics unauthenticated on the process listen address,
+	// the same exposure model as /healthz and /readyz.
+	Token string `json:"token" yaml:"token" mapstructure:"token"`
+}
+
+// EnabledOrDefault reports whether /metrics is on (default true).
+func (c MetricsConfig) EnabledOrDefault() bool {
+	if c.Enabled == nil {
+		return true
+	}
+	return *c.Enabled
 }
 
 // PanelConfig holds UI list defaults.

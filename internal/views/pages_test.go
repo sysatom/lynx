@@ -592,10 +592,33 @@ func TestHealthPage_RendersCounters(t *testing.T) {
 	require.Contains(t, html, `href="/app/health">Refresh</a>`)
 	require.Contains(t, html, `href="/healthz"`)
 	require.Contains(t, html, "/healthz JSON")
+	require.Contains(t, html, `href="/readyz"`)
+	require.Contains(t, html, "/readyz JSON")
+	require.NotContains(t, html, "Redis Stream")
+	require.NotContains(t, html, "metrics.token")
 	require.Contains(t, html, "Do not port-forward Lynx to the public Internet without a TLS reverse proxy.")
 	require.NotContains(t, html, "Exporter status is inferred")
 	require.Contains(t, html, `onclick="lynxDismissHealthHint()"`)
 	require.Contains(t, html, "/static/js/health.js")
+}
+
+func TestHealthPage_ShowsDependencyStatusAndReadyz(t *testing.T) {
+	var buf bytes.Buffer
+	ok, down := true, false
+	page := HealthPage(HealthPageData{
+		PostgresUp: &ok, RedisStreamUp: &down,
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `href="/readyz"`)
+	require.Contains(t, html, "/readyz JSON")
+	require.Contains(t, html, "Postgres")
+	require.Contains(t, html, "Redis Stream")
+	require.Contains(t, html, `class="app-status is-error">Down</span>`)
+	require.Contains(t, html, `class="app-status is-starting">Attention</span>`)
+	require.Contains(t, html, "/metrics")
+	require.Contains(t, html, "metrics.token")
+	require.NotContains(t, html, `href="/metrics"`)
 }
 
 func TestHealthPage_ShowsAttentionWhenDLQHeld(t *testing.T) {

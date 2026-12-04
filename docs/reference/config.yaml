@@ -27,6 +27,22 @@ ingest:
   max_batch: 500
   rate_per_minute: 600
   max_payload_json: 262144
+  hooks:
+    # Default true when omitted. Set false to disable inbound webhooks.
+    enabled: true
+    # Shared HMAC secret for senders that sign the body. Prefer ${VAR}.
+    # Never logged. Empty disables HMAC auth (ingest tokens still work).
+    hmac_secret: ""
+
+# Prometheus text exposition at GET /metrics. Default enabled.
+# /healthz and /readyz stay unauthenticated. /metrics is also
+# unauthenticated on the process listen address unless token is set.
+# Bind Lynx to a trusted LAN (or a reverse-proxy allowlist) and set a
+# token before exposing the port more widely. Do not port-forward Lynx
+# to the public Internet without TLS.
+metrics:
+  enabled: true
+  token: ""
 
 panel:
   default_days: 7

@@ -1,20 +1,16 @@
 package server
 
-import (
-	"net/http"
-
-	"github.com/gofiber/fiber/v3"
-	"github.com/sysatom/lynx/pkg/flog"
-)
-
 func (a *App) routes() {
 	a.fiber.Get("/", a.handleRoot)
 	a.fiber.Get("/healthz", a.handleHealthz)
 	a.fiber.Get("/readyz", a.handleReadyz)
+	a.fiber.Get("/metrics", a.handleMetrics)
 	a.fiber.Get("/static/*", a.handleStatic)
 
 	api := a.fiber.Group("/api/v1")
 	api.Post("/ingest/events", a.requireIngestToken, a.handleIngest)
+	api.Post("/ingest/hooks", a.handleIngestHook)
+	api.Post("/ingest/hooks/:preset", a.handleIngestHook)
 
 	api.Post("/setup", a.handleSetup)
 	api.Post("/setup/verify-totp", a.handleSetupVerifyTOTP)
@@ -81,41 +77,4 @@ func (a *App) routes() {
 	app.Get("/auth", a.requireSessionHTML, a.handleAuthPage)
 	app.Get("/apps", a.requireSessionHTML, a.handleAppsPage)
 	app.Get("/about", a.requireSessionHTML, a.handleAboutPage)
-}
-
-func (a *App) handleHealthz(c fiber.Ctx) error {
-	depth, err := a.outbox.QueueDepth(c.Context())
-	if err != nil {
-		return err
-	}
-	rawN, err := a.store.CountRawEvents(c.Context())
-	if err != nil {
-		return err
-	}
-	evN, err := a.store.CountEvents(c.Context())
-	if err != nil {
-		return err
-	}
-	return c.JSON(fiber.Map{
-		"status":            "ok",
-		"warning":           "Do not expose Lynx to the public Internet without a TLS reverse proxy",
-		"outbox_depth":      depth,
-		"raw_events":        rawN,
-		"events":            evN,
-		"event_retention_d": a.cfg.Retention.EventDays,
-	})
-}
-
-func (a *App) handleReadyz(c fiber.Ctx) error {
-	if err := a.store.Ping(c.Context()); err != nil {
-		// Probes repeat while a dependency is down; sample so an outage
-		// stays visible without flooding the log.
-		flog.Sampled().Warn().Err(err).Str("check", "store").Msg("readyz failed")
-		return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{"ready": false, "error": err.Error()})
-	}
-	if err := a.rdb.Ping(c.Context()).Err(); err != nil {
-		flog.Sampled().Warn().Err(err).Str("check", "redis").Msg("readyz failed")
-		return c.Status(http.StatusServiceUnavailable).JSON(fiber.Map{"ready": false, "error": err.Error()})
-	}
-	return c.JSON(fiber.Map{"ready": true})
 }

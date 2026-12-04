@@ -232,6 +232,11 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	dup := 0
+	if !res.Created {
+		dup = 1
+	}
+	observeIngest(1, bool01(res.Created), dup)
 	flog.Module("github").Info().
 		Str("event", eventName).Str("type", typ).Str("external_id", ext).
 		Str("raw_event_id", res.RawEventID).Bool("created", res.Created).

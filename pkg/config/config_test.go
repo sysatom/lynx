@@ -165,3 +165,29 @@ panel:
 	require.NoError(t, err)
 	require.Equal(t, 10, cfg.Panel.DefaultDays, "panel days clamp to retention days")
 }
+
+func TestLoad_MetricsAndHooksDefaults(t *testing.T) {
+	cfg, err := Load(filepath.Join(t.TempDir(), "missing.yaml"))
+	require.NoError(t, err)
+	require.True(t, cfg.Metrics.EnabledOrDefault())
+	require.True(t, cfg.Ingest.Hooks.EnabledOrDefault())
+	require.Empty(t, cfg.Metrics.Token)
+	require.Empty(t, cfg.Ingest.Hooks.HMACSecret)
+
+	path := writeConfig(t, `
+listen: "127.0.0.1:1"
+metrics:
+  enabled: false
+  token: "m-tok"
+ingest:
+  hooks:
+    enabled: false
+    hmac_secret: "hook-secret"
+`)
+	cfg, err = Load(path)
+	require.NoError(t, err)
+	require.False(t, cfg.Metrics.EnabledOrDefault())
+	require.Equal(t, "m-tok", cfg.Metrics.Token)
+	require.False(t, cfg.Ingest.Hooks.EnabledOrDefault())
+	require.Equal(t, "hook-secret", cfg.Ingest.Hooks.HMACSecret)
+}

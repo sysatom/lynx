@@ -75,10 +75,22 @@ If TOTP and recovery codes are lost, follow
 
 After sign-in the top navigation is Events, Stats, Pipelines,
 Notifications, Health, Apps, and About. The footer also links
-to About. Health shows outbox and store counters, a Refresh control,
-and a compact link to the `/healthz` JSON probe. `/healthz` and
-`/readyz` are unauthenticated JSON probes; the container health check
-uses `/readyz`.
+to About. Health shows outbox and store counters, Postgres and Redis
+Stream reachability, a Refresh control, and compact links to the
+`/healthz` and `/readyz` JSON probes. `/healthz` is a liveness-oriented
+JSON probe (existing keys are unchanged; a `checks` map is added).
+`/readyz` is the readiness probe: it returns HTTP 503 when Postgres or
+the Redis stream `lynx.raw_events` is unreachable, and is what the
+container health check uses. Both probes are unauthenticated.
+
+`GET /metrics` exposes Prometheus text (ingest counters, outbox depth,
+pipeline DLQ depth, and per-connector consecutive failures). It does
+not use the panel session cookie. The endpoint is enabled by default
+and is unauthenticated on the process listen address unless you set
+`metrics.token` in `lynx.yaml` (then send `Authorization: Bearer`).
+Set `metrics.enabled: false` to unbind it. Keep Lynx on a trusted LAN
+or behind a reverse-proxy allowlist; do not expose `/metrics` to the
+public Internet without a token and TLS.
 
 The Light / Dark control in the top bar (and in the corner of the
 sign-in and setup pages) switches the panel theme immediately. Lynx

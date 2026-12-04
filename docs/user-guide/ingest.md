@@ -39,6 +39,115 @@ create duplicate facts. `type` should follow
 [`<source>.<entity>.<event>`](../architecture/naming.md). Batch size and
 body limits come from the `ingest:` section in `lynx.yaml`.
 
+## Inbound webhooks
+
+Many self-hosted tools can POST a webhook instead of needing a Lynx
+polling connector or a separate exporter. Incoming webhooks become
+ordinary RawEvents (`source`, `type`, `external_id`, `payload`, optional
+`title` / `occurred_at`) and then follow the same ingest → Events /
+pipelines path. Severity is not a RawEvent field; mappers choose a
+`type` whose catalog severity matches, or `{source}.event.{severity}`.
+
+`POST /api/v1/oauth/github/webhook` is unchanged. Use these hook
+endpoints for everything else:
+
+```
+POST /api/v1/ingest/hooks/{preset}
+POST /api/v1/ingest/hooks          # same as preset generic
+```
+
+Shipped presets (aliases in parentheses):
+
+- `generic` — a Lynx `{events:[...]}` batch, a single native ingest
+  object, or a raw JSON object plus field overrides
+- `alertmanager` (`prometheus`, `am`) — Prometheus Alertmanager
+- `gitea` (`forgejo`) — Gitea or Forgejo
+- `grafana` — Grafana unified alerting
+- `uptimekuma` (`uptime-kuma`, `kuma`) — Uptime Kuma
+
+Set `ingest.hooks.enabled: false` in `lynx.yaml` to disable these
+endpoints (they return 404). Body and batch limits are the same as
+`POST /api/v1/ingest/events`.
+
+### Auth
+
+Hooks do not use the panel session cookie. You must supply at least
+one of:
+
+1. An ingest token, via `Authorization: Bearer`, `X-Lynx-Token`, or
+   (last resort) `?token=`. Lynx does not log the token or query
+   string; prefer a header so a reverse proxy does not record it.
+2. An HMAC of the raw body with `ingest.hooks.hmac_secret` (prefer
+   `${VAR}` in `lynx.yaml`). Accepted headers: `X-Hub-Signature-256`
+   (`sha256=<hex>`), `X-Gitea-Signature` / `X-Forgejo-Signature`
+   (raw hex), `X-Lynx-Signature` (`sha256=<hex>` or raw hex).
+
+If a signature header is present and `hmac_secret` is set, a bad
+signature is rejected with HTTP 401 even when a valid bearer token is
+also sent, and nothing is written. Invalid or missing auth is 401.
+Ingest tokens are stored as hashes, so they cannot be the HMAC secret.
+
+When a token is used, source allowlists and rate limits apply, and
+**Last used** updates after a successful write (including all-duplicate
+batches). HMAC-only requests have no allowlist: any mapped `source`
+is accepted. Disable HMAC or also send a scoped token if you need
+that restriction.
+
+### Batch rule
+
+Alertmanager and Grafana payloads may contain `alerts[]`. Lynx maps
+**each alert to one RawEvent**. An empty `alerts` array is HTTP 200
+with no writes. Other presets produce one event per request unless
+the generic body itself is a Lynx `{events:[...]}` batch.
+
+### Generic field mapping
+
+Query parameters or `X-Lynx-*` headers can set `source`, `type`,
+`title`, `severity`, `external_id`, and dotted JSON paths
+(`source_path`, `type_path`, `title_path`, `severity_path`,
+`external_id_path`, `occurred_at_path`). If `type` is empty and
+`severity` is set, the type becomes `{source}.event.{severity}`.
+Defaults are source `webhook` and type `webhook.event`. A missing
+`external_id` is filled with a short fingerprint of the payload.
+
+Example (TrueNAS / Synology, or any JSON POST):
+
+```bash
+curl -X POST   -H "Authorization: Bearer $TOKEN"   -H "Content-Type: application/json"   -d '{"host":"nas-01","level":"crit","text":"SMART failed","id":"s-9"}'   "http://127.0.0.1:6123/api/v1/ingest/hooks/generic?source=truenas&severity_path=level&title_path=text&external_id_path=id"
+```
+
+### Pointing common tools at Lynx
+
+Replace `http://lynx:6123` with your LAN URL. Create an ingest token
+on the Tokens page (optionally allowlist the `source` below). Set
+`ingest.hooks.hmac_secret` when the sender can sign the body.
+
+- **Forgejo / Gitea** — webhook URL
+  `/api/v1/ingest/hooks/gitea` (or `/forgejo`). Use the same HMAC
+  secret as `hmac_secret`; Gitea/Forgejo send `X-Gitea-Signature` /
+  `X-Forgejo-Signature`. Issue and pull-request events reuse the
+  Gitea poller types (`gitea.issue.*`, `gitea.pull_request.*`). Push
+  and release become `gitea.repo.pushed` and `gitea.release.published`.
+  Other event names ingest as `gitea.webhook.<event>` rather than
+  being dropped. Source is `gitea`.
+- **Prometheus Alertmanager** — receiver URL
+  `/api/v1/ingest/hooks/alertmanager`. Send a bearer token if Alertmanager
+  cannot HMAC. Each firing alert is `alertmanager.alert.{severity}`
+  (info, warning, error, critical); resolved alerts are
+  `alertmanager.alert.resolved`. Source is `alertmanager`.
+- **Grafana** — contact point URL `/api/v1/ingest/hooks/grafana`.
+  Types are `grafana.alert.firing` and `grafana.alert.resolved`.
+  Source is `grafana`.
+- **Uptime Kuma** — notification webhook
+  `/api/v1/ingest/hooks/uptimekuma`. Heartbeat status 0/1/3 maps to
+  `uptimekuma.monitor.went_down`, `.recovered`, and
+  `.entered_maintenance`. Source is `uptimekuma`.
+- **TrueNAS / Synology / other JSON webhooks** — use `generic` with
+  path overrides as in the example above.
+
+The Tokens page mentions this path. HMAC secrets and token plaintext
+are never shown again after you set them.
+
 ## Exporters
 
 Exporters are separate CLIs under `cmd/exporter/<name>`. They POST to
