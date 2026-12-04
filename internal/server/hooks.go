@@ -142,6 +142,10 @@ func (a *App) authenticateHook(c fiber.Ctx) (*store.APITokenMeta, bool, error) {
 			return nil, false, fiber.NewError(fiber.StatusUnauthorized, "invalid token")
 		}
 		tok = found
+		if !store.IsIngestAPIToken(tok.Scope) {
+			flog.Module("ingest").Warn().Str("ip", c.IP()).Str("path", c.Path()).Str("token_id", tok.ID).Msg("hook auth: read-only token cannot ingest")
+			return nil, false, fiber.NewError(fiber.StatusForbidden, "read-only token cannot ingest")
+		}
 		limAny, _ := ingestLimiters.LoadOrStore(tok.ID, rate.NewLimiter(rate.Limit(a.cfg.Ingest.RatePerMinute/60.0), int(a.cfg.Ingest.RatePerMinute/10)+1))
 		if !limAny.(*rate.Limiter).Allow() {
 			flog.Module("ingest").Warn().Str("token_id", tok.ID).Str("ip", c.IP()).Msg("hook rate limited")

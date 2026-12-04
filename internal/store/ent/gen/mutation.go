@@ -73,6 +73,7 @@ type APITokenMutation struct {
 	id                    *string
 	name                  *string
 	note                  *string
+	scope                 *string
 	allowed_sources       *[]string
 	appendallowed_sources []string
 	token_hash            *string
@@ -258,6 +259,42 @@ func (m *APITokenMutation) OldNote(ctx context.Context) (v string, err error) {
 // ResetNote resets all changes to the "note" field.
 func (m *APITokenMutation) ResetNote() {
 	m.note = nil
+}
+
+// SetScope sets the "scope" field.
+func (m *APITokenMutation) SetScope(s string) {
+	m.scope = &s
+}
+
+// Scope returns the value of the "scope" field in the mutation.
+func (m *APITokenMutation) Scope() (r string, exists bool) {
+	v := m.scope
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScope returns the old "scope" field's value of the APIToken entity.
+// If the APIToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APITokenMutation) OldScope(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScope is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScope requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScope: %w", err)
+	}
+	return oldValue.Scope, nil
+}
+
+// ResetScope resets all changes to the "scope" field.
+func (m *APITokenMutation) ResetScope() {
+	m.scope = nil
 }
 
 // SetAllowedSources sets the "allowed_sources" field.
@@ -466,12 +503,15 @@ func (m *APITokenMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APITokenMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.name != nil {
 		fields = append(fields, apitoken.FieldName)
 	}
 	if m.note != nil {
 		fields = append(fields, apitoken.FieldNote)
+	}
+	if m.scope != nil {
+		fields = append(fields, apitoken.FieldScope)
 	}
 	if m.allowed_sources != nil {
 		fields = append(fields, apitoken.FieldAllowedSources)
@@ -497,6 +537,8 @@ func (m *APITokenMutation) Field(name string) (ent.Value, bool) {
 		return m.Name()
 	case apitoken.FieldNote:
 		return m.Note()
+	case apitoken.FieldScope:
+		return m.Scope()
 	case apitoken.FieldAllowedSources:
 		return m.AllowedSources()
 	case apitoken.FieldTokenHash:
@@ -518,6 +560,8 @@ func (m *APITokenMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldName(ctx)
 	case apitoken.FieldNote:
 		return m.OldNote(ctx)
+	case apitoken.FieldScope:
+		return m.OldScope(ctx)
 	case apitoken.FieldAllowedSources:
 		return m.OldAllowedSources(ctx)
 	case apitoken.FieldTokenHash:
@@ -548,6 +592,13 @@ func (m *APITokenMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetNote(v)
+		return nil
+	case apitoken.FieldScope:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScope(v)
 		return nil
 	case apitoken.FieldAllowedSources:
 		v, ok := value.([]string)
@@ -640,6 +691,9 @@ func (m *APITokenMutation) ResetField(name string) error {
 		return nil
 	case apitoken.FieldNote:
 		m.ResetNote()
+		return nil
+	case apitoken.FieldScope:
+		m.ResetScope()
 		return nil
 	case apitoken.FieldAllowedSources:
 		m.ResetAllowedSources()

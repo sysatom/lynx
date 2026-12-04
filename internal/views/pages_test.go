@@ -981,9 +981,12 @@ func TestAuthPage_ShowsCreateControlsWhenEmpty(t *testing.T) {
 	require.Contains(t, html, `<title>Tokens · Lynx</title>`)
 	require.Contains(t, html, `<h1>Tokens</h1>`)
 	require.Contains(t, html, `href="/app/apps">&larr; Back to Apps</a>`)
-	require.Contains(t, html, "Manage ingest API tokens for exporters and agents.")
+	require.Contains(t, html, "Manage ingest and read-only API tokens for exporters, agents, and dashboards.")
 	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/apps">Apps</a>`)
 	require.Contains(t, html, "No API tokens yet")
+	require.Contains(t, html, "Create an ingest token for exporters, or a read-only token for dashboards.")
+	require.Contains(t, html, `id="create-token-scope"`)
+	require.Contains(t, html, ">Read-only</option>")
 	require.Contains(t, html, `onclick="lynxOpenCreateToken()"`)
 	require.Contains(t, html, `id="create-token-dialog"`)
 	require.Contains(t, html, `id="create-token-note"`)
@@ -998,15 +1001,23 @@ func TestAuthPage_ListsTokensWithRevoke(t *testing.T) {
 	require.NoError(t, AuthPage(AuthPageData{
 		CSRFToken: "csrf-token",
 		Tokens: []TokenRow{{
-			ID: "token-id-1", Name: "docker-exporter", Note: "nas-01",
+			ID: "token-id-1", Name: "docker-exporter", Note: "nas-01", Scope: "ingest",
 			AllowedSources: []string{"docker"}, CreatedAt: created,
+		}, {
+			ID: "token-id-2", Name: "homepage", Note: "dashboard", Scope: "read",
+			CreatedAt: created,
 		}},
 	}).Render(context.Background(), &buf))
 	html := buf.String()
 	require.Contains(t, html, "docker-exporter")
 	require.Contains(t, html, "nas-01")
 	require.Contains(t, html, "docker")
+	require.Contains(t, html, ">Ingest<")
+	require.Contains(t, html, ">Read-only<")
+	require.Contains(t, html, "homepage")
 	require.Contains(t, html, `data-token-id="token-id-1"`)
+	require.Contains(t, html, `data-token-scope="read"`)
+	require.Contains(t, html, `data-token-scope="ingest"`)
 	require.Contains(t, html, `onclick="lynxOpenEditToken(this)"`)
 	require.Contains(t, html, `onclick="lynxRevokeToken(this)"`)
 	require.Contains(t, html, ">Revoke</button>")

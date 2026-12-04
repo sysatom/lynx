@@ -22,6 +22,8 @@ type APIToken struct {
 	Name string `json:"name,omitempty"`
 	// Note holds the value of the "note" field.
 	Note string `json:"note,omitempty"`
+	// Scope holds the value of the "scope" field.
+	Scope string `json:"scope,omitempty"`
 	// AllowedSources holds the value of the "allowed_sources" field.
 	AllowedSources []string `json:"allowed_sources,omitempty"`
 	// TokenHash holds the value of the "token_hash" field.
@@ -40,7 +42,7 @@ func (*APIToken) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case apitoken.FieldAllowedSources:
 			values[i] = new([]byte)
-		case apitoken.FieldID, apitoken.FieldName, apitoken.FieldNote, apitoken.FieldTokenHash:
+		case apitoken.FieldID, apitoken.FieldName, apitoken.FieldNote, apitoken.FieldScope, apitoken.FieldTokenHash:
 			values[i] = new(sql.NullString)
 		case apitoken.FieldCreatedAt, apitoken.FieldLastUsedAt:
 			values[i] = new(sql.NullTime)
@@ -76,6 +78,12 @@ func (_m *APIToken) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field note", values[i])
 			} else if value.Valid {
 				_m.Note = value.String
+			}
+		case apitoken.FieldScope:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field scope", values[i])
+			} else if value.Valid {
+				_m.Scope = value.String
 			}
 		case apitoken.FieldAllowedSources:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -145,6 +153,9 @@ func (_m *APIToken) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("note=")
 	builder.WriteString(_m.Note)
+	builder.WriteString(", ")
+	builder.WriteString("scope=")
+	builder.WriteString(_m.Scope)
 	builder.WriteString(", ")
 	builder.WriteString("allowed_sources=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowedSources))

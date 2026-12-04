@@ -11,6 +11,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/pipeline"
@@ -25,18 +26,42 @@ func (a *App) handleMCP(c fiber.Ctx) error {
 	case http.MethodGet, http.MethodDelete:
 		return fiber.NewError(fiber.StatusMethodNotAllowed, "MCP Streamable HTTP requires POST")
 	}
-	handler := mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server {
-		return a.newMCPServer()
+	scope, _ := c.Locals("token_scope").(string)
+	handler := mcpsdk.NewStreamableHTTPHandler(func(r *http.Request) *mcpsdk.Server {
+		reqScope := scope
+		if reqScope == "" {
+			reqScope = mcpTokenScope(r.Context())
+		}
+		return a.newMCPServer(reqScope)
 	}, &mcpsdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
-	return adaptor.HTTPHandler(handler)(c)
+	return adaptor.HTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if scope != "" {
+			r = r.WithContext(context.WithValue(r.Context(), mcpTokenScopeKey{}, scope))
+		}
+		handler.ServeHTTP(w, r)
+	}))(c)
 }
 
-func (a *App) newMCPServer() *mcpsdk.Server {
+type mcpTokenScopeKey struct{}
+
+func mcpTokenScope(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	s, _ := ctx.Value(mcpTokenScopeKey{}).(string)
+	return s
+}
+
+func (a *App) newMCPServer(scope string) *mcpsdk.Server {
+	instructions := "Lynx event hub. Tools list Events, pipelines, pipeline runs, and pipeline dead letters; fetch one Event with its complete RawEvent payload; summarize Events in a time window; dry-run a stored pipeline against a historical RawEvent without side effects; and re-run one named existing pipeline. Pipeline definitions, DLQ retry or delete, tokens, and settings are not available over MCP."
+	if store.IsReadAPIToken(scope) {
+		instructions = "Lynx event hub (read-only token). Tools list Events, pipelines, pipeline runs, and pipeline dead letters; fetch one Event with its complete RawEvent payload; summarize Events in a time window; and dry-run a stored pipeline against a historical RawEvent without side effects. trigger_pipeline and all mutations are denied. Pipeline definitions, DLQ retry or delete, tokens, and settings are not available over MCP."
+	}
 	srv := mcpsdk.NewServer(&mcpsdk.Implementation{
 		Name:    "lynx",
 		Version: "0.1.0",
 	}, &mcpsdk.ServerOptions{
-		Instructions: "Lynx event hub. Tools list Events, pipelines, pipeline runs, and pipeline dead letters; fetch one Event with its complete RawEvent payload; summarize Events in a time window; dry-run a stored pipeline against a historical RawEvent without side effects; and re-run one named existing pipeline. Pipeline definitions, DLQ retry or delete, tokens, and settings are not available over MCP.",
+		Instructions: instructions,
 	})
 	srv.AddTool(&mcpsdk.Tool{
 		Name:        "list_events",
@@ -110,18 +135,20 @@ func (a *App) newMCPServer() *mcpsdk.Server {
 			"required": []string{"name", "raw_event_id"},
 		},
 	}, a.mcpDryRunPipeline)
-	srv.AddTool(&mcpsdk.Tool{
-		Name:        "trigger_pipeline",
-		Description: "Load a RawEvent by id and run one named enabled pipeline. Natural ingest still runs every matching enabled pipeline. This is the only MCP tool that writes; it does not edit pipeline definitions.",
-		InputSchema: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"raw_event_id": map[string]any{"type": "string", "description": "RawEvent id"},
-				"name":         map[string]any{"type": "string", "description": "Pipeline name (also accepted as pipeline or id)"},
+	if !store.IsReadAPIToken(scope) {
+		srv.AddTool(&mcpsdk.Tool{
+			Name:        "trigger_pipeline",
+			Description: "Load a RawEvent by id and run one named enabled pipeline. Natural ingest still runs every matching enabled pipeline. This is the only MCP tool that writes; it does not edit pipeline definitions.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"raw_event_id": map[string]any{"type": "string", "description": "RawEvent id"},
+					"name":         map[string]any{"type": "string", "description": "Pipeline name (also accepted as pipeline or id)"},
+				},
+				"required": []string{"raw_event_id", "name"},
 			},
-			"required": []string{"raw_event_id", "name"},
-		},
-	}, a.mcpTriggerPipelineTool)
+		}, a.mcpTriggerPipelineTool)
+	}
 	return srv
 }
 
@@ -181,6 +208,9 @@ func mcpPipelineName(values ...string) string {
 }
 
 func (a *App) mcpTriggerPipelineTool(ctx context.Context, req *mcpsdk.CallToolRequest) (*mcpsdk.CallToolResult, error) {
+	if store.IsReadAPIToken(mcpTokenScope(ctx)) {
+		return mcpToolError("read-only token cannot trigger pipelines"), nil
+	}
 	var raw []byte
 	if req != nil && req.Params != nil {
 		raw = req.Params.Arguments

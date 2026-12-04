@@ -150,7 +150,7 @@ func (a *App) handleSetup(c fiber.Ctx) error {
 		return err
 	}
 	tid := uuid.NewString()
-	if err := a.store.CreateAPIToken(c.Context(), tid, "bootstrap", "", thash, nil); err != nil {
+	if err := a.store.CreateAPIToken(c.Context(), tid, "bootstrap", "", thash, store.APITokenScopeIngest, nil); err != nil {
 		return err
 	}
 	flog.Module("auth").Info().Str("user_id", user.ID).Str("token_id", tid).Msg("initial setup completed")
@@ -342,8 +342,9 @@ func (a *App) requireSession(c fiber.Ctx) error {
 	return c.Next()
 }
 
-// requireIngestTokenOrSession accepts a panel session cookie or a Bearer ingest API token
-// (for external agents calling MCP).
+// requireIngestTokenOrSession accepts a panel session cookie or a Bearer
+// API token of either scope (for external agents calling MCP). Tool-level
+// rules still deny writes such as trigger_pipeline for read-only tokens.
 func (a *App) requireIngestTokenOrSession(c fiber.Ctx) error {
 	sid := c.Cookies("lynx_session")
 	if sid != "" {
@@ -358,7 +359,15 @@ func (a *App) requireIngestTokenOrSession(c fiber.Ctx) error {
 			return c.Next()
 		}
 	}
-	return a.requireIngestToken(c)
+	tok, err := a.lookupBearerAPIToken(c)
+	if err != nil {
+		return err
+	}
+	bindAPITokenLocals(c, tok)
+	if err := a.enforceAPITokenRateLimit(c, tok.ID); err != nil {
+		return err
+	}
+	return c.Next()
 }
 
 func (a *App) requireSessionHTML(c fiber.Ctx) error {
@@ -391,26 +400,34 @@ func (a *App) handleCreateToken(c fiber.Ctx) error {
 	var body struct {
 		Name           string   `json:"name"`
 		Note           string   `json:"note"`
+		Scope          string   `json:"scope"`
 		AllowedSources []string `json:"allowed_sources"`
 	}
 	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
 	}
+	scope, err := store.NormalizeAPITokenScope(body.Scope)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
 	name, note, sources, err := normalizeTokenMetadata(body.Name, body.Note, body.AllowedSources)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	if store.IsReadAPIToken(scope) {
+		sources = []string{}
 	}
 	plain, hash, err := auth.NewAPIToken()
 	if err != nil {
 		return err
 	}
 	id := uuid.NewString()
-	if err := a.store.CreateAPIToken(c.Context(), id, name, note, hash, sources); err != nil {
+	if err := a.store.CreateAPIToken(c.Context(), id, name, note, hash, scope, sources); err != nil {
 		return err
 	}
-	flog.Module("auth").Info().Str("token_id", id).Str("name", name).Int("allowed_sources", len(sources)).Msg("api token created")
-	a.recordAudit(c, store.AuditEvent{Action: "token.create", TargetType: "token", TargetID: id, TargetName: name})
-	return c.JSON(fiber.Map{"id": id, "token": plain})
+	flog.Module("auth").Info().Str("token_id", id).Str("name", name).Str("scope", scope).Int("allowed_sources", len(sources)).Msg("api token created")
+	a.recordAudit(c, store.AuditEvent{Action: "token.create", TargetType: "token", TargetID: id, TargetName: name, Context: map[string]any{"scope": scope}})
+	return c.JSON(fiber.Map{"id": id, "token": plain, "scope": scope})
 }
 
 func (a *App) handleUpdateToken(c fiber.Ctx) error {

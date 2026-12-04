@@ -17,6 +17,8 @@ const (
 	FieldName = "name"
 	// FieldNote holds the string denoting the note field in the database.
 	FieldNote = "note"
+	// FieldScope holds the string denoting the scope field in the database.
+	FieldScope = "scope"
 	// FieldAllowedSources holds the string denoting the allowed_sources field in the database.
 	FieldAllowedSources = "allowed_sources"
 	// FieldTokenHash holds the string denoting the token_hash field in the database.
@@ -34,6 +36,7 @@ var Columns = []string{
 	FieldID,
 	FieldName,
 	FieldNote,
+	FieldScope,
 	FieldAllowedSources,
 	FieldTokenHash,
 	FieldCreatedAt,
@@ -55,6 +58,10 @@ var (
 	NameValidator func(string) error
 	// DefaultNote holds the default value on creation for the "note" field.
 	DefaultNote string
+	// DefaultScope holds the default value on creation for the "scope" field.
+	DefaultScope string
+	// ScopeValidator is a validator for the "scope" field. It is called by the builders before save.
+	ScopeValidator func(string) error
 	// DefaultAllowedSources holds the default value on creation for the "allowed_sources" field.
 	DefaultAllowedSources []string
 	// TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
@@ -81,6 +88,11 @@ func ByName(opts ...sql.OrderTermOption) OrderOption {
 // ByNote orders the results by the note field.
 func ByNote(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldNote, opts...).ToFunc()
+}
+
+// ByScope orders the results by the scope field.
+func ByScope(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldScope, opts...).ToFunc()
 }
 
 // ByTokenHash orders the results by the token_hash field.

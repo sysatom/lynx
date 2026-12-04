@@ -42,16 +42,22 @@ func init() {
 	apitokenDescNote := apitokenFields[2].Descriptor()
 	// apitoken.DefaultNote holds the default value on creation for the note field.
 	apitoken.DefaultNote = apitokenDescNote.Default.(string)
+	// apitokenDescScope is the schema descriptor for scope field.
+	apitokenDescScope := apitokenFields[3].Descriptor()
+	// apitoken.DefaultScope holds the default value on creation for the scope field.
+	apitoken.DefaultScope = apitokenDescScope.Default.(string)
+	// apitoken.ScopeValidator is a validator for the "scope" field. It is called by the builders before save.
+	apitoken.ScopeValidator = apitokenDescScope.Validators[0].(func(string) error)
 	// apitokenDescAllowedSources is the schema descriptor for allowed_sources field.
-	apitokenDescAllowedSources := apitokenFields[3].Descriptor()
+	apitokenDescAllowedSources := apitokenFields[4].Descriptor()
 	// apitoken.DefaultAllowedSources holds the default value on creation for the allowed_sources field.
 	apitoken.DefaultAllowedSources = apitokenDescAllowedSources.Default.([]string)
 	// apitokenDescTokenHash is the schema descriptor for token_hash field.
-	apitokenDescTokenHash := apitokenFields[4].Descriptor()
+	apitokenDescTokenHash := apitokenFields[5].Descriptor()
 	// apitoken.TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
 	apitoken.TokenHashValidator = apitokenDescTokenHash.Validators[0].(func(string) error)
 	// apitokenDescCreatedAt is the schema descriptor for created_at field.
-	apitokenDescCreatedAt := apitokenFields[5].Descriptor()
+	apitokenDescCreatedAt := apitokenFields[6].Descriptor()
 	// apitoken.DefaultCreatedAt holds the default value on creation for the created_at field.
 	apitoken.DefaultCreatedAt = apitokenDescCreatedAt.Default.(func() time.Time)
 	// apitokenDescID is the schema descriptor for id field.

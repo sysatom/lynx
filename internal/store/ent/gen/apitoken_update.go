@@ -57,6 +57,20 @@ func (_u *APITokenUpdate) SetNillableNote(v *string) *APITokenUpdate {
 	return _u
 }
 
+// SetScope sets the "scope" field.
+func (_u *APITokenUpdate) SetScope(v string) *APITokenUpdate {
+	_u.mutation.SetScope(v)
+	return _u
+}
+
+// SetNillableScope sets the "scope" field if the given value is not nil.
+func (_u *APITokenUpdate) SetNillableScope(v *string) *APITokenUpdate {
+	if v != nil {
+		_u.SetScope(*v)
+	}
+	return _u
+}
+
 // SetAllowedSources sets the "allowed_sources" field.
 func (_u *APITokenUpdate) SetAllowedSources(v []string) *APITokenUpdate {
 	_u.mutation.SetAllowedSources(v)
@@ -142,6 +156,11 @@ func (_u *APITokenUpdate) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`gen: validator failed for field "APIToken.name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Scope(); ok {
+		if err := apitoken.ScopeValidator(v); err != nil {
+			return &ValidationError{Name: "scope", err: fmt.Errorf(`gen: validator failed for field "APIToken.scope": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.TokenHash(); ok {
 		if err := apitoken.TokenHashValidator(v); err != nil {
 			return &ValidationError{Name: "token_hash", err: fmt.Errorf(`gen: validator failed for field "APIToken.token_hash": %w`, err)}
@@ -167,6 +186,9 @@ func (_u *APITokenUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Note(); ok {
 		_spec.SetField(apitoken.FieldNote, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Scope(); ok {
+		_spec.SetField(apitoken.FieldScope, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.AllowedSources(); ok {
 		_spec.SetField(apitoken.FieldAllowedSources, field.TypeJSON, value)
@@ -229,6 +251,20 @@ func (_u *APITokenUpdateOne) SetNote(v string) *APITokenUpdateOne {
 func (_u *APITokenUpdateOne) SetNillableNote(v *string) *APITokenUpdateOne {
 	if v != nil {
 		_u.SetNote(*v)
+	}
+	return _u
+}
+
+// SetScope sets the "scope" field.
+func (_u *APITokenUpdateOne) SetScope(v string) *APITokenUpdateOne {
+	_u.mutation.SetScope(v)
+	return _u
+}
+
+// SetNillableScope sets the "scope" field if the given value is not nil.
+func (_u *APITokenUpdateOne) SetNillableScope(v *string) *APITokenUpdateOne {
+	if v != nil {
+		_u.SetScope(*v)
 	}
 	return _u
 }
@@ -331,6 +367,11 @@ func (_u *APITokenUpdateOne) check() error {
 			return &ValidationError{Name: "name", err: fmt.Errorf(`gen: validator failed for field "APIToken.name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Scope(); ok {
+		if err := apitoken.ScopeValidator(v); err != nil {
+			return &ValidationError{Name: "scope", err: fmt.Errorf(`gen: validator failed for field "APIToken.scope": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.TokenHash(); ok {
 		if err := apitoken.TokenHashValidator(v); err != nil {
 			return &ValidationError{Name: "token_hash", err: fmt.Errorf(`gen: validator failed for field "APIToken.token_hash": %w`, err)}
@@ -373,6 +414,9 @@ func (_u *APITokenUpdateOne) sqlSave(ctx context.Context) (_node *APIToken, err 
 	}
 	if value, ok := _u.mutation.Note(); ok {
 		_spec.SetField(apitoken.FieldNote, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Scope(); ok {
+		_spec.SetField(apitoken.FieldScope, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.AllowedSources(); ok {
 		_spec.SetField(apitoken.FieldAllowedSources, field.TypeJSON, value)

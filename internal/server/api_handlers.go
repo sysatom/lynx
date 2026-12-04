@@ -3,10 +3,12 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
 	"errors"
+	"net/http"
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
@@ -17,18 +19,63 @@ import (
 	"github.com/sysatom/lynx/pkg/pipeline"
 )
 
+const listEventsAPIMax = 50
+
+func parseListEventsAPIQuery(limitRaw, severityRaw string) (int, event.Severity, error) {
+	limit := listEventsAPIMax
+	if raw := strings.TrimSpace(limitRaw); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			return 0, "", fiber.NewError(fiber.StatusBadRequest, "limit must be a positive integer")
+		}
+		if n > listEventsAPIMax {
+			n = listEventsAPIMax
+		}
+		limit = n
+	}
+	var sev event.Severity
+	if raw := strings.TrimSpace(severityRaw); raw != "" {
+		switch event.Severity(strings.ToLower(raw)) {
+		case event.SeverityInfo, event.SeverityWarning, event.SeverityError, event.SeverityCritical:
+			sev = event.Severity(strings.ToLower(raw))
+		default:
+			return 0, "", fiber.NewError(fiber.StatusBadRequest, "invalid severity")
+		}
+	}
+	return limit, sev, nil
+}
+
 func (a *App) handleListEventsAPI(c fiber.Ctx) error {
+	limit, sev, err := parseListEventsAPIQuery(c.Query("limit"), c.Query("severity"))
+	if err != nil {
+		return err
+	}
 	until := time.Now().UTC()
 	since := until.AddDate(0, 0, -a.cfg.Panel.DefaultDays)
 	items, err := a.store.ListEvents(c.Context(), event.ListEventsQuery{
-		Since: since,
-		Until: until,
-		Limit: 50,
+		Since:    since,
+		Until:    until,
+		Severity: sev,
+		Limit:    limit,
 	})
 	if err != nil {
 		return err
 	}
 	return c.JSON(fiber.Map{"events": items})
+}
+
+// handlePipelineDLQDepthAPI returns the current pipeline DLQ depth.
+// Session and read-only tokens may call it; mutations stay on the
+// session+CSRF routes under /pipeline-dlq/*.
+func (a *App) handlePipelineDLQDepthAPI(c fiber.Ctx) error {
+	if a.outbox == nil {
+		return fiber.NewError(http.StatusServiceUnavailable, "outbox unavailable")
+	}
+	depth, err := a.outbox.DLQDepth(c.Context())
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"depth": depth})
 }
 
 func (a *App) handleMarkRead(c fiber.Ctx) error {

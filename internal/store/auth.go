@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -92,19 +93,60 @@ func (s *Store) DeleteSession(ctx context.Context, id string) error {
 	return err
 }
 
-// CreateAPIToken stores a hashed token and optional metadata.
-func (s *Store) CreateAPIToken(ctx context.Context, id, name, note, hash string, allowedSources []string) error {
+// API token scopes. A token has exactly one scope.
+const (
+	APITokenScopeIngest = "ingest"
+	APITokenScopeRead   = "read"
+)
+
+// NormalizeAPITokenScope maps a user or stored value to ingest or read.
+// Empty input is ingest so existing rows and omitted create fields stay ingest.
+func NormalizeAPITokenScope(raw string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", APITokenScopeIngest:
+		return APITokenScopeIngest, nil
+	case APITokenScopeRead, "read-only", "readonly":
+		return APITokenScopeRead, nil
+	default:
+		return "", errors.New("scope must be ingest or read")
+	}
+}
+
+// IsIngestAPIToken reports whether scope is ingest (including empty/default).
+func IsIngestAPIToken(scope string) bool {
+	n, err := NormalizeAPITokenScope(scope)
+	return err == nil && n == APITokenScopeIngest
+}
+
+// IsReadAPIToken reports whether scope is a read-only token.
+func IsReadAPIToken(scope string) bool {
+	n, err := NormalizeAPITokenScope(scope)
+	return err == nil && n == APITokenScopeRead
+}
+
+// CreateAPIToken stores a hashed token, its scope, and optional metadata.
+// Read-only tokens never persist a source allowlist.
+func (s *Store) CreateAPIToken(ctx context.Context, id, name, note, hash, scope string, allowedSources []string) error {
+	scope, err := NormalizeAPITokenScope(scope)
+	if err != nil {
+		return err
+	}
+	if IsReadAPIToken(scope) {
+		allowedSources = nil
+	}
 	return s.client.APIToken.Create().
 		SetID(id).
 		SetName(name).
 		SetNote(note).
+		SetScope(scope).
 		SetAllowedSources(normalizeTokenSources(allowedSources)).
 		SetTokenHash(hash).
 		Exec(ctx)
 }
 
 // LookupAPIToken finds a token by hash. It does not update last_used_at;
-// call TouchAPITokenLastUsed after a successful ingest.
+// call TouchAPITokenLastUsed after a successful ingest or a successful
+// read HTTP API request.
 func (s *Store) LookupAPIToken(ctx context.Context, hash string) (*APITokenMeta, error) {
 	row, err := s.client.APIToken.Query().Where(apitoken.TokenHashEQ(hash)).Only(ctx)
 	if err != nil {
@@ -121,8 +163,9 @@ func (s *Store) LookupAPIToken(ctx context.Context, hash string) (*APITokenMeta,
 // so a chatty exporter does not update the row on every request.
 const apiTokenLastUsedMinInterval = time.Minute
 
-// TouchAPITokenLastUsed records that the token was used to ingest events.
-// Writes are debounced to at most once per apiTokenLastUsedMinInterval.
+// TouchAPITokenLastUsed records that the token was used to ingest events
+// or to call a successful read HTTP API. Writes are debounced to at most
+// once per apiTokenLastUsedMinInterval. MCP tool calls must not call this.
 func (s *Store) TouchAPITokenLastUsed(ctx context.Context, id string) error {
 	if id == "" {
 		return nil
@@ -145,12 +188,13 @@ func (s *Store) TouchAPITokenLastUsed(ctx context.Context, id string) error {
 
 // APITokenMeta is safe token metadata (no hash, no secret).
 type APITokenMeta struct {
-	ID             string
-	Name           string
-	Note           string
-	AllowedSources []string
-	CreatedAt      time.Time
-	LastUsedAt     *time.Time
+	ID             string     `json:"id"`
+	Name           string     `json:"name"`
+	Note           string     `json:"note"`
+	Scope          string     `json:"scope"`
+	AllowedSources []string   `json:"allowed_sources"`
+	CreatedAt      time.Time  `json:"created_at"`
+	LastUsedAt     *time.Time `json:"last_used_at,omitempty"`
 }
 
 func tokenMeta(r *gen.APIToken) APITokenMeta {
@@ -158,8 +202,12 @@ func tokenMeta(r *gen.APIToken) APITokenMeta {
 	if sources == nil {
 		sources = []string{}
 	}
+	scope, err := NormalizeAPITokenScope(r.Scope)
+	if err != nil {
+		scope = APITokenScopeIngest
+	}
 	return APITokenMeta{
-		ID: r.ID, Name: r.Name, Note: r.Note, AllowedSources: sources,
+		ID: r.ID, Name: r.Name, Note: r.Note, Scope: scope, AllowedSources: sources,
 		CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt,
 	}
 }
@@ -178,7 +226,18 @@ func (s *Store) ListAPITokens(ctx context.Context) ([]APITokenMeta, error) {
 }
 
 // UpdateAPIToken updates editable metadata (name, note, source allowlist).
+// Scope cannot be changed. Source allowlists on read-only tokens are cleared.
 func (s *Store) UpdateAPIToken(ctx context.Context, id, name, note string, allowedSources []string) (bool, error) {
+	row, err := s.client.APIToken.Get(ctx, id)
+	if err != nil {
+		if gen.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	if IsReadAPIToken(row.Scope) {
+		allowedSources = nil
+	}
 	n, err := s.client.APIToken.Update().
 		Where(apitoken.IDEQ(id)).
 		SetName(name).

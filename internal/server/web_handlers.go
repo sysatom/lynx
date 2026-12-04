@@ -405,7 +405,7 @@ func (a *App) handleAuthPage(c fiber.Ctx) error {
 	rows := make([]views.TokenRow, 0, len(tokens))
 	for _, t := range tokens {
 		rows = append(rows, views.TokenRow{
-			ID: t.ID, Name: t.Name, Note: t.Note, AllowedSources: t.AllowedSources,
+			ID: t.ID, Name: t.Name, Note: t.Note, Scope: t.Scope, AllowedSources: t.AllowedSources,
 			CreatedAt: t.CreatedAt, LastUsedAt: t.LastUsedAt,
 		})
 	}

@@ -14,6 +14,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "name", Type: field.TypeString},
 		{Name: "note", Type: field.TypeString, Default: ""},
+		{Name: "scope", Type: field.TypeString, Default: "ingest"},
 		{Name: "allowed_sources", Type: field.TypeJSON},
 		{Name: "token_hash", Type: field.TypeString, Unique: true},
 		{Name: "created_at", Type: field.TypeTime},

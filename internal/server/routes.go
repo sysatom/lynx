@@ -22,9 +22,10 @@ func (a *App) routes() {
 	api.Patch("/tokens/:id", a.requireSession, a.requireCSRF, a.handleUpdateToken)
 	api.Delete("/tokens/:id", a.requireSession, a.requireCSRF, a.handleDeleteToken)
 
-	api.Get("/events", a.requireSession, a.handleListEventsAPI)
+	api.Get("/events", a.requireSessionOrReadToken, a.touchReadTokenLastUsed, a.handleListEventsAPI)
 	api.Post("/events/:id/read", a.requireSession, a.requireCSRF, a.handleMarkRead)
-	api.Get("/stats", a.requireSession, a.handleStatsAPI)
+	api.Get("/stats", a.requireSessionOrReadToken, a.touchReadTokenLastUsed, a.handleStatsAPI)
+	api.Get("/pipeline-dlq", a.requireSessionOrReadToken, a.touchReadTokenLastUsed, a.handlePipelineDLQDepthAPI)
 	api.Get("/pipelines", a.requireSession, a.handleListPipelinesAPI)
 	api.Post("/pipelines", a.requireSession, a.requireCSRF, a.handleSavePipelineAPI)
 	api.Post("/pipelines/create", a.requireSession, a.requireCSRF, a.handleCreatePipelineAPI)

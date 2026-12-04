@@ -478,6 +478,34 @@ async function lynxTokenRequest(url, options) {
   return data;
 }
 
+function lynxTokenIsRead(scope) {
+  const value = String(scope || '').trim().toLowerCase();
+  return value === 'read' || value === 'read-only' || value === 'readonly';
+}
+
+function lynxTokenScopeLabel(scope) {
+  return lynxTokenIsRead(scope) ? 'Read-only' : 'Ingest';
+}
+
+function lynxSyncCreateTokenKind() {
+  const scopeEl = document.getElementById('create-token-scope');
+  const block = document.getElementById('create-token-sources-block');
+  const isRead = scopeEl && lynxTokenIsRead(scopeEl.value);
+  if (block) {
+    block.hidden = !!isRead;
+  }
+  if (isRead) {
+    const limit = document.getElementById('create-token-limit-sources');
+    const fields = document.getElementById('create-token-sources-fields');
+    if (limit) {
+      limit.checked = false;
+    }
+    if (fields) {
+      fields.hidden = true;
+    }
+  }
+}
+
 function lynxParseTokenSources(raw, limitEnabled) {
   if (!limitEnabled) {
     return [];
@@ -495,6 +523,11 @@ function lynxOpenCreateToken() {
   errorBox.hidden = true;
   errorBox.textContent = '';
   document.getElementById('create-token-form').reset();
+  const scopeEl = document.getElementById('create-token-scope');
+  if (scopeEl) {
+    scopeEl.value = 'ingest';
+  }
+  lynxSyncCreateTokenKind();
   const sourceFields = document.getElementById('create-token-sources-fields');
   if (sourceFields) {
     sourceFields.hidden = true;
@@ -521,10 +554,14 @@ async function lynxCreateToken(event) {
     return false;
   }
   const note = document.getElementById('create-token-note').value.trim();
-  const allowedSources = lynxParseTokenSources(
-    document.getElementById('create-token-sources').value,
-    document.getElementById('create-token-limit-sources').checked,
-  );
+  const scopeEl = document.getElementById('create-token-scope');
+  const scope = scopeEl ? scopeEl.value : 'ingest';
+  const allowedSources = lynxTokenIsRead(scope)
+    ? []
+    : lynxParseTokenSources(
+        document.getElementById('create-token-sources').value,
+        document.getElementById('create-token-limit-sources').checked,
+      );
   submit.disabled = true;
   submit.textContent = 'Creating...';
   let data;
@@ -532,7 +569,7 @@ async function lynxCreateToken(event) {
     data = await lynxTokenRequest('/api/v1/tokens', {
       method: 'POST',
       headers: lynxCSRFHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ name, note, allowed_sources: allowedSources }),
+      body: JSON.stringify({ name, note, scope, allowed_sources: allowedSources }),
     });
   } catch (err) {
     submit.disabled = false;
@@ -549,6 +586,10 @@ async function lynxCreateToken(event) {
   const hint = document.getElementById('created-token-name');
   hint.textContent = 'Name: ' + name;
   hint.hidden = false;
+  const kindLabel = document.getElementById('created-token-kind-label');
+  if (kindLabel) {
+    kindLabel.textContent = lynxTokenIsRead(data.scope || scope) ? 'Read-only token' : 'Ingest token';
+  }
   lynxShowDialog(document.getElementById('created-token-dialog'));
   return false;
 }
@@ -587,7 +628,16 @@ function lynxOpenEditToken(btn) {
   document.getElementById('edit-token-note').value = btn.dataset.tokenNote || '';
   const sources = btn.dataset.tokenSources || '';
   document.getElementById('edit-token-sources').value = sources;
-  const limit = sources.trim().length > 0;
+  const isRead = lynxTokenIsRead(btn.dataset.tokenScope);
+  const kind = document.getElementById('edit-token-kind');
+  if (kind) {
+    kind.textContent = lynxTokenScopeLabel(btn.dataset.tokenScope);
+  }
+  const sourceBlock = document.getElementById('edit-token-sources-block');
+  if (sourceBlock) {
+    sourceBlock.hidden = isRead;
+  }
+  const limit = !isRead && sources.trim().length > 0;
   document.getElementById('edit-token-limit-sources').checked = limit;
   document.getElementById('edit-token-sources-fields').hidden = !limit;
   submit.disabled = false;
@@ -608,10 +658,14 @@ async function lynxSaveToken(event) {
     return false;
   }
   const note = document.getElementById('edit-token-note').value.trim();
-  const allowedSources = lynxParseTokenSources(
-    document.getElementById('edit-token-sources').value,
-    document.getElementById('edit-token-limit-sources').checked,
-  );
+  const editKind = document.getElementById('edit-token-kind');
+  const isRead = !!(editKind && editKind.textContent === 'Read-only');
+  const allowedSources = isRead
+    ? []
+    : lynxParseTokenSources(
+        document.getElementById('edit-token-sources').value,
+        document.getElementById('edit-token-limit-sources').checked,
+      );
   submit.disabled = true;
   submit.textContent = 'Saving...';
   try {
@@ -639,7 +693,7 @@ async function lynxRevokeToken(btn) {
     !window.confirm(
       'Revoke token "' +
         name +
-        '"? This cannot be undone. Exporters using it will stop working.',
+        '"? This cannot be undone. Clients using it will stop working.',
     )
   ) {
     return;

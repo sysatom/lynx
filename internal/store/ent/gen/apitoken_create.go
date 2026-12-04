@@ -43,6 +43,20 @@ func (_c *APITokenCreate) SetNillableNote(v *string) *APITokenCreate {
 	return _c
 }
 
+// SetScope sets the "scope" field.
+func (_c *APITokenCreate) SetScope(v string) *APITokenCreate {
+	_c.mutation.SetScope(v)
+	return _c
+}
+
+// SetNillableScope sets the "scope" field if the given value is not nil.
+func (_c *APITokenCreate) SetNillableScope(v *string) *APITokenCreate {
+	if v != nil {
+		_c.SetScope(*v)
+	}
+	return _c
+}
+
 // SetAllowedSources sets the "allowed_sources" field.
 func (_c *APITokenCreate) SetAllowedSources(v []string) *APITokenCreate {
 	_c.mutation.SetAllowedSources(v)
@@ -128,6 +142,10 @@ func (_c *APITokenCreate) defaults() {
 		v := apitoken.DefaultNote
 		_c.mutation.SetNote(v)
 	}
+	if _, ok := _c.mutation.Scope(); !ok {
+		v := apitoken.DefaultScope
+		_c.mutation.SetScope(v)
+	}
 	if _, ok := _c.mutation.AllowedSources(); !ok {
 		v := apitoken.DefaultAllowedSources
 		_c.mutation.SetAllowedSources(v)
@@ -150,6 +168,14 @@ func (_c *APITokenCreate) check() error {
 	}
 	if _, ok := _c.mutation.Note(); !ok {
 		return &ValidationError{Name: "note", err: errors.New(`gen: missing required field "APIToken.note"`)}
+	}
+	if _, ok := _c.mutation.Scope(); !ok {
+		return &ValidationError{Name: "scope", err: errors.New(`gen: missing required field "APIToken.scope"`)}
+	}
+	if v, ok := _c.mutation.Scope(); ok {
+		if err := apitoken.ScopeValidator(v); err != nil {
+			return &ValidationError{Name: "scope", err: fmt.Errorf(`gen: validator failed for field "APIToken.scope": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.AllowedSources(); !ok {
 		return &ValidationError{Name: "allowed_sources", err: errors.New(`gen: missing required field "APIToken.allowed_sources"`)}
@@ -213,6 +239,10 @@ func (_c *APITokenCreate) createSpec() (*APIToken, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Note(); ok {
 		_spec.SetField(apitoken.FieldNote, field.TypeString, value)
 		_node.Note = value
+	}
+	if value, ok := _c.mutation.Scope(); ok {
+		_spec.SetField(apitoken.FieldScope, field.TypeString, value)
+		_node.Scope = value
 	}
 	if value, ok := _c.mutation.AllowedSources(); ok {
 		_spec.SetField(apitoken.FieldAllowedSources, field.TypeJSON, value)
@@ -303,6 +333,18 @@ func (u *APITokenUpsert) SetNote(v string) *APITokenUpsert {
 // UpdateNote sets the "note" field to the value that was provided on create.
 func (u *APITokenUpsert) UpdateNote() *APITokenUpsert {
 	u.SetExcluded(apitoken.FieldNote)
+	return u
+}
+
+// SetScope sets the "scope" field.
+func (u *APITokenUpsert) SetScope(v string) *APITokenUpsert {
+	u.Set(apitoken.FieldScope, v)
+	return u
+}
+
+// UpdateScope sets the "scope" field to the value that was provided on create.
+func (u *APITokenUpsert) UpdateScope() *APITokenUpsert {
+	u.SetExcluded(apitoken.FieldScope)
 	return u
 }
 
@@ -424,6 +466,20 @@ func (u *APITokenUpsertOne) SetNote(v string) *APITokenUpsertOne {
 func (u *APITokenUpsertOne) UpdateNote() *APITokenUpsertOne {
 	return u.Update(func(s *APITokenUpsert) {
 		s.UpdateNote()
+	})
+}
+
+// SetScope sets the "scope" field.
+func (u *APITokenUpsertOne) SetScope(v string) *APITokenUpsertOne {
+	return u.Update(func(s *APITokenUpsert) {
+		s.SetScope(v)
+	})
+}
+
+// UpdateScope sets the "scope" field to the value that was provided on create.
+func (u *APITokenUpsertOne) UpdateScope() *APITokenUpsertOne {
+	return u.Update(func(s *APITokenUpsert) {
+		s.UpdateScope()
 	})
 }
 
@@ -719,6 +775,20 @@ func (u *APITokenUpsertBulk) SetNote(v string) *APITokenUpsertBulk {
 func (u *APITokenUpsertBulk) UpdateNote() *APITokenUpsertBulk {
 	return u.Update(func(s *APITokenUpsert) {
 		s.UpdateNote()
+	})
+}
+
+// SetScope sets the "scope" field.
+func (u *APITokenUpsertBulk) SetScope(v string) *APITokenUpsertBulk {
+	return u.Update(func(s *APITokenUpsert) {
+		s.SetScope(v)
+	})
+}
+
+// UpdateScope sets the "scope" field to the value that was provided on create.
+func (u *APITokenUpsertBulk) UpdateScope() *APITokenUpsertBulk {
+	return u.Update(func(s *APITokenUpsert) {
+		s.UpdateScope()
 	})
 }
 

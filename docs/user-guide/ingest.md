@@ -1,30 +1,81 @@
 # Ingest and tokens
 
 Ingest is the authenticated write path into RawEvent. The panel sign-in
-session is separate; exporters and agents use ingest API tokens.
+session is separate. Exporters and agents use ingest API tokens.
+Dashboards and status-page scripts should use a read-only token, not
+the panel session.
 
 ## Issue and revoke tokens
 
 After setup, open **Tokens** to list tokens, create a named token, and
-revoke one. The plaintext secret is shown only at creation; copy it then.
-A revoked token immediately stops working for ingest and MCP. The
-secret is never shown again, and last-used logs only record the token
-id.
+revoke one. Choose a kind when you create the token: **Ingest** or
+**Read-only**. Kind is fixed at issue time; a token has one scope, not
+both. The plaintext secret is shown only at creation; copy it then. A
+revoked token immediately stops working for ingest, read APIs, and MCP.
+The secret is never shown again, and last-used logs and the audit log
+only record the token id (and the scope on create).
 
 Give each token a short name and, if helpful, a note (for example a
-hostname) so you can tell machines apart. You can edit the name, note,
-and source allowlist later; the secret does not change. **Last used**
-updates when the token successfully ingests events, at most once a
-minute. MCP calls that only use the token for tools do not update it.
+hostname) so you can tell machines apart. You can edit the name and
+note later; the secret and kind do not change. For ingest tokens you
+can also edit the source allowlist. **Last used** updates when an
+ingest token successfully ingests events, or when a read-only token
+successfully calls a read HTTP API, at most once a minute. MCP calls
+that only use the token for tools do not update it.
 
-An optional source allowlist restricts which RawEvent `source` values
-that token may ingest. An empty list allows every source. If any item
-in a batch is not allowed, the whole request is rejected with HTTP 403
-and nothing is written. Use this when a retired edge node should lose
-access without revoking tokens for other sources, or revoke the token
-outright.
+An optional source allowlist on an *ingest* token restricts which
+RawEvent `source` values that token may ingest. An empty list allows
+every source. If any item in a batch is not allowed, the whole request
+is rejected with HTTP 403 and nothing is written. Use this when a
+retired edge node should lose access without revoking tokens for other
+sources, or revoke the token outright. Source allowlists do not apply
+to read-only tokens.
 
-The bootstrap token from `/app/setup` is one of these tokens.
+The bootstrap token from `/app/setup` is an ingest token.
+
+## Read-only tokens
+
+A read-only token is for Homelab dashboards (Homepage, a Raycast
+plugin, or a status-page script) that need recent events or the
+pipeline DLQ depth. Send it as a Bearer token:
+
+```bash
+# Latest 5 events (optional severity=info|warning|error|critical)
+curl -H "Authorization: Bearer $TOKEN"   "http://127.0.0.1:6123/api/v1/events?limit=5"
+
+curl -H "Authorization: Bearer $TOKEN"   "http://127.0.0.1:6123/api/v1/stats"
+
+# Pipeline dead-letter depth
+curl -H "Authorization: Bearer $TOKEN"   "http://127.0.0.1:6123/api/v1/pipeline-dlq"
+```
+
+Replace `http://127.0.0.1:6123` with your LAN URL. The list window is
+still `panel.default_days`. `limit` defaults to 50 and is capped at 50.
+Read HTTP APIs use the same per-token rate limit as ingest
+(`ingest.rate_per_minute`).
+
+Allowed HTTP methods for a read-only token:
+
+- `GET /api/v1/events`
+- `GET /api/v1/stats`
+- `GET /api/v1/pipeline-dlq` (`{"depth": N}`)
+
+Denied (HTTP 401 or 403): ingest POST, webhook ingest, pipeline
+create/update/delete/pause, HTTP pipeline trigger if any, DLQ
+retry/delete, token issue/revoke/patch, notify channel mutations,
+settings, audit mutations, session/TOTP, mark-as-read, and every
+`/app/*` HTML page. A read-only token is not a session cookie and does
+not bypass TOTP.
+
+Ingest tokens keep working for ingest and MCP, including
+`trigger_pipeline`. They do **not** gain access to the read HTTP APIs
+above. A read-only token cannot ingest. Hook alternate credentials
+(`X-Lynx-Token` and `?token=`) stay on the ingest webhook path only;
+read HTTP APIs use `Authorization: Bearer`.
+
+`/healthz` and `/readyz` stay unauthenticated and do not include DLQ
+depth. `/metrics` stays on `metrics.token` when that is set, and is
+not accepted as a personal read-only or ingest token.
 
 ## Ingest API
 
@@ -197,9 +248,10 @@ including the Docker events exporter, is documented in
 ## MCP
 
 If `mcp.enabled` is true in `lynx.yaml`, Streamable HTTP MCP is served
-at `POST /mcp`. Auth is an ingest token or a panel session. MCP tool
-calls do not update token last-used time; that still happens only after
-a successful ingest.
+at `POST /mcp`. Auth is a panel session, an ingest token, or a
+read-only token. MCP tool calls do not update token last-used time;
+that still happens only after a successful ingest or a successful read
+HTTP API call.
 
 The server exposes these tools:
 
@@ -246,6 +298,17 @@ The server exposes these tools:
   pipeline, or a trigger type that does not match the RawEvent, is a
   tool error. Natural ingest still runs every matching enabled
   pipeline. This does not create or edit pipeline definitions.
+  Ingest tokens and panel sessions may call it. Read-only tokens
+  cannot: the tool is omitted from `tools/list` and a call is
+  denied.
+
+MCP allow list for a read-only token: `list_events`, `get_event`,
+`list_pipelines`, `list_pipeline_runs`, `list_dlq_entries`,
+`summarize_events`, and `dry_run_pipeline` (try-run with live
+delivery off; no `pipeline_runs`, DLQ, notify, or HTTP side effects,
+and no config writes). Denied: `trigger_pipeline` and every mutation
+(pipeline create/update/delete/pause, DLQ retry or delete, tokens,
+settings, event mutation).
 
 Pipeline create/update/delete, pause, DLQ retry or delete, event
 mutation, tokens, and settings are not available over MCP.
