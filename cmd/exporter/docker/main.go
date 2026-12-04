@@ -55,7 +55,11 @@ func newClient() (*exporter.Client, error) {
 	if token == "" {
 		return nil, errors.New("LYNX_TOKEN is required")
 	}
-	return exporter.NewClient(env("LYNX_URL", "http://127.0.0.1:6123"), token), nil
+	baseURL := env("LYNX_URL", "http://127.0.0.1:6123")
+	flog.InfoFields("lynx-exporter-docker starting", map[string]any{
+		"lynx_url": baseURL,
+	})
+	return exporter.NewClient(baseURL, token), nil
 }
 
 func runExporter(lc fx.Lifecycle, cli *exporter.Client, shutdowner fx.Shutdowner) {
@@ -82,6 +86,7 @@ func runExporter(lc fx.Lifecycle, cli *exporter.Client, shutdowner fx.Shutdowner
 			return nil
 		},
 		OnStop: func(context.Context) error {
+			flog.Info("lynx-exporter-docker shutting down")
 			stopping.Store(true)
 			cancel()
 			return nil
@@ -91,6 +96,7 @@ func runExporter(lc fx.Lifecycle, cli *exporter.Client, shutdowner fx.Shutdowner
 
 func run(ctx context.Context, cli *exporter.Client) error {
 	if os.Getenv("LYNX_DOCKER_STDIN") == "1" {
+		flog.Info("LYNX_DOCKER_STDIN=1; using stdin JSON lines")
 		if err := runStdin(ctx, cli); err != nil {
 			return fmt.Errorf("stdin: %w", err)
 		}
@@ -116,6 +122,7 @@ func runStdin(ctx context.Context, cli *exporter.Client) error {
 	for sc.Scan() {
 		select {
 		case <-ctx.Done():
+			flog.Info("lynx-exporter-docker stdin stopped")
 			return nil
 		default:
 		}
@@ -129,10 +136,22 @@ func runStdin(ctx context.Context, cli *exporter.Client) error {
 			continue
 		}
 		if err := ingestDocker(ctx, cli, msg); err != nil {
-			flog.ErrFields(err, "ingest docker event", nil)
+			flog.ErrFields(err, "ingest docker event", map[string]any{
+				"action": msg.Action,
+				"status": msg.Status,
+				"id":     msg.Actor.ID,
+			})
 		}
 	}
-	return sc.Err()
+	if err := sc.Err(); err != nil {
+		if ctx.Err() != nil {
+			flog.Info("lynx-exporter-docker stdin stopped")
+			return nil
+		}
+		return err
+	}
+	flog.Info("lynx-exporter-docker stdin closed")
+	return nil
 }
 
 func ingestDocker(ctx context.Context, cli *exporter.Client, msg dockerEvent) error {
@@ -144,6 +163,16 @@ func ingestDocker(ctx context.Context, cli *exporter.Client, msg dockerEvent) er
 	id := msg.Actor.ID
 	if id == "" {
 		id = msg.ID
+	}
+	eventType, ok := dockerEventType(action)
+	if !ok {
+		// Actions outside the finite mapped set are not ingested.
+		flog.DebugFields("skip unmapped docker action", map[string]any{
+			"action": action,
+			"name":   name,
+			"id":     id,
+		})
+		return nil
 	}
 	payload, err := sonic.Marshal(map[string]any{
 		"Action": action,
@@ -158,21 +187,30 @@ func ingestDocker(ctx context.Context, cli *exporter.Client, msg dockerEvent) er
 	if ts == 0 {
 		ts = msg.Time * int64(time.Second)
 	}
-	eventType, ok := dockerEventType(action)
-	if !ok {
-		// Actions outside the finite mapped set are not ingested.
-		return nil
-	}
 	occurred := time.Unix(0, ts).UTC()
 	ext := fmt.Sprintf("%s:%s:%d", id, action, ts)
-	_, err = cli.Ingest(ctx, event.IngestItem{
+	results, err := cli.Ingest(ctx, event.IngestItem{
 		Source:     "docker",
 		ExternalID: ext,
 		Type:       eventType,
 		Payload:    payload,
 		OccurredAt: &occurred,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	fields := map[string]any{
+		"action": action,
+		"name":   name,
+		"id":     id,
+		"type":   eventType,
+	}
+	if len(results) > 0 {
+		fields["created"] = results[0].Created
+		fields["raw_event_id"] = results[0].RawEventID
+	}
+	flog.InfoFields("ingested docker event", fields)
+	return nil
 }
 
 // dockerEventType maps a Docker action to a three-segment event type

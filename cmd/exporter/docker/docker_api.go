@@ -25,6 +25,7 @@ func streamDockerAPI(ctx context.Context, cli *exporter.Client) error {
 	if host == "" {
 		host = defaultDockerHost()
 	}
+	flog.DebugFields("connecting to Docker Engine", map[string]any{"host": host})
 	httpCli, err := dockerHTTPClient(host)
 	if err != nil {
 		return err
@@ -34,6 +35,7 @@ func streamDockerAPI(ctx context.Context, cli *exporter.Client) error {
 	if err := dockerPing(ctx, rc); err != nil {
 		return err
 	}
+	flog.DebugFields("docker engine reachable", map[string]any{"host": host})
 	return consumeDockerEvents(ctx, rc, cli, host)
 }
 
@@ -90,12 +92,15 @@ func consumeDockerEvents(ctx context.Context, rc *resty.Client, cli *exporter.Cl
 		return fmt.Errorf("docker events: status %d: %s", resp.StatusCode(), strings.TrimSpace(string(body)))
 	}
 
-	flog.Info("lynx-exporter-docker streaming Docker Engine events from %s", host)
+	flog.InfoFields("lynx-exporter-docker streaming Docker Engine events", map[string]any{
+		"host": host,
+	})
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 	for sc.Scan() {
 		select {
 		case <-ctx.Done():
+			flog.Info("lynx-exporter-docker events stream stopped")
 			return nil
 		default:
 		}
@@ -109,15 +114,25 @@ func consumeDockerEvents(ctx context.Context, rc *resty.Client, cli *exporter.Cl
 			continue
 		}
 		if err := ingestDocker(ctx, cli, msg); err != nil {
-			flog.ErrFields(err, "ingest docker event", nil)
+			flog.ErrFields(err, "ingest docker event", map[string]any{
+				"action": msg.Action,
+				"status": msg.Status,
+				"id":     msg.Actor.ID,
+			})
 		}
 	}
 	if err := sc.Err(); err != nil {
 		if ctx.Err() != nil {
+			flog.Info("lynx-exporter-docker events stream stopped")
 			return nil
 		}
 		return err
 	}
+	if ctx.Err() != nil {
+		flog.Info("lynx-exporter-docker events stream stopped")
+		return nil
+	}
+	flog.Warn("docker events stream ended")
 	return nil
 }
 
