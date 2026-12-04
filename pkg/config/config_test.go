@@ -191,3 +191,59 @@ ingest:
 	require.False(t, cfg.Ingest.Hooks.EnabledOrDefault())
 	require.Equal(t, "hook-secret", cfg.Ingest.Hooks.HMACSecret)
 }
+
+func TestLoad_NewIngestPipelineAndAuditDefaults(t *testing.T) {
+	cfg, err := Load(filepath.Join(t.TempDir(), "missing.yaml"))
+	require.NoError(t, err)
+	require.Equal(t, 90, cfg.Retention.AuditDays)
+	require.Equal(t, "15m", cfg.Ingest.IdempotencyTTL)
+	require.Equal(t, 15*time.Minute, cfg.Ingest.IdempotencyTTLDuration())
+	require.True(t, cfg.Ingest.Redaction.EnabledOrDefault())
+	require.True(t, cfg.Pipelines.Retry.EnabledOrDefault())
+	require.Equal(t, 3, cfg.Pipelines.Retry.Attempts)
+	require.Equal(t, time.Second, cfg.Pipelines.Retry.IntervalDuration())
+
+	path := writeConfig(t, `
+listen: "127.0.0.1:1"
+retention:
+  audit_days: 0
+ingest:
+  idempotency_ttl: "0"
+  redaction:
+    enabled: false
+    keys: ["custom"]
+    patterns: ["(?i)pin"]
+pipelines:
+  retry:
+    enabled: false
+    attempts: 0
+    interval: "nope"
+`)
+	cfg, err = Load(path)
+	require.NoError(t, err)
+	require.Equal(t, 90, cfg.Retention.AuditDays)
+	require.Equal(t, time.Duration(0), cfg.Ingest.IdempotencyTTLDuration())
+	require.False(t, cfg.Ingest.Redaction.EnabledOrDefault())
+	require.Equal(t, []string{"custom"}, cfg.Ingest.Redaction.Keys)
+	require.False(t, cfg.Pipelines.Retry.EnabledOrDefault())
+	require.Equal(t, 3, cfg.Pipelines.Retry.Attempts)
+	require.Equal(t, time.Second, cfg.Pipelines.Retry.IntervalDuration())
+}
+
+func TestIdempotencyTTLDuration_ParseAndFallback(t *testing.T) {
+	require.Equal(t, 15*time.Minute, IngestConfig{}.IdempotencyTTLDuration())
+	require.Equal(t, time.Duration(0), IngestConfig{IdempotencyTTL: "0"}.IdempotencyTTLDuration())
+	require.Equal(t, 2*time.Minute, IngestConfig{IdempotencyTTL: "2m"}.IdempotencyTTLDuration())
+	require.Equal(t, 15*time.Minute, IngestConfig{IdempotencyTTL: "nope"}.IdempotencyTTLDuration())
+	require.Equal(t, 15*time.Minute, IngestConfig{IdempotencyTTL: "-1s"}.IdempotencyTTLDuration())
+}
+
+func TestPipelineRetryIntervalDuration(t *testing.T) {
+	require.Equal(t, time.Second, PipelineRetryConfig{}.IntervalDuration())
+	require.Equal(t, 2*time.Second, PipelineRetryConfig{Interval: "2s"}.IntervalDuration())
+	require.Equal(t, time.Second, PipelineRetryConfig{Interval: "0"}.IntervalDuration())
+	require.Equal(t, time.Second, PipelineRetryConfig{Interval: "bad"}.IntervalDuration())
+	off := false
+	require.False(t, PipelineRetryConfig{Enabled: &off}.EnabledOrDefault())
+	require.True(t, RedactionConfig{}.EnabledOrDefault())
+}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/sysatom/lynx/pkg/redact"
 )
 
 // json.RawMessage is allowed; tests do not Marshal/Unmarshal via encoding/json.
@@ -112,6 +113,26 @@ func (m *memEvents) CountEvents(context.Context) (int64, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return int64(len(m.byID)), nil
+}
+
+func TestService_WriteRawEvent_RedactsPayloadBeforePersist(t *testing.T) {
+	raw := newMemRaw()
+	evs := newMemEvents()
+	svc := NewService(raw, evs, nil, DefaultCatalog(), 0)
+	svc.SetRedaction(redact.Config{Enabled: true})
+	r, err := svc.WriteRawEvent(context.Background(), IngestItem{
+		Source: "test", ExternalID: "secret-1", Type: "demo.ping",
+		Payload: json.RawMessage(`{"Authorization":"Bearer super-secret","ok":true}`),
+		Title:   "hi",
+	})
+	require.NoError(t, err)
+	require.True(t, r.Created)
+	stored, err := raw.GetRawEvent(context.Background(), r.RawEventID)
+	require.NoError(t, err)
+	require.NotNil(t, stored)
+	require.NotContains(t, string(stored.Payload), "super-secret")
+	require.Contains(t, string(stored.Payload), `"Authorization":"***"`)
+	require.Contains(t, string(stored.Payload), `"ok":true`)
 }
 
 func TestService_WriteRawEvent_Idempotent(t *testing.T) {

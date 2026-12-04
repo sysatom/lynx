@@ -130,7 +130,7 @@ var _ = Describe("MCP: SDK surface with ingest-token auth", func() {
 		for _, tool := range env.Result.Tools {
 			names = append(names, tool.Name)
 		}
-		Expect(names).To(ContainElements("list_events", "list_pipelines", "get_event", "list_pipeline_runs", "list_dlq_entries", "trigger_pipeline"))
+		Expect(names).To(ContainElements("list_events", "list_pipelines", "get_event", "list_pipeline_runs", "list_dlq_entries", "summarize_events", "dry_run_pipeline", "trigger_pipeline"))
 		Expect(names).NotTo(ContainElement("retry_pipeline_dlq"))
 		Expect(names).NotTo(ContainElement("save_pipeline"))
 

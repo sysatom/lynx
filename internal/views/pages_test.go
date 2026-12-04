@@ -1286,3 +1286,28 @@ func TestPipelineRunStatusLabel_Suppressed(t *testing.T) {
 	require.Equal(t, "badge badge-muted", PipelineRunStatusClass(pipeline.RunStatusSuppressed))
 	require.False(t, IsFailedRunStatus(pipeline.RunStatusSuppressed))
 }
+
+func TestPipelineRetryAttemptsAttr(t *testing.T) {
+	require.Equal(t, "3", PipelineRetryAttemptsAttr(0))
+	require.Equal(t, "3", PipelineRetryAttemptsAttr(-1))
+	require.Equal(t, "5", PipelineRetryAttemptsAttr(5))
+}
+
+func TestAuditRowLabelsAndURL(t *testing.T) {
+	require.Empty(t, AuditRow{}.TargetLabel())
+	require.Equal(t, "pipeline", AuditRow{TargetType: "pipeline"}.TargetLabel())
+	require.Equal(t, "abc", AuditRow{TargetID: "abc"}.TargetLabel())
+	require.Equal(t, "pipeline ops", AuditRow{TargetType: "pipeline", TargetName: "ops"}.TargetLabel())
+	require.Equal(t, "token tok-1", AuditRow{TargetType: "token", TargetID: "tok-1"}.TargetLabel())
+
+	require.Empty(t, AuditRow{}.ContextLabel())
+	require.Equal(t, "method=totp reason=locked kind=webhook", AuditRow{Context: map[string]any{
+		"method": "totp", "reason": "locked", "kind": "webhook", "password": "x",
+	}}.ContextLabel())
+
+	require.Equal(t, "/app/audit/rows", AuditRowsURL("", "", "", ""))
+	require.Contains(t, AuditRowsURL("login", "failure", "2026-12-04T00:00:00Z", "id-1"), "/app/audit/rows?")
+	require.Contains(t, AuditRowsURL("login", "failure", "2026-12-04T00:00:00Z", "id-1"), "action=login")
+	require.Contains(t, AuditRowsURL("login", "failure", "2026-12-04T00:00:00Z", "id-1"), "result=failure")
+	require.Contains(t, AuditRowsURL("login", "failure", "2026-12-04T00:00:00Z", "id-1"), "cursor_id=id-1")
+}

@@ -313,6 +313,30 @@ func (e *bddEnv) do(client *http.Client, method, path, bearer, csrf string, body
 	return status, resp
 }
 
+func (e *bddEnv) doHeaders(method, path, bearer string, headers map[string]string, body []byte) (int, []byte) {
+	var reader io.Reader = http.NoBody
+	if len(body) > 0 {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequest(method, e.baseURL+path, reader)
+	Expect(err).NotTo(HaveOccurred())
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := e.client.Do(req)
+	Expect(err).NotTo(HaveOccurred())
+	defer func() { _ = resp.Body.Close() }()
+	data, err := io.ReadAll(resp.Body)
+	Expect(err).NotTo(HaveOccurred())
+	return resp.StatusCode, data
+}
+
 func marshal(v any) []byte {
 	body, err := sonic.Marshal(v)
 	Expect(err).NotTo(HaveOccurred())
