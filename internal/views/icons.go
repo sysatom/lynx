@@ -81,7 +81,7 @@ func parseHexByte(s string) (int, bool) {
 		return 0, false
 	}
 	n := 0
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		c := s[i]
 		var v int
 		switch {

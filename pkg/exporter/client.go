@@ -53,7 +53,7 @@ func (c *Client) IngestKeyed(ctx context.Context, idempotencyKey string, items .
 		return nil, err
 	}
 	var lastErr error
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := range 3 {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

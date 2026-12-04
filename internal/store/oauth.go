@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/bytedance/sonic"
@@ -50,9 +51,7 @@ func (s *Store) GetOAuth(ctx context.Context, provider string) (*OAuthConnection
 		return nil, err
 	}
 	meta := map[string]any{}
-	for k, v := range row.Meta {
-		meta[k] = v
-	}
+	maps.Copy(meta, row.Meta)
 	return &OAuthConnection{
 		Provider:        row.Provider,
 		AccessTokenEnc:  row.AccessTokenEnc,

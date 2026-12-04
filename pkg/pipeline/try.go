@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -148,9 +149,7 @@ func (r *Runner) walkTrySteps(ctx context.Context, steps []Step, data map[string
 func copyVars(data map[string]any) map[string]any {
 	src := varsFrom(data)
 	out := make(map[string]any, len(src))
-	for k, v := range src {
-		out[k] = v
-	}
+	maps.Copy(out, src)
 	return out
 }
 

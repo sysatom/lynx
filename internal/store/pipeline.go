@@ -441,10 +441,7 @@ func (s *Store) ClaimTrigger(ctx context.Context, pipelineName, typ, source stri
 		return true, time.Time{}, nil
 	}
 	now := time.Now().UTC()
-	secs := int(window / time.Second)
-	if secs < 1 {
-		secs = 1
-	}
+	secs := max(int(window/time.Second), 1)
 	const claimSQL = `
 INSERT INTO pipeline_cooldowns (id, pipeline_id, event_type, source, last_triggered_at, created_at)
 VALUES ($1, $2, $3, $4, $5, $5)

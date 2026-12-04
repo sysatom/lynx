@@ -90,7 +90,7 @@ func TestConnector_Poll_DownThenUpTransitions(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.UptimeKumaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+		Endpoint: srv.URL, Interval: "1m",
 	})
 	require.NoError(t, err)
 
@@ -123,7 +123,7 @@ func TestConnector_Poll_BackfillReportsCurrentlyDownMonitor(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.UptimeKumaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
 	})
 	require.NoError(t, err)
 
@@ -143,7 +143,7 @@ func TestConnector_Poll_FirstSeenDownAfterBaselineEmitsNothing(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.UptimeKumaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+		Endpoint: srv.URL, Interval: "1m",
 	})
 	require.NoError(t, err)
 
@@ -169,7 +169,7 @@ func TestConnector_Poll_UsesBasicAuthToken(t *testing.T) {
 	defer srv.Close()
 
 	_, err := New(config.UptimeKumaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+		Endpoint: srv.URL, Interval: "1m",
 	})
 	require.NoError(t, err)
 	unauth := newClient(srv.URL, "")
@@ -177,8 +177,8 @@ func TestConnector_Poll_UsesBasicAuthToken(t *testing.T) {
 	require.Error(t, err)
 
 	c, err := New(config.UptimeKumaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "uk-secret",
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "uk-secret",
 	})
 	require.NoError(t, err)
 	baseline, err := c.Poll(context.Background(), nil)
@@ -199,7 +199,7 @@ func TestConnector_Poll_MaintenanceTransitionsFromFixtures(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.UptimeKumaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+		Endpoint: srv.URL, Interval: "1m",
 	})
 	require.NoError(t, err)
 

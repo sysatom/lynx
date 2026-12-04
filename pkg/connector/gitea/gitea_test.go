@@ -74,9 +74,9 @@ func loadFixture(t *testing.T) *fakeGitea {
 func newTestConnector(t *testing.T, url string) *Connector {
 	t.Helper()
 	c, err := New(config.GiteaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: url, Interval: "1m"},
-		Token:           "test-token",
-		Repos:           []string{"o/r"},
+		Endpoint: url, Interval: "1m",
+		Token: "test-token",
+		Repos: []string{"o/r"},
 	})
 	require.NoError(t, err)
 	return c
@@ -122,9 +122,9 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentIssues(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.GiteaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Token:           "test-token",
-		Repos:           []string{"o/r"},
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Token: "test-token",
+		Repos: []string{"o/r"},
 	})
 	require.NoError(t, err)
 
@@ -135,11 +135,11 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentIssues(t *testing.T) {
 }
 
 func TestNew_RequiresTokenAndRepos_Behavior(t *testing.T) {
-	_, err := New(config.GiteaConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.GiteaConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 	_, err = New(config.GiteaConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"},
-		Token:           "tok",
+		Endpoint: "http://example",
+		Token:    "tok",
 	})
 	require.Error(t, err)
 }

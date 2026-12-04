@@ -66,8 +66,8 @@ func TestConnector_Poll_PresenceTransitions(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.NetAlertXConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -107,8 +107,8 @@ func TestConnector_Poll_BackfillReportsCurrentlyPresentDevice(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.NetAlertXConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -124,8 +124,8 @@ func TestConnector_Poll_FirstSeenPresentAfterBaselineEmitsNothing(t *testing.T) 
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.NetAlertXConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 

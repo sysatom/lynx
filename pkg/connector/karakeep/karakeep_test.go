@@ -53,8 +53,8 @@ func TestConnector_Poll_BaselineSilentThenNewBookmark(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.KarakeepConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		APIKey:          "test-key",
+		Endpoint: srv.URL, Interval: "1m",
+		APIKey: "test-key",
 	})
 	require.NoError(t, err)
 
@@ -89,8 +89,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentBookmarks(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.KarakeepConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		APIKey:          "test-key",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		APIKey: "test-key",
 	})
 	require.NoError(t, err)
 
@@ -105,8 +105,8 @@ func TestConnector_Poll_SameTimestampBookmarksEmittedOnce(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.KarakeepConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		APIKey:          "test-key",
+		Endpoint: srv.URL, Interval: "1m",
+		APIKey: "test-key",
 	})
 	require.NoError(t, err)
 
@@ -130,6 +130,6 @@ func TestConnector_Poll_SameTimestampBookmarksEmittedOnce(t *testing.T) {
 }
 
 func TestNew_RequiresAPIKey_Behavior(t *testing.T) {
-	_, err := New(config.KarakeepConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.KarakeepConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 }

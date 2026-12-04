@@ -69,9 +69,9 @@ func TestConnector_Poll_BaselineSilentThenNewAlbum(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.NavidromeConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Username:        "tester",
-		APIKey:          "test-key",
+		Endpoint: srv.URL, Interval: "1m",
+		Username: "tester",
+		APIKey:   "test-key",
 	})
 	require.NoError(t, err)
 
@@ -99,9 +99,9 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.NavidromeConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Username:        "tester",
-		APIKey:          "test-key",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Username: "tester",
+		APIKey:   "test-key",
 	})
 	require.NoError(t, err)
 	now := time.Now().UTC()
@@ -118,6 +118,6 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 }
 
 func TestNew_RequiresAPIKey_Behavior(t *testing.T) {
-	_, err := New(config.NavidromeConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}, Username: "u"})
+	_, err := New(config.NavidromeConfig{Endpoint: "http://example", Username: "u"})
 	require.Error(t, err)
 }

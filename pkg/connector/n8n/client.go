@@ -44,7 +44,7 @@ func newClient(endpoint, apiKey string) *client {
 func (c *client) listExecutions(ctx context.Context, since time.Time) ([]execution, error) {
 	var out []execution
 	cursor := ""
-	for page := 0; page < 20; page++ {
+	for range 20 {
 		req := c.rc.R().
 			SetContext(ctx).
 			SetHeader("X-N8N-API-KEY", c.apiKey).

@@ -26,8 +26,8 @@ func loadEntriesFixture(t *testing.T) []minifluxtest.Entry {
 func newTestConnector(t *testing.T, url string, mutate func(*config.MinifluxConfig)) *Connector {
 	t.Helper()
 	cfg := config.MinifluxConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: url, Interval: "1m"},
-		APIKey:          "test-key",
+		Endpoint: url, Interval: "1m",
+		APIKey: "test-key",
 	}
 	if mutate != nil {
 		mutate(&cfg)
@@ -82,6 +82,6 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentEntries(t *testing.T) {
 }
 
 func TestNew_RequiresAPIKey_Behavior(t *testing.T) {
-	_, err := New(config.MinifluxConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.MinifluxConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 }

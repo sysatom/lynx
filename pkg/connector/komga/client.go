@@ -116,7 +116,7 @@ func (c *client) listSeries(ctx context.Context, since time.Time) ([]series, err
 }
 
 func (c *client) listPages(ctx context.Context, path string, since time.Time, consume func(json.RawMessage) (time.Time, error)) error {
-	for page := 0; page < 50; page++ {
+	for page := range 50 {
 		resp, err := c.rc.R().
 			SetContext(ctx).
 			SetHeader("X-API-Key", c.apiKey).

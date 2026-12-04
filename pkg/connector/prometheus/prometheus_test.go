@@ -56,7 +56,7 @@ func TestConnector_Poll_BaselineSilentThenFiringThenResolved(t *testing.T) {
 	fake := &fakePrometheus{alerts: loadAlerts(t)}
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
-	c, err := New(config.PrometheusConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"}})
+	c, err := New(config.PrometheusConfig{Endpoint: srv.URL, Interval: "1m"})
 	require.NoError(t, err)
 
 	baseline, err := c.Poll(context.Background(), nil)

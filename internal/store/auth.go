@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -285,10 +286,5 @@ func TokenAllowsSource(allowed []string, source string) bool {
 	if len(allowed) == 0 {
 		return true
 	}
-	for _, s := range allowed {
-		if s == source {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(allowed, source)
 }

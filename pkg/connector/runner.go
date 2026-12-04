@@ -32,11 +32,9 @@ func NewRunner(store StateStore, writer EventWriter, connectors ...Connector) *R
 func (r *Runner) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	for _, c := range r.connectors {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			r.runLoop(ctx, c)
-		}()
+		})
 	}
 	wg.Wait()
 }

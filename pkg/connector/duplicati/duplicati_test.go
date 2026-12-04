@@ -67,8 +67,8 @@ func TestConnector_Poll_BaselineSilentThenCompletedAndFailed(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.DuplicatiConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Password:        "test-password",
+		Endpoint: srv.URL, Interval: "1m",
+		Password: "test-password",
 	})
 	require.NoError(t, err)
 
@@ -113,8 +113,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.DuplicatiConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Password:        "test-password",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Password: "test-password",
 	})
 	require.NoError(t, err)
 	now := time.Now().UTC()
@@ -131,6 +131,6 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 }
 
 func TestNew_RequiresPassword_Behavior(t *testing.T) {
-	_, err := New(config.DuplicatiConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.DuplicatiConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 }

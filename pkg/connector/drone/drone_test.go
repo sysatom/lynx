@@ -73,9 +73,9 @@ func TestConnector_Poll_BaselineSilentThenSucceededAndCreated(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.DroneConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
-		Repos:           []string{"o/r"},
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
+		Repos: []string{"o/r"},
 	})
 	require.NoError(t, err)
 
@@ -115,9 +115,9 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentCreations(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.DroneConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Token:           "test-token",
-		Repos:           []string{"o/r"},
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Token: "test-token",
+		Repos: []string{"o/r"},
 	})
 	require.NoError(t, err)
 
@@ -130,8 +130,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentCreations(t *testing.T) {
 
 func TestNew_RequiresRepos_Behavior(t *testing.T) {
 	_, err := New(config.DroneConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"},
-		Token:           "tok",
+		Endpoint: "http://example",
+		Token:    "tok",
 	})
 	require.Error(t, err)
 }
@@ -215,9 +215,9 @@ func TestConnector_Poll_StartedAndKilledFromFixtureBuild(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.DroneConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
-		Repos:           []string{"o/r"},
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
+		Repos: []string{"o/r"},
 	})
 	require.NoError(t, err)
 
@@ -275,9 +275,9 @@ func TestConnector_Poll_DistinctOutcomesFromFixtureBuild_Behavior(t *testing.T) 
 			srv := httptest.NewServer(fake.handler())
 			defer srv.Close()
 			c, err := New(config.DroneConfig{
-				ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-				Token:           "test-token",
-				Repos:           []string{"o/r"},
+				Endpoint: srv.URL, Interval: "1m",
+				Token: "test-token",
+				Repos: []string{"o/r"},
 			})
 			require.NoError(t, err)
 			baseline, err := c.Poll(context.Background(), nil)

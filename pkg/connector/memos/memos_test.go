@@ -53,8 +53,8 @@ func TestConnector_Poll_BaselineSilentThenNewMemo(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.MemosConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -83,8 +83,8 @@ func TestConnector_Poll_SameTimestampMemosEmittedOnce(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.MemosConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -113,8 +113,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentMemos(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.MemosConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -133,6 +133,6 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentMemos(t *testing.T) {
 }
 
 func TestNew_RequiresToken_Behavior(t *testing.T) {
-	_, err := New(config.MemosConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.MemosConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 }

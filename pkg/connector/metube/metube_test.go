@@ -52,7 +52,7 @@ func TestConnector_Poll_BaselineSilentThenNewFinishedAndFailed(t *testing.T) {
 	fake := &fakeMeTube{done: loadHistory(t)}
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
-	c, err := New(config.MeTubeConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"}})
+	c, err := New(config.MeTubeConfig{Endpoint: srv.URL, Interval: "1m"})
 	require.NoError(t, err)
 
 	baseline, err := c.Poll(context.Background(), nil)
@@ -83,7 +83,7 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 	fake := &fakeMeTube{}
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
-	c, err := New(config.MeTubeConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"}})
+	c, err := New(config.MeTubeConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"})
 	require.NoError(t, err)
 
 	now := time.Now().UTC()
@@ -112,7 +112,7 @@ func TestConnector_Poll_IgnoresQueueOnlyItems(t *testing.T) {
 	fake := &fakeMeTube{done: []map[string]any{}}
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
-	c, err := New(config.MeTubeConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"}})
+	c, err := New(config.MeTubeConfig{Endpoint: srv.URL, Interval: "1m"})
 	require.NoError(t, err)
 	baseline, err := c.Poll(context.Background(), nil)
 	require.NoError(t, err)

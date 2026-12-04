@@ -16,9 +16,9 @@ import (
 
 func TestAppCatalog_CoversConnectorsConfig(t *testing.T) {
 	want := map[string]bool{}
-	typ := reflect.TypeOf(config.ConnectorsConfig{})
-	for i := range typ.NumField() {
-		key := typ.Field(i).Tag.Get("yaml")
+	typ := reflect.TypeFor[config.ConnectorsConfig]()
+	for field := range typ.Fields() {
+		key := field.Tag.Get("yaml")
 		require.NotEmpty(t, key)
 		want[key] = true
 	}

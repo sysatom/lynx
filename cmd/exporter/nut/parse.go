@@ -18,7 +18,7 @@ type upsSnapshot struct {
 
 func parseUpsc(name, out string) upsSnapshot {
 	u := upsSnapshot{Name: name, flags: map[string]bool{}}
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		line = strings.TrimSpace(strings.TrimRight(line, "\r"))
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -49,7 +49,7 @@ func parseUpsc(name, out string) upsSnapshot {
 
 func parseUpsFlags(status string) map[string]bool {
 	flags := map[string]bool{}
-	for _, tok := range strings.Fields(strings.ToUpper(status)) {
+	for tok := range strings.FieldsSeq(strings.ToUpper(status)) {
 		flags[tok] = true
 	}
 	return flags

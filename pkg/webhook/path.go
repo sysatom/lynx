@@ -14,7 +14,7 @@ func LookupPath(root any, path string) (any, bool) {
 		return nil, false
 	}
 	cur := root
-	for _, part := range strings.Split(path, ".") {
+	for part := range strings.SplitSeq(path, ".") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			return nil, false

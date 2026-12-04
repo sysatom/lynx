@@ -84,9 +84,9 @@ func TestConnector_Poll_BaselineSilentThenNewTask(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.KanboardConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
-		ProjectID:       3,
+		Endpoint: srv.URL, Interval: "1m",
+		Token:     "test-token",
+		ProjectID: 3,
 	})
 	require.NoError(t, err)
 
@@ -118,9 +118,9 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentTasks(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.KanboardConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Token:           "test-token",
-		ProjectID:       3,
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Token:     "test-token",
+		ProjectID: 3,
 	})
 	require.NoError(t, err)
 
@@ -132,8 +132,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentTasks(t *testing.T) {
 
 func TestNew_RequiresProjectID_Behavior(t *testing.T) {
 	_, err := New(config.KanboardConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"},
-		Token:           "tok",
+		Endpoint: "http://example",
+		Token:    "tok",
 	})
 	require.Error(t, err)
 }
@@ -210,9 +210,9 @@ func TestConnector_Poll_CloseAndReopenFromFixture(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.KanboardConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
-		ProjectID:       3,
+		Endpoint: srv.URL, Interval: "1m",
+		Token:     "test-token",
+		ProjectID: 3,
 	})
 	require.NoError(t, err)
 
@@ -263,9 +263,9 @@ func TestConnector_Poll_OldLastIDCursorDoesNotReplayCreated(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.KanboardConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
-		ProjectID:       3,
+		Endpoint: srv.URL, Interval: "1m",
+		Token:     "test-token",
+		ProjectID: 3,
 	})
 	require.NoError(t, err)
 

@@ -53,8 +53,8 @@ func TestConnector_Poll_BaselineSilentThenNewNote(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.TriliumConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -86,8 +86,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentNotes(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.TriliumConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -102,8 +102,8 @@ func TestConnector_Poll_SameTimestampNotesEmittedOnce(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.TriliumConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -127,6 +127,6 @@ func TestConnector_Poll_SameTimestampNotesEmittedOnce(t *testing.T) {
 }
 
 func TestNew_RequiresToken_Behavior(t *testing.T) {
-	_, err := New(config.TriliumConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.TriliumConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 }

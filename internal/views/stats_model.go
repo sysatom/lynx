@@ -3,6 +3,7 @@ package views
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"time"
 )
@@ -145,7 +146,7 @@ func TimelineXTickIndices(n int) []int {
 	}
 	out := make([]int, 0, maxTicks)
 	prev := -1
-	for i := 0; i < maxTicks; i++ {
+	for i := range maxTicks {
 		idx := int(math.Round(float64(i) * float64(n-1) / float64(maxTicks-1)))
 		if idx == prev {
 			continue
@@ -157,12 +158,7 @@ func TimelineXTickIndices(n int) []int {
 }
 
 func (d StatsPageData) ShowTimelineXTick(i int) bool {
-	for _, idx := range TimelineXTickIndices(len(d.Timeline())) {
-		if idx == i {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(TimelineXTickIndices(len(d.Timeline())), i)
 }
 
 // TimelineRangeLabel describes the first and last charted buckets.
@@ -221,10 +217,7 @@ func statSlices(rows []StatRow, key func(StatRow) string, total int64) []StatSli
 	for label, count := range byLabel {
 		percent := 0
 		if total > 0 && count > 0 {
-			percent = int((count*100 + total/2) / total)
-			if percent < 1 {
-				percent = 1
-			}
+			percent = max(int((count*100+total/2)/total), 1)
 		}
 		slices = append(slices, StatSlice{Label: label, Count: count, Percent: percent})
 	}
@@ -324,10 +317,7 @@ func (d StatsPageData) DetailsRows() []StatRow {
 	if start >= len(rows) {
 		return nil
 	}
-	end := start + statsDetailsPageSize
-	if end > len(rows) {
-		end = len(rows)
-	}
+	end := min(start+statsDetailsPageSize, len(rows))
 	return rows[start:end]
 }
 

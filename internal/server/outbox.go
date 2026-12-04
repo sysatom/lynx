@@ -494,9 +494,7 @@ func (w *OutboxWorker) Run(ctx context.Context) error {
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < w.workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for {
 				select {
 				case <-ctx.Done():
@@ -516,7 +514,7 @@ func (w *OutboxWorker) Run(ctx context.Context) error {
 					msg.Ack()
 				}
 			}
-		}()
+		})
 	}
 	go w.sweepOverdeliveredLoop(ctx)
 	wg.Wait()

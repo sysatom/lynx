@@ -4,6 +4,7 @@ package views
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -75,7 +76,7 @@ func ParseHiddenGroups(v string) []string {
 	}
 	seen := map[string]struct{}{}
 	var out []string
-	for _, p := range strings.Split(v, ",") {
+	for p := range strings.SplitSeq(v, ",") {
 		p = strings.TrimSpace(p)
 		if p == "" {
 			continue
@@ -96,12 +97,7 @@ func (f EventFilter) HiddenQuery() string {
 
 // Hides reports whether this group key is collapsed.
 func (f EventFilter) Hides(key string) bool {
-	for _, h := range f.Hidden {
-		if h == key {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(f.Hidden, key)
 }
 
 // ToggleHidden adds or removes a collapsed group key.
@@ -207,10 +203,8 @@ func EnsureFilterOption(list []string, value string) []string {
 	if value == "" {
 		return list
 	}
-	for _, s := range list {
-		if s == value {
-			return list
-		}
+	if slices.Contains(list, value) {
+		return list
 	}
 	list = append(append([]string(nil), list...), value)
 	sort.Strings(list)
@@ -264,16 +258,10 @@ func (d EventsPageData) ShowingRange() string {
 	if size <= 0 {
 		size = len(d.Rows)
 	}
-	page := d.Page
-	if page < 1 {
-		page = 1
-	}
+	page := max(d.Page, 1)
 	start := (page-1)*size + 1
 	end := start + len(d.Rows) - 1
-	totalPages := d.TotalPages
-	if totalPages < 1 {
-		totalPages = 1
-	}
+	totalPages := max(d.TotalPages, 1)
 	return fmt.Sprintf("Showing %d-%d of %d events · Page %d of %d", start, end, d.Total, page, totalPages)
 }
 

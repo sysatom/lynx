@@ -79,8 +79,7 @@ func HTTPStatusOf(err error) int {
 	if err == nil {
 		return 0
 	}
-	var se *StatusError
-	if errors.As(err, &se) {
+	if se, ok := errors.AsType[*StatusError](err); ok {
 		return se.Status
 	}
 	m := statusCodeRe.FindStringSubmatch(err.Error())

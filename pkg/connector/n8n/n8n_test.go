@@ -57,8 +57,8 @@ func TestConnector_Poll_BaselineSilentThenNewTerminalExecutions(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.N8nConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		APIKey:          "test-key",
+		Endpoint: srv.URL, Interval: "1m",
+		APIKey: "test-key",
 	})
 	require.NoError(t, err)
 
@@ -88,8 +88,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.N8nConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		APIKey:          "test-key",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		APIKey: "test-key",
 	})
 	require.NoError(t, err)
 	now := time.Now().UTC()
@@ -106,6 +106,6 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 }
 
 func TestNew_RequiresAPIKey_Behavior(t *testing.T) {
-	_, err := New(config.N8nConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.N8nConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 }

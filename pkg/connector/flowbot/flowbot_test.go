@@ -78,8 +78,8 @@ func TestConnector_Poll_BaselineSilentThenNewTerminalRuns(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.FlowbotConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 
@@ -119,8 +119,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.FlowbotConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Token:           "test-token",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Token: "test-token",
 	})
 	require.NoError(t, err)
 	now := time.Now().UTC()
@@ -137,6 +137,6 @@ func TestConnector_Poll_BackfillEmitsOnlyRecent(t *testing.T) {
 }
 
 func TestNew_RequiresToken_Behavior(t *testing.T) {
-	_, err := New(config.FlowbotConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.FlowbotConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 }

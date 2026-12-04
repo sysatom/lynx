@@ -99,4 +99,5 @@ func (e depError) Error() string { return string(e) }
 
 func errDependency(msg string) error { return depError(msg) }
 
-func boolPtr(v bool) *bool { return &v }
+//go:fix inline
+func boolPtr(v bool) *bool { return new(v) }

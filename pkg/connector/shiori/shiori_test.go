@@ -61,9 +61,9 @@ func TestConnector_Poll_BaselineSilentThenNewBookmark(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.ShioriConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Username:        "admin",
-		Password:        "test-pass",
+		Endpoint: srv.URL, Interval: "1m",
+		Username: "admin",
+		Password: "test-pass",
 	})
 	require.NoError(t, err)
 
@@ -94,9 +94,9 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentBookmarks(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.ShioriConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Username:        "admin",
-		Password:        "test-pass",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Username: "admin",
+		Password: "test-pass",
 	})
 	require.NoError(t, err)
 
@@ -108,8 +108,8 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentBookmarks(t *testing.T) {
 
 func TestNew_RequiresPassword_Behavior(t *testing.T) {
 	_, err := New(config.ShioriConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"},
-		Username:        "admin",
+		Endpoint: "http://example",
+		Username: "admin",
 	})
 	require.Error(t, err)
 }

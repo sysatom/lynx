@@ -213,13 +213,11 @@ func (a *App) Listen() error {
 }
 
 func (a *App) startBackground(ctx context.Context, name string, fn func() error) {
-	a.bg.Add(1)
-	go func() {
-		defer a.bg.Done()
+	a.bg.Go(func() {
 		if err := fn(); err != nil && ctx.Err() == nil {
 			flog.Module("server").Error().Err(err).Str("task", name).Msg("background task")
 		}
-	}()
+	})
 }
 
 func (a *App) startPprof() {
@@ -387,8 +385,7 @@ func runRetention(ctx context.Context, name string, cutoff time.Time, fn func(co
 func jsonError(c fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
 	payload := fiber.Map{"error": err.Error()}
-	var stepErr *pipeline.StepError
-	if errors.As(err, &stepErr) {
+	if stepErr, ok := errors.AsType[*pipeline.StepError](err); ok {
 		code = fiber.StatusBadRequest
 		payload["error"] = stepErr.Error()
 		payload["step_index"] = stepErr.Index

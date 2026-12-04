@@ -32,7 +32,7 @@ func parseSystemctlShow(out string) []unitSnapshot {
 		cur = unitSnapshot{}
 		has = false
 	}
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		line = strings.TrimRight(line, "\r")
 		if strings.TrimSpace(line) == "" {
 			flush()

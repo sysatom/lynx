@@ -75,7 +75,7 @@ func TestConnector_Poll_CompletionTransitionAfterBaseline(t *testing.T) {
 	fake := newFakeTransmission(t)
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
-	c, err := New(config.TransmissionConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"}})
+	c, err := New(config.TransmissionConfig{Endpoint: srv.URL, Interval: "1m"})
 	require.NoError(t, err)
 
 	baseline, err := c.Poll(context.Background(), nil)
@@ -151,7 +151,7 @@ func TestConnector_Poll_RemovedAfterBaseline(t *testing.T) {
 	require.Contains(t, fake.torrents[0], "totalSize")
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
-	c, err := New(config.TransmissionConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"}})
+	c, err := New(config.TransmissionConfig{Endpoint: srv.URL, Interval: "1m"})
 	require.NoError(t, err)
 
 	baseline, err := c.Poll(context.Background(), nil)

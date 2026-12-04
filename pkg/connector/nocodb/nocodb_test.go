@@ -56,9 +56,9 @@ func TestConnector_Poll_BaselineSilentThenNewRecord(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.NocoDBConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
-		TableID:         "tbl1",
+		Endpoint: srv.URL, Interval: "1m",
+		Token:   "test-token",
+		TableID: "tbl1",
 	})
 	require.NoError(t, err)
 
@@ -89,9 +89,9 @@ func TestConnector_Poll_BackfillEmitsOnlyRecentRecords(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.NocoDBConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m", Backfill: "24h"},
-		Token:           "test-token",
-		TableID:         "tbl1",
+		Endpoint: srv.URL, Interval: "1m", Backfill: "24h",
+		Token:   "test-token",
+		TableID: "tbl1",
 	})
 	require.NoError(t, err)
 
@@ -106,9 +106,9 @@ func TestConnector_Poll_SameTimestampRecordsEmittedOnce(t *testing.T) {
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.NocoDBConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
-		Token:           "test-token",
-		TableID:         "tbl1",
+		Endpoint: srv.URL, Interval: "1m",
+		Token:   "test-token",
+		TableID: "tbl1",
 	})
 	require.NoError(t, err)
 
@@ -134,8 +134,8 @@ func TestConnector_Poll_SameTimestampRecordsEmittedOnce(t *testing.T) {
 
 func TestNew_RequiresTableID_Behavior(t *testing.T) {
 	_, err := New(config.NocoDBConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"},
-		Token:           "tok",
+		Endpoint: "http://example",
+		Token:    "tok",
 	})
 	require.Error(t, err)
 }

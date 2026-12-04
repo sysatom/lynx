@@ -46,8 +46,8 @@ func (f *fakeWakapi) handler() http.HandlerFunc {
 func newTestConnector(t *testing.T, url string, backfill string) *Connector {
 	t.Helper()
 	c, err := New(config.WakapiConfig{
-		ConnectorConfig: config.ConnectorConfig{Endpoint: url, Interval: "1m", Backfill: backfill},
-		APIKey:          "test-key",
+		Endpoint: url, Interval: "1m", Backfill: backfill,
+		APIKey: "test-key",
 	})
 	require.NoError(t, err)
 	return c
@@ -101,6 +101,6 @@ func TestConnector_Poll_BackfillSummarizesRecentDays(t *testing.T) {
 }
 
 func TestNew_RequiresAPIKey_Behavior(t *testing.T) {
-	_, err := New(config.WakapiConfig{ConnectorConfig: config.ConnectorConfig{Endpoint: "http://example"}})
+	_, err := New(config.WakapiConfig{Endpoint: "http://example"})
 	require.Error(t, err)
 }

@@ -102,10 +102,7 @@ func (a *App) eventsPageData(c fiber.Ctx) (views.EventsPageData, error) {
 	if err != nil {
 		return views.EventsPageData{}, err
 	}
-	totalPages := int((total + eventsPageLimit - 1) / eventsPageLimit)
-	if totalPages < 1 {
-		totalPages = 1
-	}
+	totalPages := max(int((total+eventsPageLimit-1)/eventsPageLimit), 1)
 	if page > totalPages {
 		page = totalPages
 	}
@@ -387,8 +384,8 @@ func (a *App) handleHealthPage(c fiber.Ctx) error {
 		Events:        evN,
 		RecentErrors:  errRows,
 		GeneratedAt:   time.Now(),
-		PostgresUp:    boolPtr(pgUp),
-		RedisStreamUp: boolPtr(redisUp),
+		PostgresUp:    new(pgUp),
+		RedisStreamUp: new(redisUp),
 	}))
 }
 
