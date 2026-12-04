@@ -530,11 +530,13 @@ a:hover {
 .field-tip::after {
   content: attr(data-tip);
   position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  z-index: 20;
+  /* Below + left-aligned: FieldTips sit near label left edges and dialog tops;
+     above/centered placement was clipped by dialog overflow. */
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
   width: max-content;
-  max-width: min(18rem, 70vw);
+  max-width: min(18rem, calc(100vw - 48px));
   padding: 6px 8px;
   border: 1px solid var(--lynx-border-strong);
   border-radius: var(--lynx-radius);
@@ -546,7 +548,6 @@ a:hover {
   line-height: 1.35;
   text-align: left;
   white-space: normal;
-  transform: translateX(-50%);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -2392,6 +2393,8 @@ a.hbar-filter-link:hover {
 .dialog {
   width: min(30rem, calc(100vw - 32px));
   padding: 0;
+  /* UA dialog uses overflow:auto; keep visible so FieldTips can escape the box. */
+  overflow: visible;
   border: 1px solid var(--lynx-border-strong);
   border-radius: var(--lynx-radius);
   background: var(--lynx-surface);
