@@ -112,7 +112,7 @@ pprof:
   listen: ""
 
 connectors:
-  # GitHub and Slack are webhook exceptions: OAuth + inbound events, no polling.
+  # GitHub, Slack, and Trello are webhook exceptions: OAuth + inbound events, no polling.
   github:
     enabled: false
     client_id: ""
@@ -134,6 +134,24 @@ connectors:
     # Optional bot scopes. Empty uses the built-in Events API set
     # (app mentions, conversation history/read, reactions, team:read).
     scopes: []
+  # Trello is a webhook exception: OAuth 1.0a + inbound webhooks, no polling.
+  trello:
+    enabled: false
+    api_key: ""
+    # Application secret from the Trello Auth tab. Also used to verify
+    # X-Trello-Webhook. Empty (or whitespace-only) secret rejects
+    # deliveries with HTTP 401, including when webhook_url is empty.
+    app_secret: ""
+    redirect_url: "https://lynx.example.com/api/v1/oauth/trello/callback"
+    # Public HTTPS URL Trello POSTs to. Trello sends HTTP HEAD here
+    # when registering a webhook and requires 200.
+    webhook_url: "https://lynx.example.com/api/v1/oauth/trello/webhook"
+    # Token lifetime requested at authorize time: 1hour, 1day, 30days,
+    # or never. Empty uses never.
+    expiration: "never"
+    # Optional. Empty watches every open board the member can access,
+    # plus the member model (so newly created boards can get a hook).
+    board_ids: []
   # Polling connectors. Credentials may use ${VAR} expansion.
   # interval/backfill are durations; empty interval uses the connector
   # default (floored at 30s), empty backfill means the first poll only

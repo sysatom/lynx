@@ -39,6 +39,8 @@ func sourceUpstreamURL(source, typ string, data map[string]any) string {
 		return githubUpstreamURL(typ, data)
 	case "slack":
 		return slackUpstreamURL(data)
+	case "trello":
+		return trelloUpstreamURL(data)
 	case "karakeep":
 		return firstSafeURL(data, []string{"content", "url"})
 	case "grafana":
@@ -79,6 +81,41 @@ func githubUpstreamURL(typ string, data map[string]any) string {
 		)
 	}
 	return ""
+}
+
+func trelloUpstreamURL(data map[string]any) string {
+	action, _ := data["action"].(map[string]any)
+	src := action
+	if src == nil {
+		src = data
+	}
+	inner, _ := src["data"].(map[string]any)
+	if inner == nil {
+		inner = src
+	}
+	if u := trelloShortLink(inner, "card", "c"); u != "" {
+		return u
+	}
+	if u := trelloShortLink(inner, "board", "b"); u != "" {
+		return u
+	}
+	return firstSafeURL(data, []string{"action", "data", "card", "url"}, []string{"action", "data", "board", "url"})
+}
+
+func trelloShortLink(data map[string]any, key, kind string) string {
+	obj, _ := data[key].(map[string]any)
+	if obj == nil {
+		return ""
+	}
+	link := strings.TrimSpace(lookupString(obj, "shortLink"))
+	if link == "" {
+		link = strings.TrimSpace(lookupString(obj, "shortUrl"))
+		if u := safeHTTPURL(link); u != "" {
+			return u
+		}
+		return ""
+	}
+	return "https://trello.com/" + kind + "/" + link
 }
 
 func slackUpstreamURL(data map[string]any) string {

@@ -82,7 +82,7 @@ func TestSlackConfigBotScopes(t *testing.T) {
 
 func TestBuildAppCards_SlackUnavailableAndLinked(t *testing.T) {
 	now := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
-	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, now)
+	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{}, now)
 	require.Zero(t, count)
 	slack := findAppCard(available, "slack")
 	require.Equal(t, "Disabled", slack.StatusLabel)
@@ -92,7 +92,7 @@ func TestBuildAppCards_SlackUnavailableAndLinked(t *testing.T) {
 
 	_, available, count = buildAppCards(
 		config.Config{Connectors: config.ConnectorsConfig{Slack: config.SlackConfig{Enabled: true}}},
-		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{Enabled: true}, now,
+		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{Enabled: true}, views.TrelloConnectionData{}, now,
 	)
 	require.Zero(t, count)
 	slack = findAppCard(available, "slack")
@@ -101,7 +101,7 @@ func TestBuildAppCards_SlackUnavailableAndLinked(t *testing.T) {
 
 	connected, _, count := buildAppCards(
 		config.Config{Connectors: config.ConnectorsConfig{Slack: config.SlackConfig{Enabled: true}}},
-		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{Enabled: true, Linked: true, TeamName: "Homelab", TeamID: "T9TEAM"}, now,
+		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{Enabled: true, Linked: true, TeamName: "Homelab", TeamID: "T9TEAM"}, views.TrelloConnectionData{}, now,
 	)
 	require.Equal(t, 1, count)
 	slack = findAppCard(connected, "slack")

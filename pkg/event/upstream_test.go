@@ -19,6 +19,20 @@ func TestUpstreamURL(t *testing.T) {
 			want:    "https://github.com/o/r/issues/1",
 		},
 		{
+			name:    "trello card permalink from shortLink",
+			source:  "trello",
+			typ:     "trello.card.created",
+			payload: `{"action":{"data":{"card":{"shortLink":"AbCdEfGh","name":"Ship it"},"board":{"shortLink":"BdLink"}}}}`,
+			want:    "https://trello.com/c/AbCdEfGh",
+		},
+		{
+			name:    "trello board permalink when card missing",
+			source:  "trello",
+			typ:     "trello.board.renamed",
+			payload: `{"action":{"data":{"board":{"shortLink":"BdLink","name":"Roadmap"}}}}`,
+			want:    "https://trello.com/b/BdLink",
+		},
+		{
 			name:    "slack message permalink from envelope",
 			source:  "slack",
 			typ:     "slack.message.posted",

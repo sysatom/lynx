@@ -61,6 +61,12 @@ func (a *App) routes() {
 	api.Get("/oauth/slack/start", a.requireSession, a.requireCSRF, a.handleSlackStart)
 	api.Get("/oauth/slack/callback", a.handleSlackCallback)
 	api.Post("/oauth/slack/webhook", a.handleSlackEvents)
+	api.Get("/oauth/trello", a.requireSession, a.handleTrelloOAuthStatus)
+	api.Delete("/oauth/trello", a.requireSession, a.requireCSRF, a.handleTrelloUnlink)
+	api.Get("/oauth/trello/start", a.requireSession, a.requireCSRF, a.handleTrelloStart)
+	api.Get("/oauth/trello/callback", a.handleTrelloCallback)
+	api.Head("/oauth/trello/webhook", a.handleTrelloWebhook)
+	api.Post("/oauth/trello/webhook", a.handleTrelloWebhook)
 
 	if a.cfg.MCP.Enabled {
 		a.fiber.All("/mcp", a.requireIngestTokenOrSession, a.handleMCP)

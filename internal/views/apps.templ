@@ -114,7 +114,22 @@ templ AppCardDetail(c AppCard) {
 		if c.Slack.IdentityError != "" {
 			<p class="app-card-error-text">{ c.Slack.IdentityError }</p>
 		}
+	} else if c.Kind == "trello" && c.Trello.Linked {
+		<p class="app-card-detail">
+			if SafeTrelloProfileURL(c.Trello.ProfileURL) != "" {
+				<a class="event-link" href={ templ.URL(SafeTrelloProfileURL(c.Trello.ProfileURL)) } rel="noopener noreferrer">{ trelloAccountLabel(c.Trello) }</a>
+			} else if trelloAccountLabel(c.Trello) != "" {
+				<strong>{ trelloAccountLabel(c.Trello) }</strong>
+			}
+			if c.Trello.Username != "" && c.Trello.FullName != "" {
+				<span class="muted"> ({ "@" + c.Trello.Username })</span>
+			}
+		</p>
+		if c.Trello.IdentityError != "" {
+			<p class="app-card-error-text">{ c.Trello.IdentityError }</p>
+		}
 	} else {
+
 		if c.Detail != "" {
 			<p class="app-card-detail">{ c.Detail }</p>
 		}
@@ -155,7 +170,18 @@ templ AppCardActions(c AppCard) {
 		} else {
 			@AppSetupButton(c)
 		}
+	} else if c.Kind == "trello" {
+		if c.Trello.Linked {
+			<a class="apps-action" href={ templ.URL(c.EventsURL) }>Events</a>
+			<a class="apps-action" href="/api/v1/oauth/trello/start">Reconnect</a>
+			<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-trello-user={ trelloAccountLabel(c.Trello) } onclick="lynxUnlinkTrello(this)">Unlink</button>
+		} else if c.Trello.Enabled {
+			<a class="btn btn-primary btn-sm" href="/api/v1/oauth/trello/start">Connect</a>
+		} else {
+			@AppSetupButton(c)
+		}
 	} else if c.Connected {
+
 		<a class="apps-action" href={ templ.URL(c.EventsURL) }>Events</a>
 		if c.Setup != "" {
 			@AppSetupButton(c)

@@ -22,6 +22,7 @@ var iconBrandColors = map[string]string{
 	"n8n":          "#FF91AC", // Simple Icons 16.39.0
 	"prometheus":   "#E6522C", // Simple Icons 16.39.0
 	"transmission": "#D70008", // Simple Icons 16.39.0
+	"trello":       "#0052CC", // Simple Icons 16.39.0
 	"trilium":      "#000000", // Simple Icons 16.39.0
 	"uptimekuma":   "#5CDD8B", // Simple Icons 16.39.0
 	"nut":          "#B45309", // Amber power field; custom battery mark

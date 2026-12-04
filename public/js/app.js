@@ -788,6 +788,33 @@ async function lynxUnlinkSlack(btn) {
   window.location.reload();
 }
 
+
+async function lynxUnlinkTrello(btn) {
+  const user = btn.dataset.trelloUser;
+  const who = user ? '"' + user + '"' : 'the connected Trello account';
+  if (
+    !window.confirm(
+      'Unlink ' +
+        who +
+        '? This removes the sealed Trello token and unregisters Lynx webhooks. Panel sign-in is unchanged.',
+    )
+  ) {
+    return;
+  }
+  btn.disabled = true;
+  try {
+    await lynxTokenRequest('/api/v1/oauth/trello', {
+      method: 'DELETE',
+      headers: lynxCSRFHeaders(),
+    });
+  } catch (err) {
+    btn.disabled = false;
+    window.alert(err.message);
+    return;
+  }
+  window.location.reload();
+}
+
 function lynxLocalTimeFormatter(withSeconds) {
   const options = {
     year: 'numeric',
@@ -1150,5 +1177,6 @@ Object.assign(window, {
   lynxRevokeToken,
   lynxUnlinkGitHub,
   lynxUnlinkSlack,
+  lynxUnlinkTrello,
   lynxCopyAuditID,
 });

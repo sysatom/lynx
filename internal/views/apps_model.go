@@ -26,14 +26,26 @@ type SlackConnectionData struct {
 	IdentityError string
 }
 
+type TrelloConnectionData struct {
+	Enabled       bool
+	Linked        bool
+	MemberID      string
+	Username      string
+	FullName      string
+	ProfileURL    string
+	BoardHooks    int
+	LinkedAt      time.Time
+	IdentityError string
+}
+
 // AppCategory is one category filter of the Apps page.
 type AppCategory struct {
 	Key   string
 	Label string
 }
 
-// AppCard is one entry of the Apps catalog: a built-in connector, a GitHub or
-// Slack OAuth connection, or an exporter registered through ingest.
+// AppCard is one entry of the Apps catalog: a built-in connector, or a GitHub, Slack,
+// or Trello OAuth connection, or an exporter registered through ingest.
 type AppCard struct {
 	Key         string
 	Name        string
@@ -53,6 +65,7 @@ type AppCard struct {
 	SetupNote   string
 	GitHub      GitHubConnectionData
 	Slack       SlackConnectionData
+	Trello      TrelloConnectionData
 }
 
 // SearchText is the lowercase text the Apps page filter matches
@@ -106,4 +119,23 @@ func slackWorkspaceLabel(d SlackConnectionData) string {
 		return name
 	}
 	return strings.TrimSpace(d.TeamID)
+}
+
+// SafeTrelloProfileURL returns u only when it is an https Trello profile URL.
+func SafeTrelloProfileURL(u string) string {
+	u = strings.TrimSpace(u)
+	if strings.HasPrefix(u, "https://trello.com/") || strings.HasPrefix(u, "https://www.trello.com/") {
+		return u
+	}
+	return ""
+}
+
+func trelloAccountLabel(d TrelloConnectionData) string {
+	if name := strings.TrimSpace(d.FullName); name != "" {
+		return name
+	}
+	if user := strings.TrimSpace(d.Username); user != "" {
+		return "@" + user
+	}
+	return strings.TrimSpace(d.MemberID)
 }

@@ -34,6 +34,7 @@ const (
 	IconShiori       = "shiori"
 	IconSystemd      = "systemd"
 	IconTransmission = "transmission"
+	IconTrello       = "trello"
 	IconTrilium      = "trilium"
 	IconUptimeKuma   = "uptimekuma"
 	IconWakapi       = "wakapi"
@@ -67,6 +68,7 @@ var sourceIcons = map[string]string{
 	"smart":        IconSMART,
 	"systemd":      IconSystemd,
 	"transmission": IconTransmission,
+	"trello":       IconTrello,
 	"trilium":      IconTrilium,
 	"uptimekuma":   IconUptimeKuma,
 	"wakapi":       IconWakapi,

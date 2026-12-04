@@ -192,3 +192,54 @@ func TestSafeSlackWorkspaceURL(t *testing.T) {
 	require.Empty(t, SafeSlackWorkspaceURL("https://evil.example/"))
 	require.Empty(t, SafeSlackWorkspaceURL("https://user:pass@homelab.slack.com/"))
 }
+
+func TestAppsPage_ShowsTrelloConnectWhenEnabledAndUnlinked(t *testing.T) {
+	var buf bytes.Buffer
+	page := AppsPage(AppsPageData{
+		CSRFToken: "csrf-token",
+		Available: []AppCard{{
+			Key: "trello", Name: "Trello", Description: "Board events through webhooks.", Category: "automation",
+			Source: "trello", Kind: "trello", StatusLabel: "Not connected", StatusClass: "app-status is-starting",
+			Trello: TrelloConnectionData{Enabled: true},
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `href="/api/v1/oauth/trello/start">Connect</a>`)
+	require.Contains(t, html, "Not connected")
+	require.NotContains(t, html, ">Reconnect</a>")
+	require.NotContains(t, html, ">Unlink</button>")
+}
+
+func TestAppsPage_ShowsLinkedTrelloWithoutToken(t *testing.T) {
+	var buf bytes.Buffer
+	page := AppsPage(AppsPageData{
+		CSRFToken: "csrf-token", ConnectedCount: 1,
+		Connected: []AppCard{{
+			Key: "trello", Name: "Trello", Description: "Board events through webhooks.", Category: "automation",
+			Source: "trello", Kind: "trello", Connected: true, StatusLabel: "Connected", StatusClass: "app-status is-connected",
+			EventsURL: "/app/events?source=trello",
+			Trello: TrelloConnectionData{
+				Enabled: true, Linked: true, Username: "robin", FullName: "Robin",
+				ProfileURL: "https://trello.com/u/robin",
+			},
+		}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, "Connected")
+	require.Contains(t, html, "Robin")
+	require.Contains(t, html, `href="https://trello.com/u/robin"`)
+	require.Contains(t, html, `href="/app/events?source=trello">Events</a>`)
+	require.Contains(t, html, ">Reconnect</a>")
+	require.Contains(t, html, `onclick="lynxUnlinkTrello(this)"`)
+	require.Contains(t, html, ">Unlink</button>")
+	require.NotContains(t, html, "oauth_token")
+	require.NotContains(t, html, "access_token")
+}
+
+func TestSafeTrelloProfileURL(t *testing.T) {
+	require.Equal(t, "https://trello.com/u/robin", SafeTrelloProfileURL("https://trello.com/u/robin"))
+	require.Empty(t, SafeTrelloProfileURL("http://trello.com/u/robin"))
+	require.Empty(t, SafeTrelloProfileURL("https://evil.example/"))
+}

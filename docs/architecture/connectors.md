@@ -2,8 +2,8 @@
 
 Built-in connectors poll vendor APIs on the LAN and turn what they find
 into RawEvents. They run inside the Lynx server process; they are not
-Exporters (external CLIs that POST ingest) and, except for GitHub and
-Slack, they do not receive webhooks.
+Exporters (external CLIs that POST ingest) and, except for GitHub,
+Slack, and Trello, they do not receive webhooks.
 
 ## Layout
 
@@ -288,6 +288,40 @@ envelope `event_id`. Permalinks are derived as
 | `slack.member.joined` | `member_joined_channel` | envelope `event_id` | `event.channel`, `event.user` |
 | `slack.member.left` | `member_left_channel` | envelope `event_id` | `event.channel`, `event.user` |
 
+The Trello webhook (`POST /api/v1/oauth/trello/webhook`, plus `HEAD` for
+Trello's creation probe) is also not a poller. After OAuth 1.0a connect,
+Lynx registers webhooks on the authorized member and on each open board
+(or `connectors.trello.board_ids`). It verifies `X-Trello-Webhook` as
+base64(HMAC-SHA1(app_secret, raw body + webhook_url)), maps
+`action.type`, and writes a RawEvent with source `trello`. Anything
+outside the set below is acknowledged with 200 and not ingested.
+OccurredAt is `action.date`. ExternalID is `action.id`. Permalinks are
+`https://trello.com/c/{card.shortLink}` or `/b/{board.shortLink}`.
+
+| Type | Trello action | ExternalID | Key payload fields |
+|------|---------------|------------|--------------------|
+| `trello.card.created` | `createCard` | `action.id` | `data.card`, `data.board`, `data.list` |
+| `trello.card.copied` | `copyCard` | `action.id` | `data.card`, `data.board` |
+| `trello.card.updated` | `updateCard` when `old.name` or `old.desc` | `action.id` | `data.card`, `data.old` |
+| `trello.card.moved` | `updateCard` when `old.idList` or `old.idBoard`; also `moveCardToBoard` / `moveCardFromBoard` | `action.id` | `data.listAfter`, `data.board`, `data.card` |
+| `trello.card.archived` | `updateCard` when `old.closed` and the card is closed | `action.id` | `data.card.closed` |
+| `trello.card.unarchived` | `updateCard` when `old.closed` and the card is open | `action.id` | `data.card.closed` |
+| `trello.card.deleted` | `deleteCard` | `action.id` | `data.card`, `data.board` |
+| `trello.card.due_changed` | `updateCard` when `old.due` or `old.dueComplete` | `action.id` | `data.card` |
+| `trello.comment.added` | `commentCard` | `action.id` | `data.text`, `data.card`, `data.board` |
+| `trello.checklist.item_updated` | `updateCheckItemStateOnCard`, `updateCheckItem` | `action.id` | `data.checkItem`, `data.card` |
+| `trello.list.created` | `createList` | `action.id` | `data.list`, `data.board` |
+| `trello.list.renamed` | `updateList` when `old.name` | `action.id` | `data.list`, `data.old` |
+| `trello.list.archived` / `trello.list.unarchived` | `updateList` when `old.closed` | `action.id` | `data.list.closed` |
+| `trello.board.created` | `createBoard` | `action.id` | `data.board` |
+| `trello.board.renamed` | `updateBoard` when `old.name` | `action.id` | `data.board` |
+| `trello.board.member_added` | `addMemberToBoard` | `action.id` | `data.member`, `data.board` |
+| `trello.board.member_removed` | `removeMemberFromBoard` | `action.id` | `data.member`, `data.board` |
+
+Position-only `updateCard` (same-list reorder) and other unlisted
+actions are acknowledged and not ingested.
+
+
 When `event_id` is missing, a fallback ExternalID is composed from the
 type, channel, timestamp, and (when relevant) user or reaction.
 
@@ -333,16 +367,18 @@ Connector endpoints are operator-configured trusted LAN addresses:
 they are not subject to the `http_request` SSRF policy, and credentials
 must never appear in logs or stored errors.
 
-GitHub lives under `connectors.github` and Slack under
-`connectors.slack`, but both are exceptions that prove the rule: OAuth
-plus inbound event deliveries, no polling, assembled nowhere in
-`buildConnectors`. Their webhooks keep writing RawEvents directly, with
-the native ExternalIDs above so a future poll would dedupe against
-those deliveries. The sealed GitHub token is read back only to call
-GitHub's user API for the linked-account status on the Apps page; the
-sealed Slack bot token is read back only to call Slack's `auth.test`
-API for the linked workspace. Neither token is used to poll vendor
-APIs.
+GitHub lives under `connectors.github`, Slack under
+`connectors.slack`, and Trello under `connectors.trello`, but they are
+exceptions that prove the rule: OAuth plus inbound event deliveries, no
+polling, assembled nowhere in `buildConnectors`. Their webhooks keep
+writing RawEvents directly, with the native ExternalIDs above so a
+future poll would dedupe against those deliveries. The sealed GitHub
+token is read back only to call GitHub's user API for the linked-account
+status on the Apps page; the sealed Slack bot token is read back only
+to call Slack's `auth.test` API for the linked workspace; the sealed
+Trello token is read back to refresh the member identity and to
+register or remove Trello webhooks. None of these tokens is used to
+poll vendor APIs.
 
 The Apps page (`/app/apps`) is a read-only catalog over this same
 configuration: one card per catalog entry, status from
@@ -417,4 +453,7 @@ the shared `minifluxtest` fake, the others via `tests/specs/fakes`)
 through `PollConnectors` to a projected Event, and post official
 GitHub webhook samples through the signed webhook path. Slack mapping
 and signature tests cover the Events API envelope, URL verification
-challenge, and signing-secret rejection cases.
+challenge, and signing-secret rejection cases. Trello tests cover
+OAuth 1.0a signatures and token exchange, webhook HMAC verification
+(missing secret, bad signature, valid, and the HEAD probe), and
+mapping of the common action types.

@@ -72,7 +72,7 @@ func TestBuildAppCards_ClassifiesStatusesAndExporters(t *testing.T) {
 	}
 	github := views.GitHubConnectionData{Enabled: true, Linked: true, Login: "octocat"}
 
-	connected, available, count := buildAppCards(cfg, states, heartbeats, github, views.SlackConnectionData{}, now)
+	connected, available, count := buildAppCards(cfg, states, heartbeats, github, views.SlackConnectionData{}, views.TrelloConnectionData{}, now)
 
 	// Enabled connectors (any sub-status), linked GitHub, and the two
 	// live exporters; Navidrome/Transmission stay Available because
@@ -124,7 +124,7 @@ func TestBuildAppCards_ExporterOfflineWithoutFreshAlive_Behavior(t *testing.T) {
 		{Source: "curl-only", LastSeenAt: seen},
 	}
 
-	connected, available, count := buildAppCards(config.Config{}, nil, heartbeats, views.GitHubConnectionData{}, views.SlackConnectionData{}, now)
+	connected, available, count := buildAppCards(config.Config{}, nil, heartbeats, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{}, now)
 	require.Zero(t, count)
 	require.Empty(t, connected)
 
@@ -142,7 +142,7 @@ func TestBuildAppCards_ExporterOfflineWithoutFreshAlive_Behavior(t *testing.T) {
 
 func TestBuildAppCards_GitHubUnavailableStates(t *testing.T) {
 	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
-	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, now)
+	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{}, now)
 	require.Zero(t, count)
 	github := findAppCard(available, "github")
 	require.Equal(t, "Disabled", github.StatusLabel)
@@ -150,7 +150,7 @@ func TestBuildAppCards_GitHubUnavailableStates(t *testing.T) {
 
 	_, available, count = buildAppCards(
 		config.Config{Connectors: config.ConnectorsConfig{GitHub: config.GitHubConfig{Enabled: true}}},
-		nil, nil, views.GitHubConnectionData{Enabled: true}, views.SlackConnectionData{}, now,
+		nil, nil, views.GitHubConnectionData{Enabled: true}, views.SlackConnectionData{}, views.TrelloConnectionData{}, now,
 	)
 	require.Zero(t, count)
 	github = findAppCard(available, "github")

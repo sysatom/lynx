@@ -1,8 +1,8 @@
 # Connectors
 
 Built-in connectors run inside the Lynx server and turn vendor APIs into
-RawEvents. They are not [exporters](./ingest.md). Except for GitHub and
-Slack, they poll; they do not receive webhooks.
+RawEvents. They are not [exporters](./ingest.md). Except for GitHub,
+Slack, and Trello, they poll; they do not receive webhooks.
 
 Enable a connector under `connectors:` in `lynx.yaml`. Credentials may
 use `${VAR}` expansion so secrets stay out of the file. Each polling
@@ -20,7 +20,7 @@ NetAlertX must target its API port, not the web UI) are in
 [`docs/architecture/connectors.md`](../architecture/connectors.md).
 
 The Apps page is the catalog for all of these integrations. It lists
-every built-in connector, GitHub, and Slack (enabled or not), shows each
+every built-in connector, GitHub, Slack, and Trello (enabled or not), shows each
 enabled connector's last poll outcome, and links to its filtered
 Events view. Connectors are still configured only in `lynx.yaml`: an
 app that is not enabled gets a Setup dialog with the block to paste
@@ -66,6 +66,7 @@ edits. The full mapping (source fact, ExternalID, timestamp) is in
 | Grafana | `grafana.alert.firing`, `grafana.alert.resolved` |
 | Prometheus | `prometheus.alert.firing`, `prometheus.alert.resolved` |
 | Flowbot | `flowbot.pipeline.succeeded`, `flowbot.pipeline.failed`, `flowbot.pipeline.canceled`, `flowbot.workflow.succeeded`, `flowbot.workflow.failed` |
+| Trello (webhook, not a poller) | `trello.card.created`, `trello.card.copied`, `trello.card.updated`, `trello.card.moved`, `trello.card.archived`, `trello.card.unarchived`, `trello.card.deleted`, `trello.card.due_changed`, `trello.comment.added`, `trello.checklist.item_updated`, `trello.list.created`, `trello.list.renamed`, `trello.list.archived`, `trello.list.unarchived`, `trello.board.created`, `trello.board.renamed`, `trello.board.member_added`, `trello.board.member_removed` |
 | Slack (Events API, not a poller) | `slack.app.mentioned`, `slack.message.posted`, `slack.reaction.added`, `slack.reaction.removed`, `slack.channel.created`, `slack.channel.archived`, `slack.channel.unarchived`, `slack.channel.renamed`, `slack.channel.deleted`, `slack.member.joined`, `slack.member.left` |
 | GitHub (webhook, not a poller) | `github.issue.opened`, `github.issue.closed`, `github.issue.reopened`, `github.issue.deleted`, `github.repo.pushed`, `github.pull_request.opened`, `github.pull_request.closed`, `github.pull_request.merged`, `github.pull_request.reopened`, `github.pull_request.approved`, `github.pull_request.changes_requested`, `github.release.published`, `github.release.unpublished`, `github.release.deleted`, `github.branch.created`, `github.branch.deleted`, `github.tag.created`, `github.tag.deleted`, `github.repo.forked`, `github.repo.created`, `github.repo.deleted`, `github.repo.archived`, `github.repo.unarchived`, `github.repo.publicized`, `github.repo.privatized`, `github.repo.renamed`, `github.repo.transferred`, `github.discussion.created`, `github.discussion.closed`, `github.discussion.reopened`, `github.discussion.deleted`, `github.discussion.answered` |
 
@@ -174,5 +175,82 @@ unarchived, renamed, or deleted, and membership join/leave. Slack
 deliveries outside that set — for example `app_home_opened` — are
 acknowledged with HTTP 204 and are not stored. The field-level mapping
 is in
+[`docs/architecture/connectors.md`](../architecture/connectors.md).
+
+## Trello
+
+Trello is a webhook exception: OAuth 1.0a plus inbound webhooks, no
+polling. Official Trello also offers a `/1/authorize` "token" redirect
+(the token arrives in the URL fragment and needs in-browser JavaScript)
+and a newer OAuth 2.0 3LO flow whose tokens expire and must be
+refreshed. Lynx uses OAuth 1.0a so the access token stays on the
+server, the Apps Connect flow is a normal redirect/callback, and a
+homelab install can request a `never`-expiring token.
+
+Enable `connectors.trello` and, if the callback or webhook must leave
+the LAN, put a TLS reverse proxy in front of only the paths listed in
+[`docs/developer-guide/reverse-proxy.md`](../developer-guide/reverse-proxy.md).
+
+### Create the Trello API key
+
+1. Create a Trello Power-Up or integration at
+   [trello.com/apps/admin](https://trello.com/apps/admin) (or
+   [trello.com/power-ups/admin](https://trello.com/power-ups/admin)).
+2. Under the **Trello Auth** tab, generate an API key and copy the
+   **application secret**. The secret signs OAuth 1.0a requests and
+   verifies `X-Trello-Webhook`.
+3. Add your Lynx origin (for example `https://lynx.example.com`) to the
+   API key's **allowed origins** so Trello will redirect back after
+   consent.
+4. Put the API key and application secret in `lynx.yaml` as
+   `connectors.trello.api_key` and `connectors.trello.app_secret`, set
+   `redirect_url` and `webhook_url` to the public HTTPS URLs below, and
+   restart Lynx.
+
+Redirect URL: `https://lynx.example.com/api/v1/oauth/trello/callback`
+
+Webhook callback URL: `https://lynx.example.com/api/v1/oauth/trello/webhook`
+
+Trello sends HTTP HEAD to `webhook_url` when creating a hook and
+requires HTTP 200. The URL must be reachable from Trello (HTTPS on
+port 443) at connect time.
+
+The Apps page Connect button starts OAuth 1.0a (`read` scope,
+`expiration` default `never`). After you allow access, Lynx seals the
+access token (and token secret) with the same storage as GitHub and
+Slack (`provider=trello`). It then:
+
+- reads the authorized member (`GET /1/members/me`)
+- lists that member's open boards (`GET /1/members/me/boards?filter=open`)
+- registers a webhook on the **member** and on each open board (or only
+  `connectors.trello.board_ids` when that list is set)
+
+A member webhook receives actions involving that member, including
+board creation, so Lynx can register a hook for a newly created board.
+Board webhooks receive activity on those boards from any member.
+Boards created or joined later are picked up automatically when the
+member hook sees `createBoard`; otherwise use Reconnect to refresh
+hooks. Lynx identifies its hooks by a `Lynx` description prefix and
+does not delete unrelated webhooks on the same token.
+
+Unlink removes Lynx webhooks, revokes the Trello token, and deletes the
+sealed credentials. If no account is linked, `DELETE /api/v1/oauth/trello`
+returns 404.
+
+`POST /api/v1/oauth/trello/webhook` requires both
+`connectors.trello.app_secret` and `connectors.trello.webhook_url`.
+When either is empty or only whitespace, deliveries are rejected with
+HTTP 401 and nothing is written. A present `X-Trello-Webhook` header
+must equal base64(HMAC-SHA1 of the raw body concatenated with the
+`webhook_url` exactly as it was registered), using the application
+secret (constant-time compare). A bad signature is also HTTP 401.
+
+The endpoint maps discrete board facts: card created, copied, updated
+(name/description), moved (list or board), archived or unarchived,
+deleted, due-date changes, comments, checklist item state changes,
+list created/renamed/archived, board created/renamed, and board
+membership add/remove. Position-only card moves in the same list,
+label changes, and other low-value actions are acknowledged with
+HTTP 200 and are not stored. The field-level mapping is in
 [`docs/architecture/connectors.md`](../architecture/connectors.md).
 

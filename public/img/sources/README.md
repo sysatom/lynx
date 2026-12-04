@@ -29,6 +29,7 @@ visible in dark mode.
 | `prometheus.svg` | `prometheus` | Prometheus | Simple Icons 16.39.0, CC0-1.0 |
 | `slack.svg` | `slack` | Slack | Simple Icons 16.39.0, CC0-1.0 |
 | `transmission.svg` | `transmission` | Transmission | Simple Icons 16.39.0, CC0-1.0 |
+| `trello.svg` | `trello` | Trello | Simple Icons 16.39.0, CC0-1.0 |
 | `trilium.svg` | `trilium` | Trilium | Simple Icons 16.39.0, CC0-1.0 |
 | `uptimekuma.svg` | `uptimekuma` | Uptime Kuma | Simple Icons 16.39.0, CC0-1.0 |
 | `event.svg` | empty / unknown (fallback) | Three-bar activity pulse | Custom for Lynx |

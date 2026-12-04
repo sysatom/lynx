@@ -9,6 +9,7 @@ import (
 type ConnectorsConfig struct {
 	GitHub       GitHubConfig       `json:"github" yaml:"github" mapstructure:"github"`
 	Slack        SlackConfig        `json:"slack" yaml:"slack" mapstructure:"slack"`
+	Trello       TrelloConfig       `json:"trello" yaml:"trello" mapstructure:"trello"`
 	Miniflux     MinifluxConfig     `json:"miniflux" yaml:"miniflux" mapstructure:"miniflux"`
 	Transmission TransmissionConfig `json:"transmission" yaml:"transmission" mapstructure:"transmission"`
 	Memos        MemosConfig        `json:"memos" yaml:"memos" mapstructure:"memos"`
@@ -120,6 +121,32 @@ func (c SlackConfig) BotScopes() []string {
 		return append([]string(nil), SlackDefaultBotScopes...)
 	}
 	return out
+}
+
+// TrelloConfig holds Trello OAuth 1.0a and webhook settings.
+// Trello is a webhook exception among connectors: it does not poll.
+type TrelloConfig struct {
+	Enabled     bool   `json:"enabled" yaml:"enabled" mapstructure:"enabled"`
+	APIKey      string `json:"api_key" yaml:"api_key" mapstructure:"api_key"`
+	AppSecret   string `json:"app_secret" yaml:"app_secret" mapstructure:"app_secret"`
+	RedirectURL string `json:"redirect_url" yaml:"redirect_url" mapstructure:"redirect_url"`
+	WebhookURL  string `json:"webhook_url" yaml:"webhook_url" mapstructure:"webhook_url"`
+	// Expiration is the Trello token lifetime requested at authorize
+	// time: 1hour, 1day, 30days, or never. Empty uses never.
+	Expiration string `json:"expiration" yaml:"expiration" mapstructure:"expiration"`
+	// BoardIDs, when set, limits webhook registration to those boards.
+	// Empty means every open board the authorized member can access.
+	BoardIDs []string `json:"board_ids" yaml:"board_ids" mapstructure:"board_ids"`
+}
+
+// TokenExpiration returns a Trello authorize expiration value.
+func (c TrelloConfig) TokenExpiration() string {
+	switch strings.ToLower(strings.TrimSpace(c.Expiration)) {
+	case "1hour", "1day", "30days", "never":
+		return strings.ToLower(strings.TrimSpace(c.Expiration))
+	default:
+		return "never"
+	}
 }
 
 // MinifluxConfig holds Miniflux connector settings.
