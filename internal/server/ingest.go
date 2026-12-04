@@ -1,6 +1,7 @@
 package server
 
 import (
+	"strings"
 	"sync"
 
 	"github.com/bytedance/sonic"
@@ -181,4 +182,36 @@ func (a *App) handleIngest(c fiber.Ctx) error {
 		Int("received", len(body.Events)).Int("created", created).Int("duplicates", dup).
 		Msg("ingest batch stored")
 	return c.JSON(fiber.Map{"results": results})
+}
+
+type ingestHeartbeatBody struct {
+	Source string `json:"source"`
+}
+
+// handleIngestHeartbeat records exporter process liveness for a source.
+// It does not write RawEvents; Apps uses last_alive_at for Connected.
+func (a *App) handleIngestHeartbeat(c fiber.Ctx) error {
+	var body ingestHeartbeatBody
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid json")
+	}
+	source := strings.TrimSpace(body.Source)
+	if source == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "source required")
+	}
+	allowed, _ := c.Locals("token_allowed_sources").([]string)
+	if !store.TokenAllowsSource(allowed, source) {
+		tokenID, _ := c.Locals("token_id").(string)
+		flog.Module("ingest").Warn().Str("token_id", tokenID).Str("source", source).Msg("heartbeat rejected: source not allowed for token")
+		return fiber.NewError(fiber.StatusForbidden, "source not allowed for this token")
+	}
+	if err := a.store.TouchAlive(c.Context(), source); err != nil {
+		return err
+	}
+	tokenID, _ := c.Locals("token_id").(string)
+	if err := a.store.TouchAPITokenLastUsed(c.Context(), tokenID); err != nil {
+		flog.Module("ingest").Warn().Err(err).Str("token_id", tokenID).Msg("failed to record token last used")
+	}
+	flog.Module("ingest").Debug().Str("token_id", tokenID).Str("source", source).Msg("exporter heartbeat")
+	return c.SendStatus(fiber.StatusNoContent)
 }

@@ -15,6 +15,8 @@ const (
 	FieldID = "id"
 	// FieldLastSeenAt holds the string denoting the last_seen_at field in the database.
 	FieldLastSeenAt = "last_seen_at"
+	// FieldLastAliveAt holds the string denoting the last_alive_at field in the database.
+	FieldLastAliveAt = "last_alive_at"
 	// FieldLastExternalID holds the string denoting the last_external_id field in the database.
 	FieldLastExternalID = "last_external_id"
 	// Table holds the table name of the ingestheartbeat in the database.
@@ -25,6 +27,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldLastSeenAt,
+	FieldLastAliveAt,
 	FieldLastExternalID,
 }
 
@@ -58,6 +61,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByLastSeenAt orders the results by the last_seen_at field.
 func ByLastSeenAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastSeenAt, opts...).ToFunc()
+}
+
+// ByLastAliveAt orders the results by the last_alive_at field.
+func ByLastAliveAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLastAliveAt, opts...).ToFunc()
 }
 
 // ByLastExternalID orders the results by the last_external_id field.

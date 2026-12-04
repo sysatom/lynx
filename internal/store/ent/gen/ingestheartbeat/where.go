@@ -69,6 +69,11 @@ func LastSeenAt(v time.Time) predicate.IngestHeartbeat {
 	return predicate.IngestHeartbeat(sql.FieldEQ(FieldLastSeenAt, v))
 }
 
+// LastAliveAt applies equality check predicate on the "last_alive_at" field. It's identical to LastAliveAtEQ.
+func LastAliveAt(v time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldEQ(FieldLastAliveAt, v))
+}
+
 // LastExternalID applies equality check predicate on the "last_external_id" field. It's identical to LastExternalIDEQ.
 func LastExternalID(v string) predicate.IngestHeartbeat {
 	return predicate.IngestHeartbeat(sql.FieldEQ(FieldLastExternalID, v))
@@ -112,6 +117,56 @@ func LastSeenAtLT(v time.Time) predicate.IngestHeartbeat {
 // LastSeenAtLTE applies the LTE predicate on the "last_seen_at" field.
 func LastSeenAtLTE(v time.Time) predicate.IngestHeartbeat {
 	return predicate.IngestHeartbeat(sql.FieldLTE(FieldLastSeenAt, v))
+}
+
+// LastAliveAtEQ applies the EQ predicate on the "last_alive_at" field.
+func LastAliveAtEQ(v time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldEQ(FieldLastAliveAt, v))
+}
+
+// LastAliveAtNEQ applies the NEQ predicate on the "last_alive_at" field.
+func LastAliveAtNEQ(v time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldNEQ(FieldLastAliveAt, v))
+}
+
+// LastAliveAtIn applies the In predicate on the "last_alive_at" field.
+func LastAliveAtIn(vs ...time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldIn(FieldLastAliveAt, vs...))
+}
+
+// LastAliveAtNotIn applies the NotIn predicate on the "last_alive_at" field.
+func LastAliveAtNotIn(vs ...time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldNotIn(FieldLastAliveAt, vs...))
+}
+
+// LastAliveAtGT applies the GT predicate on the "last_alive_at" field.
+func LastAliveAtGT(v time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldGT(FieldLastAliveAt, v))
+}
+
+// LastAliveAtGTE applies the GTE predicate on the "last_alive_at" field.
+func LastAliveAtGTE(v time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldGTE(FieldLastAliveAt, v))
+}
+
+// LastAliveAtLT applies the LT predicate on the "last_alive_at" field.
+func LastAliveAtLT(v time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldLT(FieldLastAliveAt, v))
+}
+
+// LastAliveAtLTE applies the LTE predicate on the "last_alive_at" field.
+func LastAliveAtLTE(v time.Time) predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldLTE(FieldLastAliveAt, v))
+}
+
+// LastAliveAtIsNil applies the IsNil predicate on the "last_alive_at" field.
+func LastAliveAtIsNil() predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldIsNull(FieldLastAliveAt))
+}
+
+// LastAliveAtNotNil applies the NotNil predicate on the "last_alive_at" field.
+func LastAliveAtNotNil() predicate.IngestHeartbeat {
+	return predicate.IngestHeartbeat(sql.FieldNotNull(FieldLastAliveAt))
 }
 
 // LastExternalIDEQ applies the EQ predicate on the "last_external_id" field.

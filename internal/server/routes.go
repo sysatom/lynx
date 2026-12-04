@@ -10,6 +10,7 @@ func (a *App) routes() {
 
 	api := a.fiber.Group("/api/v1")
 	api.Post("/ingest/events", a.requireIngestToken, a.handleIngest)
+	api.Post("/ingest/heartbeat", a.requireIngestToken, a.handleIngestHeartbeat)
 	api.Post("/ingest/hooks", a.handleIngestHook)
 	api.Post("/ingest/hooks/:preset", a.handleIngestHook)
 

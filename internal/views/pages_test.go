@@ -934,7 +934,7 @@ func TestAppsPage_RendersCatalogCardsAndTokenBanner(t *testing.T) {
 			{
 				Key: "docker", Name: "Docker exporter", Description: "Container events from the Docker exporter CLI.", Category: "api",
 				Source: "docker", Kind: "exporter", Connected: true, StatusLabel: "Connected", StatusClass: "app-status is-connected",
-				DetailLabel: "Last seen", DetailAt: lastSuccess, EventsURL: "/app/events?source=docker",
+				DetailLabel: "Last alive", DetailAt: lastSuccess, EventsURL: "/app/events?source=docker",
 			},
 		},
 		Available: []AppCard{{

@@ -37,6 +37,20 @@ func (_c *IngestHeartbeatCreate) SetNillableLastSeenAt(v *time.Time) *IngestHear
 	return _c
 }
 
+// SetLastAliveAt sets the "last_alive_at" field.
+func (_c *IngestHeartbeatCreate) SetLastAliveAt(v time.Time) *IngestHeartbeatCreate {
+	_c.mutation.SetLastAliveAt(v)
+	return _c
+}
+
+// SetNillableLastAliveAt sets the "last_alive_at" field if the given value is not nil.
+func (_c *IngestHeartbeatCreate) SetNillableLastAliveAt(v *time.Time) *IngestHeartbeatCreate {
+	if v != nil {
+		_c.SetLastAliveAt(*v)
+	}
+	return _c
+}
+
 // SetLastExternalID sets the "last_external_id" field.
 func (_c *IngestHeartbeatCreate) SetLastExternalID(v string) *IngestHeartbeatCreate {
 	_c.mutation.SetLastExternalID(v)
@@ -155,6 +169,10 @@ func (_c *IngestHeartbeatCreate) createSpec() (*IngestHeartbeat, *sqlgraph.Creat
 		_spec.SetField(ingestheartbeat.FieldLastSeenAt, field.TypeTime, value)
 		_node.LastSeenAt = value
 	}
+	if value, ok := _c.mutation.LastAliveAt(); ok {
+		_spec.SetField(ingestheartbeat.FieldLastAliveAt, field.TypeTime, value)
+		_node.LastAliveAt = &value
+	}
 	if value, ok := _c.mutation.LastExternalID(); ok {
 		_spec.SetField(ingestheartbeat.FieldLastExternalID, field.TypeString, value)
 		_node.LastExternalID = value
@@ -220,6 +238,24 @@ func (u *IngestHeartbeatUpsert) SetLastSeenAt(v time.Time) *IngestHeartbeatUpser
 // UpdateLastSeenAt sets the "last_seen_at" field to the value that was provided on create.
 func (u *IngestHeartbeatUpsert) UpdateLastSeenAt() *IngestHeartbeatUpsert {
 	u.SetExcluded(ingestheartbeat.FieldLastSeenAt)
+	return u
+}
+
+// SetLastAliveAt sets the "last_alive_at" field.
+func (u *IngestHeartbeatUpsert) SetLastAliveAt(v time.Time) *IngestHeartbeatUpsert {
+	u.Set(ingestheartbeat.FieldLastAliveAt, v)
+	return u
+}
+
+// UpdateLastAliveAt sets the "last_alive_at" field to the value that was provided on create.
+func (u *IngestHeartbeatUpsert) UpdateLastAliveAt() *IngestHeartbeatUpsert {
+	u.SetExcluded(ingestheartbeat.FieldLastAliveAt)
+	return u
+}
+
+// ClearLastAliveAt clears the value of the "last_alive_at" field.
+func (u *IngestHeartbeatUpsert) ClearLastAliveAt() *IngestHeartbeatUpsert {
+	u.SetNull(ingestheartbeat.FieldLastAliveAt)
 	return u
 }
 
@@ -294,6 +330,27 @@ func (u *IngestHeartbeatUpsertOne) SetLastSeenAt(v time.Time) *IngestHeartbeatUp
 func (u *IngestHeartbeatUpsertOne) UpdateLastSeenAt() *IngestHeartbeatUpsertOne {
 	return u.Update(func(s *IngestHeartbeatUpsert) {
 		s.UpdateLastSeenAt()
+	})
+}
+
+// SetLastAliveAt sets the "last_alive_at" field.
+func (u *IngestHeartbeatUpsertOne) SetLastAliveAt(v time.Time) *IngestHeartbeatUpsertOne {
+	return u.Update(func(s *IngestHeartbeatUpsert) {
+		s.SetLastAliveAt(v)
+	})
+}
+
+// UpdateLastAliveAt sets the "last_alive_at" field to the value that was provided on create.
+func (u *IngestHeartbeatUpsertOne) UpdateLastAliveAt() *IngestHeartbeatUpsertOne {
+	return u.Update(func(s *IngestHeartbeatUpsert) {
+		s.UpdateLastAliveAt()
+	})
+}
+
+// ClearLastAliveAt clears the value of the "last_alive_at" field.
+func (u *IngestHeartbeatUpsertOne) ClearLastAliveAt() *IngestHeartbeatUpsertOne {
+	return u.Update(func(s *IngestHeartbeatUpsert) {
+		s.ClearLastAliveAt()
 	})
 }
 
@@ -537,6 +594,27 @@ func (u *IngestHeartbeatUpsertBulk) SetLastSeenAt(v time.Time) *IngestHeartbeatU
 func (u *IngestHeartbeatUpsertBulk) UpdateLastSeenAt() *IngestHeartbeatUpsertBulk {
 	return u.Update(func(s *IngestHeartbeatUpsert) {
 		s.UpdateLastSeenAt()
+	})
+}
+
+// SetLastAliveAt sets the "last_alive_at" field.
+func (u *IngestHeartbeatUpsertBulk) SetLastAliveAt(v time.Time) *IngestHeartbeatUpsertBulk {
+	return u.Update(func(s *IngestHeartbeatUpsert) {
+		s.SetLastAliveAt(v)
+	})
+}
+
+// UpdateLastAliveAt sets the "last_alive_at" field to the value that was provided on create.
+func (u *IngestHeartbeatUpsertBulk) UpdateLastAliveAt() *IngestHeartbeatUpsertBulk {
+	return u.Update(func(s *IngestHeartbeatUpsert) {
+		s.UpdateLastAliveAt()
+	})
+}
+
+// ClearLastAliveAt clears the value of the "last_alive_at" field.
+func (u *IngestHeartbeatUpsertBulk) ClearLastAliveAt() *IngestHeartbeatUpsertBulk {
+	return u.Update(func(s *IngestHeartbeatUpsert) {
+		s.ClearLastAliveAt()
 	})
 }
 

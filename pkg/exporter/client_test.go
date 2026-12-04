@@ -51,3 +51,22 @@ func TestIngest_ErrorStatusIncludesBody_Behavior(t *testing.T) {
 	require.ErrorContains(t, err, "ingest status 401")
 	require.ErrorContains(t, err, "bad token")
 }
+
+func TestHeartbeat_PostsSourceWithAuth_Behavior(t *testing.T) {
+	var gotPath, gotAuth string
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		gotAuth = r.Header.Get("Authorization")
+		gotBody, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	require.NoError(t, NewClient(srv.URL, "secret-token").Heartbeat(context.Background(), "docker"))
+	require.Equal(t, "/api/v1/ingest/heartbeat", gotPath)
+	require.Equal(t, "Bearer secret-token", gotAuth)
+	var sent heartbeatRequest
+	require.NoError(t, sonic.Unmarshal(gotBody, &sent))
+	require.Equal(t, "docker", sent.Source)
+}

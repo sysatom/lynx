@@ -418,15 +418,16 @@ func (s *Store) ListRollups(ctx context.Context, since, until time.Time) ([]dome
 	return out, nil
 }
 
-// IngestHeartbeatInfo is the last ingest seen from one source.
+// IngestHeartbeatInfo is the last event and process liveness for one source.
 type IngestHeartbeatInfo struct {
 	Source         string
 	LastSeenAt     time.Time
+	LastAliveAt    time.Time
 	LastExternalID string
 }
 
-// ListIngestHeartbeats returns the last ingest of every source that
-// has reported through the ingest API, ordered by source.
+// ListIngestHeartbeats returns every source that has reported an event
+// or process heartbeat, ordered by source.
 func (s *Store) ListIngestHeartbeats(ctx context.Context) ([]IngestHeartbeatInfo, error) {
 	rows, err := s.client.IngestHeartbeat.Query().Order(ingestheartbeat.ByID()).All(ctx)
 	if err != nil {
@@ -434,19 +435,43 @@ func (s *Store) ListIngestHeartbeats(ctx context.Context) ([]IngestHeartbeatInfo
 	}
 	out := make([]IngestHeartbeatInfo, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, IngestHeartbeatInfo{Source: r.ID, LastSeenAt: r.LastSeenAt, LastExternalID: r.LastExternalID})
+		info := IngestHeartbeatInfo{Source: r.ID, LastSeenAt: r.LastSeenAt, LastExternalID: r.LastExternalID}
+		if r.LastAliveAt != nil {
+			info.LastAliveAt = *r.LastAliveAt
+		}
+		out = append(out, info)
 	}
 	return out, nil
 }
 
-// TouchHeartbeat records last ingest from a source.
+// TouchHeartbeat records last event ingest from a source without
+// changing process liveness (last_alive_at).
 func (s *Store) TouchHeartbeat(ctx context.Context, source, externalID string) error {
+	now := time.Now().UTC()
 	return s.client.IngestHeartbeat.Create().
 		SetID(source).
-		SetLastSeenAt(time.Now().UTC()).
+		SetLastSeenAt(now).
 		SetLastExternalID(externalID).
 		OnConflictColumns("id").
-		UpdateNewValues().
+		Update(func(u *gen.IngestHeartbeatUpsert) {
+			u.SetLastSeenAt(now).SetLastExternalID(externalID)
+		}).
+		Exec(ctx)
+}
+
+// TouchAlive records exporter process liveness for a source without
+// changing last event fields.
+func (s *Store) TouchAlive(ctx context.Context, source string) error {
+	now := time.Now().UTC()
+	return s.client.IngestHeartbeat.Create().
+		SetID(source).
+		SetLastAliveAt(now).
+		SetLastSeenAt(time.Time{}).
+		SetLastExternalID("").
+		OnConflictColumns("id").
+		Update(func(u *gen.IngestHeartbeatUpsert) {
+			u.SetLastAliveAt(now)
+		}).
 		Exec(ctx)
 }
 

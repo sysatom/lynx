@@ -26,6 +26,12 @@ not create duplicate facts. Prefer catalog-friendly types in
 `<source>.<entity>.<event>` form, and set `title` when the source has
 one.
 
+`Client.Heartbeat` POSTs `{"source":"<name>"}` to
+`/api/v1/ingest/heartbeat` on a fixed cadence (Docker: immediately,
+then every 30s). The Apps page treats an exporter as Connected only
+while `last_alive_at` is within 90s; event ingest alone updates
+`last_seen_at` and does not keep the process Connected.
+
 ## Add a new exporter
 
 ```text
@@ -38,7 +44,8 @@ under `cmd/exporter/docker` is the reference implementation.
 ## Docker events exporter
 
 `lynx-exporter-docker` is currently the only exporter in the tree. It
-ingests Docker *container* events (the Engine API request is filtered to
+heartbeats `source=docker` for process liveness and ingests Docker
+*container* events (the Engine API request is filtered to
 `type=container`).
 
 It prefers the Docker Engine events API, using `DOCKER_HOST` when set,

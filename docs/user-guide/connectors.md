@@ -28,10 +28,11 @@ in; a connected connector keeps a Configure action that reopens the
 same snippet (set `enabled: false` or remove the block to disconnect).
 Lynx must be restarted after editing the file. The page does not write
 `lynx.yaml`. Exporters have no catalog entry of their own; an exporter
-appears on the Apps page only after its source first reports through
-the ingest API, with Events but no yaml Configure action. Ingest
-tokens are managed from the API tokens banner on the Apps page, which
-leads to the Tokens page.
+appears after its source first reports an event or a process heartbeat.
+Connected requires a fresh process heartbeat (`last_alive_at` within
+90s); otherwise the card shows Offline with Last alive / Last seen.
+There is no yaml Configure action. Ingest tokens are managed from the
+API tokens banner on the Apps page, which leads to the Tokens page.
 
 
 

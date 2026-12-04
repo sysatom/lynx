@@ -19,6 +19,8 @@ type IngestHeartbeat struct {
 	ID string `json:"id,omitempty"`
 	// LastSeenAt holds the value of the "last_seen_at" field.
 	LastSeenAt time.Time `json:"last_seen_at,omitempty"`
+	// LastAliveAt holds the value of the "last_alive_at" field.
+	LastAliveAt *time.Time `json:"last_alive_at,omitempty"`
 	// LastExternalID holds the value of the "last_external_id" field.
 	LastExternalID string `json:"last_external_id,omitempty"`
 	selectValues   sql.SelectValues
@@ -31,7 +33,7 @@ func (*IngestHeartbeat) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case ingestheartbeat.FieldID, ingestheartbeat.FieldLastExternalID:
 			values[i] = new(sql.NullString)
-		case ingestheartbeat.FieldLastSeenAt:
+		case ingestheartbeat.FieldLastSeenAt, ingestheartbeat.FieldLastAliveAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -59,6 +61,13 @@ func (_m *IngestHeartbeat) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field last_seen_at", values[i])
 			} else if value.Valid {
 				_m.LastSeenAt = value.Time
+			}
+		case ingestheartbeat.FieldLastAliveAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field last_alive_at", values[i])
+			} else if value.Valid {
+				_m.LastAliveAt = new(time.Time)
+				*_m.LastAliveAt = value.Time
 			}
 		case ingestheartbeat.FieldLastExternalID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -104,6 +113,11 @@ func (_m *IngestHeartbeat) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("last_seen_at=")
 	builder.WriteString(_m.LastSeenAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.LastAliveAt; v != nil {
+		builder.WriteString("last_alive_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("last_external_id=")
 	builder.WriteString(_m.LastExternalID)

@@ -314,8 +314,10 @@ page; it is not used to poll repositories, issues, or releases.
 
 The Apps page (`/app/apps`) is a read-only catalog over this same
 configuration: one card per catalog entry, status from
-`connector_states`, and exporter cards only for sources present in
-`ingest_heartbeats`. Its static display catalog lives in
+`connector_states`, and exporter cards for sources present in
+`ingest_heartbeats`. Exporter Connected status uses `last_alive_at`
+(process heartbeat, fresh within 90s); `last_seen_at` is the last
+event only. Its static display catalog lives in
 `internal/server/apps.go`; a test reflects over `ConnectorsConfig`
 and fails when a connector has no catalog entry, so adding a
 connector above also means adding its Apps entry. The page never

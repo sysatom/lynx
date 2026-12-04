@@ -95,7 +95,14 @@ func runExporter(lc fx.Lifecycle, cli *exporter.Client, shutdowner fx.Shutdowner
 	})
 }
 
+const (
+	dockerSource          = "docker"
+	exporterHeartbeatEvery = 30 * time.Second
+)
+
 func run(ctx context.Context, cli *exporter.Client) error {
+	go runHeartbeat(ctx, cli, dockerSource)
+
 	if os.Getenv("LYNX_DOCKER_STDIN") == "1" {
 		flog.Info("LYNX_DOCKER_STDIN=1; using stdin JSON lines")
 		if err := runStdin(ctx, cli); err != nil {
@@ -114,6 +121,32 @@ func run(ctx context.Context, cli *exporter.Client) error {
 		}
 	}
 	return nil
+}
+
+// runHeartbeat posts process liveness immediately, then every
+// exporterHeartbeatEvery, until ctx is cancelled.
+func runHeartbeat(ctx context.Context, cli *exporter.Client, source string) {
+	send := func() {
+		if err := cli.Heartbeat(ctx, source); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			flog.ErrFields(err, "exporter heartbeat", map[string]any{"source": source})
+			return
+		}
+		flog.DebugFields("exporter heartbeat ok", map[string]any{"source": source})
+	}
+	send()
+	t := time.NewTicker(exporterHeartbeatEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			send()
+		}
+	}
 }
 
 func runStdin(ctx context.Context, cli *exporter.Client) error {

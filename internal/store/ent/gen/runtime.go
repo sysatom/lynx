@@ -203,7 +203,7 @@ func init() {
 	// ingestheartbeat.DefaultLastSeenAt holds the default value on creation for the last_seen_at field.
 	ingestheartbeat.DefaultLastSeenAt = ingestheartbeatDescLastSeenAt.Default.(func() time.Time)
 	// ingestheartbeatDescLastExternalID is the schema descriptor for last_external_id field.
-	ingestheartbeatDescLastExternalID := ingestheartbeatFields[2].Descriptor()
+	ingestheartbeatDescLastExternalID := ingestheartbeatFields[3].Descriptor()
 	// ingestheartbeat.DefaultLastExternalID holds the default value on creation for the last_external_id field.
 	ingestheartbeat.DefaultLastExternalID = ingestheartbeatDescLastExternalID.Default.(string)
 	// ingestheartbeatDescID is the schema descriptor for id field.

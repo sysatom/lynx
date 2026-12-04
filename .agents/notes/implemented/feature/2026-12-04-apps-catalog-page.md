@@ -43,10 +43,10 @@ single place to see what is connected and what is failing.
   the browser. That would need a second configuration store beside
   `lynx.yaml`, secret handling for stored credentials, and connector
   hot reload; the file stays the single source of truth pre-1.0.
-- An explicit exporter registry (registration API or table) and
-  health thresholds such as "stale after 24h". Exporters have no
-  reporting cadence Lynx can judge, so cards show Last seen and let
-  the operator decide.
+- An explicit exporter registry (registration API or table). Process
+  liveness later moved to push heartbeats and `last_alive_at` (see
+  `2026-12-04-exporter-process-liveness.md`); this note's earlier
+  "no stale threshold" choice is superseded for exporter cards.
 - A compatibility redirect from `/app/oauth`; per the pre-1.0
   stance the route is removed, not shimmed. The OAuth API paths
   under `/api/v1/oauth/github` are unchanged.

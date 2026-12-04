@@ -3684,6 +3684,7 @@ type IngestHeartbeatMutation struct {
 	typ              string
 	id               *string
 	last_seen_at     *time.Time
+	last_alive_at    *time.Time
 	last_external_id *string
 	clearedFields    map[string]struct{}
 	done             bool
@@ -3831,6 +3832,55 @@ func (m *IngestHeartbeatMutation) ResetLastSeenAt() {
 	m.last_seen_at = nil
 }
 
+// SetLastAliveAt sets the "last_alive_at" field.
+func (m *IngestHeartbeatMutation) SetLastAliveAt(t time.Time) {
+	m.last_alive_at = &t
+}
+
+// LastAliveAt returns the value of the "last_alive_at" field in the mutation.
+func (m *IngestHeartbeatMutation) LastAliveAt() (r time.Time, exists bool) {
+	v := m.last_alive_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastAliveAt returns the old "last_alive_at" field's value of the IngestHeartbeat entity.
+// If the IngestHeartbeat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IngestHeartbeatMutation) OldLastAliveAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastAliveAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastAliveAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastAliveAt: %w", err)
+	}
+	return oldValue.LastAliveAt, nil
+}
+
+// ClearLastAliveAt clears the value of the "last_alive_at" field.
+func (m *IngestHeartbeatMutation) ClearLastAliveAt() {
+	m.last_alive_at = nil
+	m.clearedFields[ingestheartbeat.FieldLastAliveAt] = struct{}{}
+}
+
+// LastAliveAtCleared returns if the "last_alive_at" field was cleared in this mutation.
+func (m *IngestHeartbeatMutation) LastAliveAtCleared() bool {
+	_, ok := m.clearedFields[ingestheartbeat.FieldLastAliveAt]
+	return ok
+}
+
+// ResetLastAliveAt resets all changes to the "last_alive_at" field.
+func (m *IngestHeartbeatMutation) ResetLastAliveAt() {
+	m.last_alive_at = nil
+	delete(m.clearedFields, ingestheartbeat.FieldLastAliveAt)
+}
+
 // SetLastExternalID sets the "last_external_id" field.
 func (m *IngestHeartbeatMutation) SetLastExternalID(s string) {
 	m.last_external_id = &s
@@ -3901,9 +3951,12 @@ func (m *IngestHeartbeatMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *IngestHeartbeatMutation) Fields() []string {
-	fields := make([]string, 0, 2)
+	fields := make([]string, 0, 3)
 	if m.last_seen_at != nil {
 		fields = append(fields, ingestheartbeat.FieldLastSeenAt)
+	}
+	if m.last_alive_at != nil {
+		fields = append(fields, ingestheartbeat.FieldLastAliveAt)
 	}
 	if m.last_external_id != nil {
 		fields = append(fields, ingestheartbeat.FieldLastExternalID)
@@ -3918,6 +3971,8 @@ func (m *IngestHeartbeatMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case ingestheartbeat.FieldLastSeenAt:
 		return m.LastSeenAt()
+	case ingestheartbeat.FieldLastAliveAt:
+		return m.LastAliveAt()
 	case ingestheartbeat.FieldLastExternalID:
 		return m.LastExternalID()
 	}
@@ -3931,6 +3986,8 @@ func (m *IngestHeartbeatMutation) OldField(ctx context.Context, name string) (en
 	switch name {
 	case ingestheartbeat.FieldLastSeenAt:
 		return m.OldLastSeenAt(ctx)
+	case ingestheartbeat.FieldLastAliveAt:
+		return m.OldLastAliveAt(ctx)
 	case ingestheartbeat.FieldLastExternalID:
 		return m.OldLastExternalID(ctx)
 	}
@@ -3948,6 +4005,13 @@ func (m *IngestHeartbeatMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLastSeenAt(v)
+		return nil
+	case ingestheartbeat.FieldLastAliveAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastAliveAt(v)
 		return nil
 	case ingestheartbeat.FieldLastExternalID:
 		v, ok := value.(string)
@@ -3985,7 +4049,11 @@ func (m *IngestHeartbeatMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *IngestHeartbeatMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(ingestheartbeat.FieldLastAliveAt) {
+		fields = append(fields, ingestheartbeat.FieldLastAliveAt)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -3998,6 +4066,11 @@ func (m *IngestHeartbeatMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *IngestHeartbeatMutation) ClearField(name string) error {
+	switch name {
+	case ingestheartbeat.FieldLastAliveAt:
+		m.ClearLastAliveAt()
+		return nil
+	}
 	return fmt.Errorf("unknown IngestHeartbeat nullable field %s", name)
 }
 
@@ -4007,6 +4080,9 @@ func (m *IngestHeartbeatMutation) ResetField(name string) error {
 	switch name {
 	case ingestheartbeat.FieldLastSeenAt:
 		m.ResetLastSeenAt()
+		return nil
+	case ingestheartbeat.FieldLastAliveAt:
+		m.ResetLastAliveAt()
 		return nil
 	case ingestheartbeat.FieldLastExternalID:
 		m.ResetLastExternalID()

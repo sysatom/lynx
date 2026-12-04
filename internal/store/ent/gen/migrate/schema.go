@@ -157,6 +157,7 @@ var (
 	IngestHeartbeatsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "last_seen_at", Type: field.TypeTime},
+		{Name: "last_alive_at", Type: field.TypeTime, Nullable: true},
 		{Name: "last_external_id", Type: field.TypeString, Default: ""},
 	}
 	// IngestHeartbeatsTable holds the schema information for the "ingest_heartbeats" table.

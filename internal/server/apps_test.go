@@ -59,23 +59,24 @@ func TestBuildAppCards_ClassifiesStatusesAndExporters(t *testing.T) {
 	}}
 	pollAt := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	successAt := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 12, 2, 10, 1, 0, 0, time.UTC)
 	states := []connector.State{
 		{Name: "miniflux", LastSuccessAt: successAt},
 		{Name: "duplicati", LastError: "dial failed [redacted]", LastPollAt: pollAt},
 	}
 	heartbeats := []store.IngestHeartbeatInfo{
-		{Source: "docker", LastSeenAt: pollAt},
+		{Source: "docker", LastSeenAt: pollAt, LastAliveAt: now.Add(-30 * time.Second)},
 		{Source: "miniflux", LastSeenAt: pollAt},
 		{Source: "github", LastSeenAt: pollAt},
-		{Source: "custom-exporter", LastSeenAt: pollAt},
+		{Source: "custom-exporter", LastSeenAt: pollAt, LastAliveAt: now.Add(-30 * time.Second)},
 	}
 	github := views.GitHubConnectionData{Enabled: true, Linked: true, Login: "octocat"}
 
-	connected, available, count := buildAppCards(cfg, states, heartbeats, github)
+	connected, available, count := buildAppCards(cfg, states, heartbeats, github, now)
 
 	// Enabled connectors (any sub-status), linked GitHub, and the two
-	// registered exporters; Navidrome/Transmission stay Available
-	// because they are not enabled in this config.
+	// live exporters; Navidrome/Transmission stay Available because
+	// they are not enabled in this config.
 	require.Equal(t, 6, count)
 	require.Len(t, connected, 6)
 	require.Equal(t, "Connected", findAppCard(connected, "miniflux").StatusLabel)
@@ -92,8 +93,11 @@ func TestBuildAppCards_ClassifiesStatusesAndExporters(t *testing.T) {
 
 	// Heartbeats naming catalog apps fold into their connector/GitHub
 	// cards; only unknown sources become exporter cards.
-	require.Equal(t, "exporter", findAppCard(connected, "docker").Kind)
-	require.Equal(t, "Docker exporter", findAppCard(connected, "docker").Name)
+	docker := findAppCard(connected, "docker")
+	require.Equal(t, "exporter", docker.Kind)
+	require.Equal(t, "Docker exporter", docker.Name)
+	require.Equal(t, "Connected", docker.StatusLabel)
+	require.Equal(t, "Last alive", docker.DetailLabel)
 	require.Equal(t, "exporter", findAppCard(connected, "custom-exporter").Kind)
 	require.Equal(t, "connector", findAppCard(connected, "miniflux").Kind)
 	require.Equal(t, "github", findAppCard(connected, "github").Kind)
@@ -111,8 +115,34 @@ func TestBuildAppCards_ClassifiesStatusesAndExporters(t *testing.T) {
 	require.True(t, slices.IsSorted(names), "connected cards not sorted: %v", names)
 }
 
+func TestBuildAppCards_ExporterOfflineWithoutFreshAlive_Behavior(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	staleAlive := now.Add(-2 * time.Minute)
+	seen := now.Add(-time.Hour)
+	heartbeats := []store.IngestHeartbeatInfo{
+		{Source: "docker", LastSeenAt: seen, LastAliveAt: staleAlive},
+		{Source: "curl-only", LastSeenAt: seen},
+	}
+
+	connected, available, count := buildAppCards(config.Config{}, nil, heartbeats, views.GitHubConnectionData{}, now)
+	require.Zero(t, count)
+	require.Empty(t, connected)
+
+	docker := findAppCard(available, "docker")
+	require.Equal(t, "Offline", docker.StatusLabel)
+	require.Equal(t, "Last alive", docker.DetailLabel)
+	require.Equal(t, staleAlive, docker.DetailAt)
+	require.False(t, docker.Connected)
+
+	curlOnly := findAppCard(available, "curl-only")
+	require.Equal(t, "Offline", curlOnly.StatusLabel)
+	require.Equal(t, "Last seen", curlOnly.DetailLabel)
+	require.Equal(t, seen, curlOnly.DetailAt)
+}
+
 func TestBuildAppCards_GitHubUnavailableStates(t *testing.T) {
-	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{})
+	now := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{}, now)
 	require.Zero(t, count)
 	github := findAppCard(available, "github")
 	require.Equal(t, "Disabled", github.StatusLabel)
@@ -120,7 +150,7 @@ func TestBuildAppCards_GitHubUnavailableStates(t *testing.T) {
 
 	_, available, count = buildAppCards(
 		config.Config{Connectors: config.ConnectorsConfig{GitHub: config.GitHubConfig{Enabled: true}}},
-		nil, nil, views.GitHubConnectionData{Enabled: true},
+		nil, nil, views.GitHubConnectionData{Enabled: true}, now,
 	)
 	require.Zero(t, count)
 	github = findAppCard(available, "github")

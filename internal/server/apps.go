@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/internal/store"
@@ -11,6 +12,10 @@ import (
 	"github.com/sysatom/lynx/pkg/config"
 	"github.com/sysatom/lynx/pkg/connector"
 )
+
+// exporterAliveFresh is how recent last_alive_at must be for an
+// exporter card to show Connected (about three 30s CLI heartbeats).
+const exporterAliveFresh = 90 * time.Second
 
 // App catalog categories, in filter order on the Apps page.
 const (
@@ -318,11 +323,11 @@ func connectorEnabledByKey(cfg config.Config) map[string]bool {
 
 // buildAppCards assembles the Connected and Available card sets of the
 // Apps page from config, persisted connector states, ingest
-// heartbeats, and the GitHub connection. Exporters appear only after
-// their source has reported through the ingest API; a heartbeat source
-// that names a catalog app belongs to that app's card, never to a
-// second exporter card.
-func buildAppCards(cfg config.Config, states []connector.State, heartbeats []store.IngestHeartbeatInfo, github views.GitHubConnectionData) (connected, available []views.AppCard, count int) {
+// heartbeats, and the GitHub connection. Exporters appear after their
+// source has reported an event or process heartbeat; Connected requires
+// a fresh last_alive_at. A heartbeat source that names a catalog app
+// belongs to that app's card, never to a second exporter card.
+func buildAppCards(cfg config.Config, states []connector.State, heartbeats []store.IngestHeartbeatInfo, github views.GitHubConnectionData, now time.Time) (connected, available []views.AppCard, count int) {
 	enabled := connectorEnabledByKey(cfg)
 	stateByName := make(map[string]connector.State, len(states))
 	for _, s := range states {
@@ -343,7 +348,7 @@ func buildAppCards(cfg config.Config, states []connector.State, heartbeats []sto
 		if source == "" || catalogKeys[source] {
 			continue
 		}
-		cards = append(cards, exporterAppCard(hb))
+		cards = append(cards, exporterAppCard(hb, now))
 	}
 	sort.Slice(cards, func(i, j int) bool {
 		return strings.ToLower(cards[i].Name) < strings.ToLower(cards[j].Name)
@@ -428,27 +433,44 @@ func githubAppCard(entry appCatalogEntry, github views.GitHubConnectionData) vie
 	return card
 }
 
-func exporterAppCard(hb store.IngestHeartbeatInfo) views.AppCard {
+func exporterAppCard(hb store.IngestHeartbeatInfo, now time.Time) views.AppCard {
 	name := hb.Source
 	description := "Events reported through the ingest API."
 	if hb.Source == "docker" {
 		name = "Docker exporter"
 		description = "Container events from the Docker exporter CLI."
 	}
-	return views.AppCard{
+	card := views.AppCard{
 		Key:         hb.Source,
 		Name:        name,
 		Description: description,
 		Category:    appCategoryAPI,
 		Source:      hb.Source,
 		Kind:        "exporter",
-		Connected:   true,
-		StatusLabel: "Connected",
-		StatusClass: "app-status is-connected",
-		DetailLabel: "Last seen",
-		DetailAt:    hb.LastSeenAt,
 		EventsURL:   views.EventsURL(views.EventFilter{Source: hb.Source}, 1),
 	}
+	alive := !hb.LastAliveAt.IsZero() && !now.Before(hb.LastAliveAt) && now.Sub(hb.LastAliveAt) <= exporterAliveFresh
+	if alive {
+		card.Connected = true
+		card.StatusLabel = "Connected"
+		card.StatusClass = "app-status is-connected"
+		card.DetailLabel = "Last alive"
+		card.DetailAt = hb.LastAliveAt
+		return card
+	}
+	card.StatusLabel = "Offline"
+	card.StatusClass = "app-status is-muted"
+	switch {
+	case !hb.LastAliveAt.IsZero():
+		card.DetailLabel = "Last alive"
+		card.DetailAt = hb.LastAliveAt
+	case !hb.LastSeenAt.IsZero():
+		card.DetailLabel = "Last seen"
+		card.DetailAt = hb.LastSeenAt
+	default:
+		card.Detail = "No process heartbeat yet."
+	}
+	return card
 }
 
 func (a *App) handleAppsPage(c fiber.Ctx) error {
@@ -468,7 +490,7 @@ func (a *App) handleAppsPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	connected, available, count := buildAppCards(a.cfg, states, heartbeats, github)
+	connected, available, count := buildAppCards(a.cfg, states, heartbeats, github, time.Now().UTC())
 	return a.render(c, views.AppsPage(views.AppsPageData{
 		CSRFToken:      csrfFromLocals(c),
 		ConnectedCount: count,

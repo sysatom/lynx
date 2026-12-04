@@ -42,6 +42,26 @@ func (_u *IngestHeartbeatUpdate) SetNillableLastSeenAt(v *time.Time) *IngestHear
 	return _u
 }
 
+// SetLastAliveAt sets the "last_alive_at" field.
+func (_u *IngestHeartbeatUpdate) SetLastAliveAt(v time.Time) *IngestHeartbeatUpdate {
+	_u.mutation.SetLastAliveAt(v)
+	return _u
+}
+
+// SetNillableLastAliveAt sets the "last_alive_at" field if the given value is not nil.
+func (_u *IngestHeartbeatUpdate) SetNillableLastAliveAt(v *time.Time) *IngestHeartbeatUpdate {
+	if v != nil {
+		_u.SetLastAliveAt(*v)
+	}
+	return _u
+}
+
+// ClearLastAliveAt clears the value of the "last_alive_at" field.
+func (_u *IngestHeartbeatUpdate) ClearLastAliveAt() *IngestHeartbeatUpdate {
+	_u.mutation.ClearLastAliveAt()
+	return _u
+}
+
 // SetLastExternalID sets the "last_external_id" field.
 func (_u *IngestHeartbeatUpdate) SetLastExternalID(v string) *IngestHeartbeatUpdate {
 	_u.mutation.SetLastExternalID(v)
@@ -100,6 +120,12 @@ func (_u *IngestHeartbeatUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.LastSeenAt(); ok {
 		_spec.SetField(ingestheartbeat.FieldLastSeenAt, field.TypeTime, value)
 	}
+	if value, ok := _u.mutation.LastAliveAt(); ok {
+		_spec.SetField(ingestheartbeat.FieldLastAliveAt, field.TypeTime, value)
+	}
+	if _u.mutation.LastAliveAtCleared() {
+		_spec.ClearField(ingestheartbeat.FieldLastAliveAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.LastExternalID(); ok {
 		_spec.SetField(ingestheartbeat.FieldLastExternalID, field.TypeString, value)
 	}
@@ -134,6 +160,26 @@ func (_u *IngestHeartbeatUpdateOne) SetNillableLastSeenAt(v *time.Time) *IngestH
 	if v != nil {
 		_u.SetLastSeenAt(*v)
 	}
+	return _u
+}
+
+// SetLastAliveAt sets the "last_alive_at" field.
+func (_u *IngestHeartbeatUpdateOne) SetLastAliveAt(v time.Time) *IngestHeartbeatUpdateOne {
+	_u.mutation.SetLastAliveAt(v)
+	return _u
+}
+
+// SetNillableLastAliveAt sets the "last_alive_at" field if the given value is not nil.
+func (_u *IngestHeartbeatUpdateOne) SetNillableLastAliveAt(v *time.Time) *IngestHeartbeatUpdateOne {
+	if v != nil {
+		_u.SetLastAliveAt(*v)
+	}
+	return _u
+}
+
+// ClearLastAliveAt clears the value of the "last_alive_at" field.
+func (_u *IngestHeartbeatUpdateOne) ClearLastAliveAt() *IngestHeartbeatUpdateOne {
+	_u.mutation.ClearLastAliveAt()
 	return _u
 }
 
@@ -224,6 +270,12 @@ func (_u *IngestHeartbeatUpdateOne) sqlSave(ctx context.Context) (_node *IngestH
 	}
 	if value, ok := _u.mutation.LastSeenAt(); ok {
 		_spec.SetField(ingestheartbeat.FieldLastSeenAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.LastAliveAt(); ok {
+		_spec.SetField(ingestheartbeat.FieldLastAliveAt, field.TypeTime, value)
+	}
+	if _u.mutation.LastAliveAtCleared() {
+		_spec.ClearField(ingestheartbeat.FieldLastAliveAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.LastExternalID(); ok {
 		_spec.SetField(ingestheartbeat.FieldLastExternalID, field.TypeString, value)
