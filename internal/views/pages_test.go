@@ -867,6 +867,9 @@ func TestNotificationsPage_ShowsChannelManagement(t *testing.T) {
 	require.Contains(t, emptyHTML, "Add a notify step to a pipeline")
 	require.Contains(t, emptyHTML, `onclick="lynxOpenCreateChannel()"`)
 	require.Contains(t, emptyHTML, `id="channel-dialog"`)
+	require.Contains(t, emptyHTML, `id="channel-test"`)
+	require.Contains(t, emptyHTML, `id="channel-form-ok"`)
+	require.Contains(t, emptyHTML, `onclick="lynxTestChannel()"`)
 	require.Contains(t, emptyHTML, `value="inapp"`)
 	require.Contains(t, emptyHTML, `value="webhook"`)
 	require.Contains(t, emptyHTML, `value="ntfy"`)
@@ -887,7 +890,9 @@ func TestNotificationsPage_ShowsChannelManagement(t *testing.T) {
 	require.Contains(t, html, "ops @ https://ntfy.sh")
 	require.Contains(t, html, `data-channel-id="ch-1"`)
 	require.Contains(t, html, `onclick="lynxEditChannel(this)"`)
+	require.Contains(t, html, `onclick="lynxTestSavedChannel(this)"`)
 	require.Contains(t, html, `onclick="lynxDeleteChannel(this)"`)
+	require.Contains(t, html, `id="channel-list-status"`)
 	require.NotContains(t, html, "No channels yet")
 }
 

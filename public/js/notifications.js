@@ -35,10 +35,15 @@ function lynxShowChannelKindFields(kind) {
   });
 }
 
-function lynxClearChannelFormError() {
+function lynxClearChannelFormStatus() {
   const errorBox = document.getElementById('channel-form-error');
   errorBox.hidden = true;
   errorBox.textContent = '';
+  const okBox = document.getElementById('channel-form-ok');
+  if (okBox) {
+    okBox.hidden = true;
+    okBox.textContent = '';
+  }
 }
 
 function lynxResetChannelForm() {
@@ -49,7 +54,7 @@ function lynxResetChannelForm() {
   document.getElementById('channel-password').placeholder = '';
   document.getElementById('channel-kind').value = 'inapp';
   lynxShowChannelKindFields('inapp');
-  lynxClearChannelFormError();
+  lynxClearChannelFormStatus();
   const submit = document.getElementById('channel-form-submit');
   submit.disabled = false;
   submit.textContent = 'Save';
@@ -103,6 +108,20 @@ function lynxOnChannelKindChange(select) {
   lynxShowChannelKindFields(select.value);
 }
 
+function lynxChannelFormBody() {
+  const body = {
+    name: document.getElementById('channel-name').value.trim(),
+    kind: document.getElementById('channel-kind').value,
+    config: lynxChannelFormConfig(document.getElementById('channel-kind').value),
+    enabled: document.getElementById('channel-enabled').checked,
+  };
+  const id = document.getElementById('channel-id').value.trim();
+  if (id) {
+    body.id = id;
+  }
+  return body;
+}
+
 function lynxChannelFormConfig(kind) {
   switch (kind) {
     case 'webhook':
@@ -133,22 +152,12 @@ async function lynxSaveChannel(event) {
   event.preventDefault();
   const errorBox = document.getElementById('channel-form-error');
   const submit = document.getElementById('channel-form-submit');
-  const name = document.getElementById('channel-name').value.trim();
-  const kind = document.getElementById('channel-kind').value;
-  if (!name) {
+  const body = lynxChannelFormBody();
+  if (!body.name) {
+    lynxClearChannelFormStatus();
     errorBox.textContent = 'Name is required.';
     errorBox.hidden = false;
     return false;
-  }
-  const body = {
-    name,
-    kind,
-    config: lynxChannelFormConfig(kind),
-    enabled: document.getElementById('channel-enabled').checked,
-  };
-  const id = document.getElementById('channel-id').value.trim();
-  if (id) {
-    body.id = id;
   }
   submit.disabled = true;
   submit.textContent = 'Saving...';
@@ -161,12 +170,98 @@ async function lynxSaveChannel(event) {
   } catch (err) {
     submit.disabled = false;
     submit.textContent = 'Save';
+    lynxClearChannelFormStatus();
     errorBox.textContent = err.message;
     errorBox.hidden = false;
     return false;
   }
   window.location.reload();
   return false;
+}
+
+async function lynxTestChannel() {
+  const errorBox = document.getElementById('channel-form-error');
+  const okBox = document.getElementById('channel-form-ok');
+  const testBtn = document.getElementById('channel-test');
+  const body = lynxChannelFormBody();
+  lynxClearChannelFormStatus();
+  if (!body.name) {
+    errorBox.textContent = 'Name is required.';
+    errorBox.hidden = false;
+    return;
+  }
+  testBtn.disabled = true;
+  testBtn.textContent = 'Sending...';
+  try {
+    await lynxNotifyRequest('/api/v1/notify/channels/test', {
+      method: 'POST',
+      headers: lynxNotifyJSONHeaders(),
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    testBtn.disabled = false;
+    testBtn.textContent = 'Test';
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
+    return;
+  }
+  testBtn.disabled = false;
+  testBtn.textContent = 'Test';
+  if (body.kind === 'inapp') {
+    okBox.textContent =
+      'Sent. Reload the page to see the test notice in Notices.';
+  } else {
+    okBox.textContent = 'Sent.';
+  }
+  okBox.hidden = false;
+}
+
+function lynxShowChannelListStatus(ok, message) {
+  const box = document.getElementById('channel-list-status');
+  if (!box) {
+    return;
+  }
+  box.className = ok ? 'alert alert-success' : 'alert alert-error';
+  box.setAttribute('role', ok ? 'status' : 'alert');
+  box.textContent = message;
+  box.hidden = false;
+}
+
+async function lynxTestSavedChannel(btn) {
+  const id = btn.dataset.channelId;
+  const kind = btn.dataset.channelKind;
+  const box = document.getElementById('channel-list-status');
+  if (box) {
+    box.hidden = true;
+  }
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = 'Sending...';
+  try {
+    await lynxNotifyRequest(
+      '/api/v1/notify/channels/' + encodeURIComponent(id) + '/test',
+      {
+        method: 'POST',
+        headers: lynxNotifyJSONHeaders(),
+        body: '{}',
+      },
+    );
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = label;
+    lynxShowChannelListStatus(false, err.message);
+    return;
+  }
+  btn.disabled = false;
+  btn.textContent = label;
+  if (kind === 'inapp') {
+    lynxShowChannelListStatus(
+      true,
+      'Sent. Reload the page to see the test notice in Notices.',
+    );
+    return;
+  }
+  lynxShowChannelListStatus(true, 'Sent.');
 }
 
 async function lynxDeleteChannel(btn) {
@@ -264,6 +359,8 @@ Object.assign(window, {
   lynxEditChannel,
   lynxOnChannelKindChange,
   lynxSaveChannel,
+  lynxTestChannel,
+  lynxTestSavedChannel,
   lynxDeleteChannel,
   lynxMarkNotificationRead,
   lynxMarkAllNotificationsRead,

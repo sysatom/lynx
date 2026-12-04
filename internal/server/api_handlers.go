@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"time"
@@ -291,26 +292,9 @@ func (a *App) handleSaveNotifyChannel(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	var existing *store.NotifyChannel
-	if id != "" {
-		existing, err = a.store.GetNotifyChannel(c.Context(), id)
-		if err != nil {
-			return err
-		}
-		if existing == nil {
-			return fiber.NewError(fiber.StatusNotFound, "channel not found")
-		}
-		if notify.ChannelKind(kind) == notify.KindEmail && emailConfigPassword(cfg) == "" {
-			merged := map[string]any{}
-			if err := sonic.Unmarshal(cfg, &merged); err != nil {
-				return fiber.NewError(fiber.StatusBadRequest, "invalid config")
-			}
-			merged["password"] = emailConfigPassword(existing.Config)
-			cfg, err = sonic.Marshal(merged)
-			if err != nil {
-				return fiber.NewError(fiber.StatusBadRequest, "invalid config")
-			}
-		}
+	existing, cfg, err := a.loadNotifyChannelConfig(c.Context(), id, kind, cfg)
+	if err != nil {
+		return err
 	}
 	byName, err := a.store.GetNotifyChannelByName(c.Context(), name)
 	if err != nil {
@@ -344,4 +328,77 @@ func (a *App) handleDeleteNotifyChannel(c fiber.Ctx) error {
 	}
 	flog.Module("server").Info().Str("channel_id", c.Params("id")).Msg("notify channel deleted")
 	return c.JSON(fiber.Map{"ok": true})
+}
+
+// loadNotifyChannelConfig loads a stored channel when id is set and
+// keeps the stored email password if the request left it blank.
+func (a *App) loadNotifyChannelConfig(ctx context.Context, id, kind string, cfg json.RawMessage) (*store.NotifyChannel, json.RawMessage, error) {
+	if id == "" {
+		return nil, cfg, nil
+	}
+	existing, err := a.store.GetNotifyChannel(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if existing == nil {
+		return nil, nil, fiber.NewError(fiber.StatusNotFound, "channel not found")
+	}
+	if notify.ChannelKind(kind) == notify.KindEmail && emailConfigPassword(cfg) == "" {
+		merged := map[string]any{}
+		if err := sonic.Unmarshal(cfg, &merged); err != nil {
+			return nil, nil, fiber.NewError(fiber.StatusBadRequest, "invalid config")
+		}
+		merged["password"] = emailConfigPassword(existing.Config)
+		cfg, err = sonic.Marshal(merged)
+		if err != nil {
+			return nil, nil, fiber.NewError(fiber.StatusBadRequest, "invalid config")
+		}
+	}
+	return existing, cfg, nil
+}
+
+func (a *App) handleTestNotifyChannel(c fiber.Ctx) error {
+	var body notifyChannelBody
+	if err := sonic.Unmarshal(c.Body(), &body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	id, name, kind, cfg, err := parseNotifyChannelBody(body)
+	if err != nil {
+		return err
+	}
+	_, cfg, err = a.loadNotifyChannelConfig(c.Context(), id, kind, cfg)
+	if err != nil {
+		return err
+	}
+	ch := notify.Channel{
+		ID: id, Name: name, Kind: notify.ChannelKind(kind), Config: cfg, Enabled: true,
+	}
+	if err := a.notify.Test(c.Context(), ch, notify.TestTitle, notify.TestBody); err != nil {
+		return fiber.NewError(fiber.StatusBadGateway, err.Error())
+	}
+	flog.Module("server").Info().Str("channel", name).Str("kind", kind).Msg("notify channel test sent")
+	return c.JSON(fiber.Map{"ok": true})
+}
+
+func (a *App) handleTestSavedNotifyChannel(c fiber.Ctx) error {
+	id := c.Params("id")
+	existing, err := a.store.GetNotifyChannel(c.Context(), id)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		return fiber.NewError(fiber.StatusNotFound, "channel not found")
+	}
+	ch := notify.Channel{
+		ID:      existing.ID,
+		Name:    existing.Name,
+		Kind:    notify.ChannelKind(existing.Kind),
+		Config:  existing.Config,
+		Enabled: existing.Enabled,
+	}
+	if err := a.notify.Test(c.Context(), ch, notify.TestTitle, notify.TestBody); err != nil {
+		return fiber.NewError(fiber.StatusBadGateway, err.Error())
+	}
+	flog.Module("server").Info().Str("channel", existing.Name).Str("kind", existing.Kind).Msg("notify channel test sent")
+	return c.JSON(fiber.Map{"ok": true, "kind": existing.Kind})
 }

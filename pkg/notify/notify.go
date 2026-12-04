@@ -16,6 +16,12 @@ import (
 	"resty.dev/v3"
 )
 
+// TestTitle and TestBody are the fixed probe sent by a channel test.
+const (
+	TestTitle = "Lynx test"
+	TestBody  = "This is a test notification from Lynx."
+)
+
 // ChannelKind identifies a delivery mechanism.
 type ChannelKind string
 
@@ -86,6 +92,13 @@ func (s *Service) Notify(ctx context.Context, title, body, channelID string) err
 		return s.deliver(ctx, ch, title, body)
 	}
 	return errors.New("channel not found")
+}
+
+// Test delivers title and body to ch through the same path as Notify,
+// without looking the channel up, checking Enabled, or applying the
+// send throttle. The channel does not need to be stored.
+func (s *Service) Test(ctx context.Context, ch Channel, title, body string) error {
+	return s.deliver(ctx, ch, title, body)
 }
 
 func (s *Service) allow(id string) bool {

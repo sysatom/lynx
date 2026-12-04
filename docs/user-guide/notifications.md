@@ -17,9 +17,16 @@ Lynx delivers to four kinds:
 
 **New channel** opens a form for those fields. **Edit** updates the same
 row (the plaintext email password is never shown again; leave the field
-blank to keep the stored password). **Delete** removes the channel.
-Pipelines that still point at a deleted channel will fail until you
-retarget them.
+blank to keep the stored password). **Test** is on each row in Actions, and also in the channel form.
+Both send a fixed probe ("Lynx test") through the same delivery path
+as a real notify. The list button tests the saved channel (including
+the stored email password). The form button uses the values currently
+in the form; the channel does not have to be saved first, and a blank
+email password keeps the stored password when editing. A disabled
+channel can still be tested. The list and the form show success, or
+the delivery error. An in-app test writes a notice on this page.
+**Delete** removes the channel. Pipelines that still point at a
+deleted channel will fail until you retarget them.
 
 A disabled channel is rejected at delivery time. Pipeline notify steps
 address a channel by name or id. Channel names are unique; creating or

@@ -43,6 +43,8 @@ func (a *App) routes() {
 	api.Post("/notifications/:id/read", a.requireSession, a.requireCSRF, a.handleMarkNotificationRead)
 	api.Get("/notify/channels", a.requireSession, a.handleListNotifyChannels)
 	api.Post("/notify/channels", a.requireSession, a.requireCSRF, a.handleSaveNotifyChannel)
+	api.Post("/notify/channels/test", a.requireSession, a.requireCSRF, a.handleTestNotifyChannel)
+	api.Post("/notify/channels/:id/test", a.requireSession, a.requireCSRF, a.handleTestSavedNotifyChannel)
 	api.Delete("/notify/channels/:id", a.requireSession, a.requireCSRF, a.handleDeleteNotifyChannel)
 
 	api.Get("/oauth/github", a.requireSession, a.handleGitHubOAuthStatus)

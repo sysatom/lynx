@@ -185,6 +185,7 @@ templ NotificationsPage(d NotificationsPageData) {
 			<div class="section-header-row">
 				<h2 id="channels-heading">Channels</h2>
 			</div>
+			<div id="channel-list-status" class="alert" hidden></div>
 			if len(d.Channels) == 0 {
 				<div class="empty-state">
 					<h2>No channels yet</h2>
@@ -220,6 +221,7 @@ templ NotificationsPage(d NotificationsPageData) {
 										<td class="actions-col">
 											<div class="row-actions">
 												<button class="btn btn-ghost btn-sm" type="button" data-channel-id={ ch.ID } data-channel-name={ ch.Name } data-channel-kind={ ch.Kind } data-channel-config={ ch.ConfigJSON } data-channel-enabled={ enabledAttr(ch.Enabled) } data-channel-has-password={ enabledAttr(ch.HasPassword) } onclick="lynxEditChannel(this)">Edit</button>
+												<button class="btn btn-ghost btn-sm" type="button" data-channel-id={ ch.ID } data-channel-kind={ ch.Kind } onclick="lynxTestSavedChannel(this)">Test</button>
 												<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-channel-id={ ch.ID } data-channel-name={ ch.Name } onclick="lynxDeleteChannel(this)">Delete</button>
 											</div>
 										</td>
@@ -327,8 +329,10 @@ templ NotificationsPage(d NotificationsPageData) {
 						<span>Enabled</span>
 					</label>
 					<div id="channel-form-error" class="alert alert-error" role="alert" hidden></div>
+					<div id="channel-form-ok" class="alert alert-success" role="status" hidden></div>
 					<div class="dialog-actions">
 						<button class="btn btn-ghost" type="button" onclick="lynxCloseChannelDialog()">Cancel</button>
+						<button id="channel-test" class="btn btn-ghost" type="button" onclick="lynxTestChannel()">Test</button>
 						<button id="channel-form-submit" class="btn btn-primary" type="submit">Save</button>
 					</div>
 				</form>
