@@ -39,9 +39,6 @@ jobs:
       - name: Lint
         run: go tool task lint
 
-      - name: Lint JS
-        run: go tool task lint:js
-
   test:
     runs-on: ubuntu-latest
     steps:

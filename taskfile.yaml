@@ -71,14 +71,13 @@ tasks:
       - go tool actionlint
 
   lint:js:
-    desc: Lint public JS when oxlint is installed
+    desc: Lint public JS with oxlint
     cmds:
-      - cmd: oxlint ./public
-        ignore_error: true
+      - oxlint ./public
 
   lint:
     desc: Run static analysis
-    deps: [lint:go, lint:testify, lint:action]
+    deps: [lint:go, lint:testify, lint:action, lint:js]
 
   format:
     desc: Format code
