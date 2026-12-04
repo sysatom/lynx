@@ -1,4 +1,4 @@
-package server
+package trello
 
 import (
 	"context"
@@ -11,21 +11,16 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/require"
-	"github.com/sysatom/lynx/internal/views"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/pkg/config"
 )
 
-func defaultTrelloCfg() config.Config {
-	cfg := config.Default()
-	return cfg
-}
-
-func fiberAppTrello(a *App) *fiber.App {
+func fiberAppTrello(h *Handler) *fiber.App {
 	app := fiber.New()
-	app.Get("/api/v1/oauth/trello/start", a.handleTrelloStart)
-	app.Get("/api/v1/oauth/trello/callback", a.handleTrelloCallback)
-	app.Head("/api/v1/oauth/trello/webhook", a.handleTrelloWebhook)
-	app.Post("/api/v1/oauth/trello/webhook", a.handleTrelloWebhook)
+	app.Get("/api/v1/oauth/trello/start", h.Start)
+	app.Get("/api/v1/oauth/trello/callback", h.Callback)
+	app.Head("/api/v1/oauth/trello/webhook", h.Webhook)
+	app.Post("/api/v1/oauth/trello/webhook", h.Webhook)
 	return app
 }
 
@@ -112,9 +107,9 @@ func TestTrelloAuthorizeURL_UsesOfficialHost(t *testing.T) {
 }
 
 func TestHandleTrelloStartAndCallback_State(t *testing.T) {
-	cfg := defaultTrelloCfg()
-	a := &App{cfg: cfg}
-	app := fiberAppTrello(a)
+	cfg := config.Default()
+	h := New(cfg.Connectors.Trello, nil, nil, nil, oauth.IngestHooks{})
+	app := fiberAppTrello(h)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/oauth/trello/start", nil)
 	resp, err := app.Test(req)
@@ -122,7 +117,7 @@ func TestHandleTrelloStartAndCallback_State(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 	_ = resp.Body.Close()
 
-	a.cfg.Connectors.Trello.Enabled = true
+	h.cfg.Enabled = true
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/oauth/trello/callback?oauth_token=x&oauth_verifier=y", nil)
 	resp, err = app.Test(req)
 	require.NoError(t, err)
@@ -131,40 +126,10 @@ func TestHandleTrelloStartAndCallback_State(t *testing.T) {
 	_ = resp.Body.Close()
 	require.Contains(t, string(raw), "state mismatch")
 
-	a.cfg.Connectors.Trello.Enabled = false
+	h.cfg.Enabled = false
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/oauth/trello/callback?oauth_token=x&oauth_verifier=y", nil)
 	resp, err = app.Test(req)
 	require.NoError(t, err)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 	_ = resp.Body.Close()
-}
-
-func TestBuildAppCards_TrelloUnavailableAndLinked(t *testing.T) {
-	now := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
-	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{}, now)
-	require.Zero(t, count)
-	card := findAppCard(available, "trello")
-	require.Equal(t, "Disabled", card.StatusLabel)
-	require.Equal(t, "trello", card.Kind)
-	require.Contains(t, card.Setup, "app_secret")
-	require.Contains(t, card.Setup, "webhook_url")
-
-	_, available, count = buildAppCards(
-		config.Config{Connectors: config.ConnectorsConfig{Trello: config.TrelloConfig{Enabled: true}}},
-		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{Enabled: true}, now,
-	)
-	require.Zero(t, count)
-	card = findAppCard(available, "trello")
-	require.Equal(t, "Not connected", card.StatusLabel)
-	require.Empty(t, card.Setup)
-
-	connected, _, count := buildAppCards(
-		config.Config{Connectors: config.ConnectorsConfig{Trello: config.TrelloConfig{Enabled: true}}},
-		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{Enabled: true, Linked: true, Username: "robin", FullName: "Robin"}, now,
-	)
-	require.Equal(t, 1, count)
-	card = findAppCard(connected, "trello")
-	require.Equal(t, "Connected", card.StatusLabel)
-	require.Equal(t, "robin", card.Trello.Username)
-	require.Contains(t, card.EventsURL, "source=trello")
 }

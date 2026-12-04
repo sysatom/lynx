@@ -1,4 +1,4 @@
-package server
+package github
 
 import (
 	"crypto/hmac"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/require"
+	"github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/pkg/config"
 )
 
@@ -24,9 +25,9 @@ func signGitHubWebhook(secret string, body []byte) string {
 func TestHandleGitHubWebhook_RequiresSecretAndValidSignature(t *testing.T) {
 	cfg := config.Default()
 	cfg.Connectors.GitHub.Enabled = true
-	a := &App{cfg: cfg}
+	h := New(cfg.Connectors.GitHub, nil, nil, nil, oauth.IngestHooks{})
 	app := fiber.New()
-	app.Post("/api/v1/oauth/github/webhook", a.handleGitHubWebhook)
+	app.Post("/api/v1/oauth/github/webhook", h.Webhook)
 
 	post := func(event, sig, body string) *http.Response {
 		t.Helper()
@@ -48,7 +49,7 @@ func TestHandleGitHubWebhook_RequiresSecretAndValidSignature(t *testing.T) {
 	_ = resp.Body.Close()
 	require.Contains(t, string(raw), "webhook secret not configured")
 
-	a.cfg.Connectors.GitHub.WebhookSecret = "gh-secret"
+	h.cfg.WebhookSecret = "gh-secret"
 	resp = post("ping", "", body)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	_ = resp.Body.Close()
@@ -61,7 +62,7 @@ func TestHandleGitHubWebhook_RequiresSecretAndValidSignature(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 	_ = resp.Body.Close()
 
-	a.cfg.Connectors.GitHub.Enabled = false
+	h.cfg.Enabled = false
 	resp = post("ping", signGitHubWebhook("gh-secret", []byte(body)), body)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 	_ = resp.Body.Close()

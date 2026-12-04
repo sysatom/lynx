@@ -574,15 +574,15 @@ func (a *App) handleAppsPage(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	github, err := a.githubConnectionData(c.Context())
+	github, err := a.githubOAuth.ConnectionData(c.Context())
 	if err != nil {
 		return err
 	}
-	slackConn, err := a.slackConnectionData(c.Context())
+	slackConn, err := a.slackOAuth.ConnectionData(c.Context())
 	if err != nil {
 		return err
 	}
-	trelloConn, err := a.trelloConnectionData(c.Context())
+	trelloConn, err := a.trelloOAuth.ConnectionData(c.Context())
 	if err != nil {
 		return err
 	}

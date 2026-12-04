@@ -1,4 +1,5 @@
-package server
+// Package slack implements Slack OAuth and Events API ingest for Lynx Apps.
+package slack
 
 import (
 	"crypto/hmac"
@@ -11,17 +12,18 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 )
 
 const slackSignatureMaxSkew = 5 * time.Minute
 
-func (a *App) handleSlackEvents(c fiber.Ctx) error {
-	if !a.cfg.Connectors.Slack.Enabled {
+func (h *Handler) Events(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "slack disabled")
 	}
-	secret := strings.TrimSpace(a.cfg.Connectors.Slack.SigningSecret)
+	secret := strings.TrimSpace(h.cfg.SigningSecret)
 	if secret == "" {
 		flog.Module("slack").Warn().Str("ip", c.IP()).Msg("events rejected: signing_secret is not configured")
 		return fiber.NewError(fiber.StatusUnauthorized, "signing secret not configured")
@@ -42,25 +44,25 @@ func (a *App) handleSlackEvents(c fiber.Ctx) error {
 		}
 		return c.Status(http.StatusOK).JSON(fiber.Map{"challenge": challenge})
 	}
-	return a.storeSlackMappedEvent(c, payload)
+	return h.storeMappedEvent(c, payload)
 }
 
-func (a *App) storeSlackMappedEvent(c fiber.Ctx, payload map[string]any) error {
+func (h *Handler) storeMappedEvent(c fiber.Ctx, payload map[string]any) error {
 	mapped, ok := slackMapEvent(payload)
 	if !ok {
 		flog.Module("slack").Debug().Str("type", slackString(payload["type"])).Msg("events event not mapped; acknowledged")
 		return c.SendStatus(http.StatusNoContent)
 	}
 	key := slackString(payload["event_id"])
-	if len(key) > maxIdempotencyKeyLen {
+	if len(key) > oauth.MaxIdempotencyKeyLen {
 		key = ""
 	}
 	if key != "" {
-		if replay, hit, err := a.lookupIngestIdempotency(c, "slack", key); err != nil {
+		if replay, hit, err := h.ingest.Lookup(c, "slack", key); err != nil {
 			return err
 		} else if hit {
-			created, dup := writeResultCounts(replay)
-			observeIngest(len(replay), created, dup)
+			created, dup := oauth.WriteResultCounts(replay)
+			h.ingest.Observe(len(replay), created, dup)
 			flog.Module("slack").Info().Str("type", mapped.Type).Str("external_id", mapped.ExternalID).Msg("events idempotency replay")
 			return c.SendStatus(http.StatusNoContent)
 		}
@@ -69,7 +71,7 @@ func (a *App) storeSlackMappedEvent(c fiber.Ctx, payload map[string]any) error {
 	if err != nil {
 		return err
 	}
-	res, err := a.events.WriteRawEvent(c.Context(), event.IngestItem{
+	res, err := h.events.WriteRawEvent(c.Context(), event.IngestItem{
 		Source:     "slack",
 		ExternalID: mapped.ExternalID,
 		Type:       mapped.Type,
@@ -78,15 +80,15 @@ func (a *App) storeSlackMappedEvent(c fiber.Ctx, payload map[string]any) error {
 		OccurredAt: mapped.OccurredAt,
 	})
 	if err != nil {
-		return ingestStoreError(c, err)
+		return h.ingest.OnWriteError(c, err)
 	}
 	dup := 0
 	if !res.Created {
 		dup = 1
 	}
-	observeIngest(1, bool01(res.Created), dup)
+	h.ingest.Observe(1, oauth.Bool01(res.Created), dup)
 	if key != "" {
-		a.storeIngestIdempotency(c, "slack", key, []event.WriteResult{res})
+		h.ingest.Store(c, "slack", key, []event.WriteResult{res})
 	}
 	flog.Module("slack").Info().
 		Str("type", mapped.Type).Str("external_id", mapped.ExternalID).

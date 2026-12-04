@@ -1,4 +1,5 @@
-package server
+// Package trello implements Trello OAuth 1.0a and webhook ingest for Lynx Apps.
+package trello
 
 import (
 	"context"
@@ -13,12 +14,29 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/internal/views"
 	"github.com/sysatom/lynx/pkg/auth"
+	"github.com/sysatom/lynx/pkg/config"
+	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/httpx"
 )
+
+// Handler serves Trello OAuth 1.0a and webhook routes for the Lynx Apps page.
+type Handler struct {
+	cfg    config.TrelloConfig
+	store  *store.Store
+	events *event.Service
+	master []byte
+	ingest oauth.IngestHooks
+}
+
+// New constructs a Trello OAuth/webhook handler.
+func New(cfg config.TrelloConfig, st *store.Store, events *event.Service, master []byte, ingest oauth.IngestHooks) *Handler {
+	return &Handler{cfg: cfg, store: st, events: events, master: master, ingest: ingest}
+}
 
 const (
 	trelloOAuthStateCookie = "lynx_oauth_state_trello"
@@ -39,27 +57,27 @@ type trelloRequestState struct {
 	Secret string `json:"secret"`
 }
 
-func (a *App) trelloOAuth() trelloOAuth1 {
+func (h *Handler) oauth1() trelloOAuth1 {
 	return trelloOAuth1{
-		ConsumerKey:    a.cfg.Connectors.Trello.APIKey,
-		ConsumerSecret: a.cfg.Connectors.Trello.AppSecret,
+		ConsumerKey:    h.cfg.APIKey,
+		ConsumerSecret: h.cfg.AppSecret,
 		Client:         trelloHTTPClient,
 	}
 }
 
-func (a *App) handleTrelloStart(c fiber.Ctx) error {
-	if !a.cfg.Connectors.Trello.Enabled {
+func (h *Handler) Start(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "trello disabled")
 	}
-	if strings.TrimSpace(a.cfg.Connectors.Trello.APIKey) == "" || strings.TrimSpace(a.cfg.Connectors.Trello.AppSecret) == "" {
+	if strings.TrimSpace(h.cfg.APIKey) == "" || strings.TrimSpace(h.cfg.AppSecret) == "" {
 		return fiber.NewError(fiber.StatusBadRequest, "trello api_key and app_secret are required")
 	}
-	if len(a.master) == 0 {
+	if len(h.master) == 0 {
 		return fiber.NewError(fiber.StatusInternalServerError, "master key missing")
 	}
 	state := uuid.NewString()
-	callback := strings.TrimSpace(a.cfg.Connectors.Trello.RedirectURL)
-	reqTok, err := a.trelloOAuth().RequestToken(c.Context(), callback)
+	callback := strings.TrimSpace(h.cfg.RedirectURL)
+	reqTok, err := h.oauth1().RequestToken(c.Context(), callback)
 	if err != nil {
 		flog.Module("trello").Warn().Err(err).Msg("oauth request token failed")
 		return fiber.NewError(fiber.StatusBadGateway, "trello request token failed")
@@ -68,23 +86,23 @@ func (a *App) handleTrelloStart(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	sealed, err := auth.Seal(a.master, string(payload))
+	sealed, err := auth.Seal(h.master, string(payload))
 	if err != nil {
 		return err
 	}
 	c.Cookie(&fiber.Cookie{Name: trelloOAuthStateCookie, Value: sealed, HTTPOnly: true, SameSite: "Lax", Path: "/"})
-	return c.Redirect().To(trelloAuthorizeURL(reqTok.Token, "Lynx", "read", a.cfg.Connectors.Trello.TokenExpiration()))
+	return c.Redirect().To(trelloAuthorizeURL(reqTok.Token, "Lynx", "read", h.cfg.TokenExpiration()))
 }
 
-func (a *App) readTrelloRequestState(c fiber.Ctx) (trelloRequestState, error) {
+func (h *Handler) readRequestState(c fiber.Ctx) (trelloRequestState, error) {
 	var empty trelloRequestState
 	if strings.TrimSpace(c.Cookies(trelloOAuthStateCookie)) == "" {
 		return empty, fiber.NewError(fiber.StatusBadRequest, "state mismatch")
 	}
-	if len(a.master) == 0 {
+	if len(h.master) == 0 {
 		return empty, fiber.NewError(fiber.StatusInternalServerError, "master key missing")
 	}
-	raw, err := auth.Open(a.master, c.Cookies(trelloOAuthStateCookie))
+	raw, err := auth.Open(h.master, c.Cookies(trelloOAuthStateCookie))
 	if err != nil || raw == "" {
 		return empty, fiber.NewError(fiber.StatusBadRequest, "state mismatch")
 	}
@@ -95,11 +113,11 @@ func (a *App) readTrelloRequestState(c fiber.Ctx) (trelloRequestState, error) {
 	return st, nil
 }
 
-func (a *App) handleTrelloCallback(c fiber.Ctx) error {
-	if !a.cfg.Connectors.Trello.Enabled {
+func (h *Handler) Callback(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "trello disabled")
 	}
-	st, err := a.readTrelloRequestState(c)
+	st, err := h.readRequestState(c)
 	if err != nil {
 		return err
 	}
@@ -112,39 +130,39 @@ func (a *App) handleTrelloCallback(c fiber.Ctx) error {
 	if verifier == "" {
 		return fiber.NewError(fiber.StatusBadRequest, "missing oauth verifier")
 	}
-	access, err := a.trelloOAuth().AccessToken(c.Context(), oauth1Token{Token: st.Token, Secret: st.Secret}, verifier)
+	access, err := h.oauth1().AccessToken(c.Context(), oauth1Token{Token: st.Token, Secret: st.Secret}, verifier)
 	if err != nil {
 		flog.Module("trello").Warn().Err(err).Msg("oauth access token failed")
 		return fiber.NewError(fiber.StatusBadRequest, "trello access token failed")
 	}
-	if len(a.master) == 0 {
+	if len(h.master) == 0 {
 		return fiber.NewError(fiber.StatusInternalServerError, "master key missing")
 	}
-	encTok, err := auth.Seal(a.master, access.Token)
+	encTok, err := auth.Seal(h.master, access.Token)
 	if err != nil {
 		return err
 	}
 	encSecret := ""
 	if access.Secret != "" {
-		encSecret, err = auth.Seal(a.master, access.Secret)
+		encSecret, err = auth.Seal(h.master, access.Secret)
 		if err != nil {
 			return err
 		}
 	}
-	if err := a.store.UpsertOAuth(c.Context(), trelloOAuthProvider, encTok, encSecret, []byte(`{}`)); err != nil {
+	if err := h.store.UpsertOAuth(c.Context(), trelloOAuthProvider, encTok, encSecret, []byte(`{}`)); err != nil {
 		return err
 	}
-	ident, identErr := trelloFetchMember(c.Context(), trelloHTTPClient, a.cfg.Connectors.Trello.APIKey, access.Token, trelloMemberURL)
+	ident, identErr := trelloFetchMember(c.Context(), trelloHTTPClient, h.cfg.APIKey, access.Token, trelloMemberURL)
 	if identErr != nil {
 		flog.Module("trello").Warn().Msg("oauth linked; trello member could not be read")
 	} else {
-		hookIDs, hookErr := a.syncTrelloWebhooks(c.Context(), access.Token, ident)
+		hookIDs, hookErr := h.syncWebhooks(c.Context(), access.Token, ident)
 		ident.WebhookIDs = hookIDs
 		if hookErr != nil {
 			ident.HookError = "Could not register Trello webhooks. Reconnect if this persists."
 			flog.Module("trello").Warn().Err(hookErr).Msg("oauth linked; webhook registration failed")
 		}
-		if err := a.store.UpdateOAuthMeta(c.Context(), trelloOAuthProvider, ident.Meta()); err != nil {
+		if err := h.store.UpdateOAuthMeta(c.Context(), trelloOAuthProvider, ident.Meta()); err != nil {
 			flog.Module("trello").Warn().Msg("oauth linked; failed to store trello identity")
 		}
 	}
@@ -152,8 +170,8 @@ func (a *App) handleTrelloCallback(c fiber.Ctx) error {
 	return c.Redirect().To("/app/apps")
 }
 
-func (a *App) handleTrelloOAuthStatus(c fiber.Ctx) error {
-	d, err := a.trelloConnectionData(c.Context())
+func (h *Handler) Status(c fiber.Ctx) error {
+	d, err := h.ConnectionData(c.Context())
 	if err != nil {
 		return err
 	}
@@ -174,16 +192,16 @@ func (a *App) handleTrelloOAuthStatus(c fiber.Ctx) error {
 	return c.JSON(body)
 }
 
-func (a *App) handleTrelloUnlink(c fiber.Ctx) error {
-	conn, err := a.store.GetOAuth(c.Context(), trelloOAuthProvider)
+func (h *Handler) Unlink(c fiber.Ctx) error {
+	conn, err := h.store.GetOAuth(c.Context(), trelloOAuthProvider)
 	if err != nil {
 		return err
 	}
 	if conn == nil {
 		return fiber.NewError(fiber.StatusNotFound, "trello connection not found")
 	}
-	a.revokeTrelloGrantBestEffort(c.Context(), conn)
-	deleted, err := a.store.DeleteOAuth(c.Context(), trelloOAuthProvider)
+	h.revokeGrantBestEffort(c.Context(), conn)
+	deleted, err := h.store.DeleteOAuth(c.Context(), trelloOAuthProvider)
 	if err != nil {
 		return err
 	}
@@ -194,24 +212,24 @@ func (a *App) handleTrelloUnlink(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"ok": true})
 }
 
-func (a *App) revokeTrelloGrantBestEffort(ctx context.Context, conn *store.OAuthConnection) {
-	if conn == nil || conn.AccessTokenEnc == "" || len(a.master) == 0 {
+func (h *Handler) revokeGrantBestEffort(ctx context.Context, conn *store.OAuthConnection) {
+	if conn == nil || conn.AccessTokenEnc == "" || len(h.master) == 0 {
 		return
 	}
-	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	token, err := auth.Open(h.master, conn.AccessTokenEnc)
 	if err != nil || token == "" {
 		flog.Module("trello").Warn().Msg("oauth unlink; access token could not be unsealed for remote revoke")
 		return
 	}
-	a.deleteTrelloWebhooksBestEffort(ctx, token, trelloIdentityFromMeta(conn.Meta).WebhookIDs)
-	if err := trelloDeleteToken(ctx, trelloHTTPClient, a.cfg.Connectors.Trello.APIKey, token); err != nil {
+	h.deleteWebhooksBestEffort(ctx, token, trelloIdentityFromMeta(conn.Meta).WebhookIDs)
+	if err := trelloDeleteToken(ctx, trelloHTTPClient, h.cfg.APIKey, token); err != nil {
 		flog.Module("trello").Warn().Msg("oauth unlink; trello token could not be revoked")
 	}
 }
 
-func (a *App) trelloConnectionData(ctx context.Context) (views.TrelloConnectionData, error) {
-	d := views.TrelloConnectionData{Enabled: a.cfg.Connectors.Trello.Enabled}
-	conn, err := a.store.GetOAuth(ctx, trelloOAuthProvider)
+func (h *Handler) ConnectionData(ctx context.Context) (views.TrelloConnectionData, error) {
+	d := views.TrelloConnectionData{Enabled: h.cfg.Enabled}
+	conn, err := h.store.GetOAuth(ctx, trelloOAuthProvider)
 	if err != nil {
 		return d, err
 	}
@@ -226,7 +244,7 @@ func (a *App) trelloConnectionData(ctx context.Context) (views.TrelloConnectionD
 	if ident.HookError != "" {
 		d.IdentityError = ident.HookError
 	}
-	if ident, err := a.refreshTrelloIdentity(ctx, conn); err != nil {
+	if ident, err := h.refreshIdentity(ctx, conn); err != nil {
 		if d.IdentityError == "" {
 			d.IdentityError = "Could not refresh the Trello account. Reconnect if this persists."
 		}
@@ -243,22 +261,22 @@ func (a *App) trelloConnectionData(ctx context.Context) (views.TrelloConnectionD
 	return d, nil
 }
 
-func (a *App) refreshTrelloIdentity(ctx context.Context, conn *store.OAuthConnection) (trelloIdentity, error) {
-	if len(a.master) == 0 || conn == nil || conn.AccessTokenEnc == "" {
+func (h *Handler) refreshIdentity(ctx context.Context, conn *store.OAuthConnection) (trelloIdentity, error) {
+	if len(h.master) == 0 || conn == nil || conn.AccessTokenEnc == "" {
 		return trelloIdentity{}, errors.New("trello token unavailable")
 	}
-	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	token, err := auth.Open(h.master, conn.AccessTokenEnc)
 	if err != nil {
 		return trelloIdentity{}, err
 	}
-	ident, err := trelloFetchMember(ctx, trelloHTTPClient, a.cfg.Connectors.Trello.APIKey, token, trelloMemberURL)
+	ident, err := trelloFetchMember(ctx, trelloHTTPClient, h.cfg.APIKey, token, trelloMemberURL)
 	if err != nil {
 		return trelloIdentity{}, err
 	}
 	prev := trelloIdentityFromMeta(conn.Meta)
 	ident.WebhookIDs = prev.WebhookIDs
 	ident.HookError = prev.HookError
-	if err := a.store.UpdateOAuthMeta(ctx, trelloOAuthProvider, ident.Meta()); err != nil {
+	if err := h.store.UpdateOAuthMeta(ctx, trelloOAuthProvider, ident.Meta()); err != nil {
 		return ident, err
 	}
 	return ident, nil
@@ -392,12 +410,12 @@ type trelloWebhook struct {
 	Active      bool   `json:"active"`
 }
 
-func (a *App) syncTrelloWebhooks(ctx context.Context, token string, ident trelloIdentity) ([]string, error) {
-	callback := strings.TrimSpace(a.cfg.Connectors.Trello.WebhookURL)
+func (h *Handler) syncWebhooks(ctx context.Context, token string, ident trelloIdentity) ([]string, error) {
+	callback := strings.TrimSpace(h.cfg.WebhookURL)
 	if callback == "" {
 		return nil, errors.New("webhook_url is not configured")
 	}
-	key := a.cfg.Connectors.Trello.APIKey
+	key := h.cfg.APIKey
 	existing, err := trelloListWebhooks(ctx, trelloHTTPClient, key, token)
 	if err != nil {
 		return nil, err
@@ -410,7 +428,7 @@ func (a *App) syncTrelloWebhooks(ctx context.Context, token string, ident trello
 			flog.Module("trello").Warn().Str("webhook_id", hook.ID).Msg("failed to delete stale trello webhook")
 		}
 	}
-	boards, err := trelloListOpenBoards(ctx, trelloHTTPClient, key, token, a.cfg.Connectors.Trello.BoardIDs)
+	boards, err := trelloListOpenBoards(ctx, trelloHTTPClient, key, token, h.cfg.BoardIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -439,8 +457,8 @@ func (a *App) syncTrelloWebhooks(ctx context.Context, token string, ident trello
 	return ids, nil
 }
 
-func (a *App) deleteTrelloWebhooksBestEffort(ctx context.Context, token string, ids []string) {
-	key := a.cfg.Connectors.Trello.APIKey
+func (h *Handler) deleteWebhooksBestEffort(ctx context.Context, token string, ids []string) {
+	key := h.cfg.APIKey
 	if key == "" || token == "" {
 		return
 	}
@@ -462,26 +480,26 @@ func (a *App) deleteTrelloWebhooksBestEffort(ctx context.Context, token string, 
 	}
 }
 
-func (a *App) ensureTrelloBoardWebhook(ctx context.Context, token string, boardID, boardName string) {
-	if strings.TrimSpace(boardID) == "" || strings.TrimSpace(a.cfg.Connectors.Trello.WebhookURL) == "" {
+func (h *Handler) ensureBoardWebhook(ctx context.Context, token string, boardID, boardName string) {
+	if strings.TrimSpace(boardID) == "" || strings.TrimSpace(h.cfg.WebhookURL) == "" {
 		return
 	}
 	desc := trelloHookDescription + " board"
 	if boardName != "" {
 		desc = desc + " " + boardName
 	}
-	id, err := trelloCreateWebhook(ctx, trelloHTTPClient, a.cfg.Connectors.Trello.APIKey, token, boardID, strings.TrimSpace(a.cfg.Connectors.Trello.WebhookURL), desc)
+	id, err := trelloCreateWebhook(ctx, trelloHTTPClient, h.cfg.APIKey, token, boardID, strings.TrimSpace(h.cfg.WebhookURL), desc)
 	if err != nil {
 		flog.Module("trello").Warn().Str("board_id", boardID).Msg("failed to register webhook for new board")
 		return
 	}
-	conn, err := a.store.GetOAuth(ctx, trelloOAuthProvider)
+	conn, err := h.store.GetOAuth(ctx, trelloOAuthProvider)
 	if err != nil || conn == nil {
 		return
 	}
 	ident := trelloIdentityFromMeta(conn.Meta)
 	ident.WebhookIDs = append(ident.WebhookIDs, id)
-	_ = a.store.UpdateOAuthMeta(ctx, trelloOAuthProvider, ident.Meta())
+	_ = h.store.UpdateOAuthMeta(ctx, trelloOAuthProvider, ident.Meta())
 }
 
 func trelloAuthQuery(rawURL, apiKey, token string) (string, error) {
@@ -654,15 +672,15 @@ func trelloAPIDo(ctx context.Context, client *http.Client, method, rawURL string
 	return nil
 }
 
-func (a *App) trelloAccessToken(ctx context.Context) string {
-	if len(a.master) == 0 {
+func (h *Handler) accessToken(ctx context.Context) string {
+	if len(h.master) == 0 {
 		return ""
 	}
-	conn, err := a.store.GetOAuth(ctx, trelloOAuthProvider)
+	conn, err := h.store.GetOAuth(ctx, trelloOAuthProvider)
 	if err != nil || conn == nil || conn.AccessTokenEnc == "" {
 		return ""
 	}
-	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	token, err := auth.Open(h.master, conn.AccessTokenEnc)
 	if err != nil {
 		return ""
 	}

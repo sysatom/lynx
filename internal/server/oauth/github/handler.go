@@ -1,4 +1,5 @@
-package server
+// Package github implements GitHub OAuth and webhook ingest for Lynx Apps.
+package github
 
 import (
 	"bytes"
@@ -17,9 +18,11 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/internal/views"
 	"github.com/sysatom/lynx/pkg/auth"
+	"github.com/sysatom/lynx/pkg/config"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/httpx"
@@ -27,64 +30,78 @@ import (
 	oauthgithub "golang.org/x/oauth2/github"
 )
 
+// Handler serves GitHub OAuth and webhook routes for the Lynx Apps page.
+type Handler struct {
+	cfg    config.GitHubConfig
+	store  *store.Store
+	events *event.Service
+	master []byte
+	ingest oauth.IngestHooks
+}
+
+// New constructs a GitHub OAuth/webhook handler.
+func New(cfg config.GitHubConfig, st *store.Store, events *event.Service, master []byte, ingest oauth.IngestHooks) *Handler {
+	return &Handler{cfg: cfg, store: st, events: events, master: master, ingest: ingest}
+}
+
 const githubUserAPIURL = "https://api.github.com/user"
 
 var githubHTTPClient = httpx.Client(10 * time.Second)
 
-func (a *App) githubOAuthConfig() *oauth2.Config {
+func (h *Handler) oauthConfig() *oauth2.Config {
 	return &oauth2.Config{
-		ClientID:     a.cfg.Connectors.GitHub.ClientID,
-		ClientSecret: a.cfg.Connectors.GitHub.ClientSecret,
-		RedirectURL:  a.cfg.Connectors.GitHub.RedirectURL,
+		ClientID:     h.cfg.ClientID,
+		ClientSecret: h.cfg.ClientSecret,
+		RedirectURL:  h.cfg.RedirectURL,
 		// Webhooks deliver repo events; OAuth only needs identity.
 		Scopes:   []string{"read:user"},
 		Endpoint: oauthgithub.Endpoint,
 	}
 }
 
-func (a *App) handleGitHubStart(c fiber.Ctx) error {
-	if !a.cfg.Connectors.GitHub.Enabled {
+func (h *Handler) Start(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "github disabled")
 	}
 	state := uuid.NewString()
 	c.Cookie(&fiber.Cookie{Name: "lynx_oauth_state", Value: state, HTTPOnly: true, SameSite: "Lax", Path: "/"})
-	u := a.githubOAuthConfig().AuthCodeURL(state)
+	u := h.oauthConfig().AuthCodeURL(state)
 	return c.Redirect().To(u)
 }
 
-func (a *App) handleGitHubCallback(c fiber.Ctx) error {
-	if !a.cfg.Connectors.GitHub.Enabled {
+func (h *Handler) Callback(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "github disabled")
 	}
 	if c.Query("state") != c.Cookies("lynx_oauth_state") {
 		return fiber.NewError(fiber.StatusBadRequest, "state mismatch")
 	}
-	tok, err := a.githubOAuthConfig().Exchange(c.Context(), c.Query("code"))
+	tok, err := h.oauthConfig().Exchange(c.Context(), c.Query("code"))
 	if err != nil {
 		flog.Module("github").Warn().Err(err).Msg("oauth token exchange failed")
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	if len(a.master) == 0 {
+	if len(h.master) == 0 {
 		return fiber.NewError(fiber.StatusInternalServerError, "master key missing")
 	}
-	access, err := auth.Seal(a.master, tok.AccessToken)
+	access, err := auth.Seal(h.master, tok.AccessToken)
 	if err != nil {
 		return err
 	}
 	refresh := ""
 	if tok.RefreshToken != "" {
-		refresh, err = auth.Seal(a.master, tok.RefreshToken)
+		refresh, err = auth.Seal(h.master, tok.RefreshToken)
 		if err != nil {
 			return err
 		}
 	}
-	if err := a.store.UpsertOAuth(c.Context(), "github", access, refresh, []byte(`{}`)); err != nil {
+	if err := h.store.UpsertOAuth(c.Context(), "github", access, refresh, []byte(`{}`)); err != nil {
 		return err
 	}
 	if ident, err := fetchGitHubUser(c.Context(), githubHTTPClient, tok.AccessToken, githubUserAPIURL); err != nil {
 		// The token is stored; identity can be refreshed from the Apps page.
 		flog.Module("github").Warn().Msg("oauth linked; github identity could not be read")
-	} else if err := a.store.UpdateOAuthMeta(c.Context(), "github", ident.Meta()); err != nil {
+	} else if err := h.store.UpdateOAuthMeta(c.Context(), "github", ident.Meta()); err != nil {
 		flog.Module("github").Warn().Msg("oauth linked; failed to store github identity")
 	} else {
 		flog.Module("github").Info().Str("login", ident.Login).Msg("oauth account linked")
@@ -92,8 +109,8 @@ func (a *App) handleGitHubCallback(c fiber.Ctx) error {
 	return c.Redirect().To("/app/apps")
 }
 
-func (a *App) handleGitHubOAuthStatus(c fiber.Ctx) error {
-	d, err := a.githubConnectionData(c.Context())
+func (h *Handler) Status(c fiber.Ctx) error {
+	d, err := h.ConnectionData(c.Context())
 	if err != nil {
 		return err
 	}
@@ -113,16 +130,16 @@ func (a *App) handleGitHubOAuthStatus(c fiber.Ctx) error {
 	return c.JSON(body)
 }
 
-func (a *App) handleGitHubUnlink(c fiber.Ctx) error {
-	conn, err := a.store.GetOAuth(c.Context(), "github")
+func (h *Handler) Unlink(c fiber.Ctx) error {
+	conn, err := h.store.GetOAuth(c.Context(), "github")
 	if err != nil {
 		return err
 	}
 	if conn == nil {
 		return fiber.NewError(fiber.StatusNotFound, "github connection not found")
 	}
-	a.revokeGitHubGrantBestEffort(c.Context(), conn)
-	deleted, err := a.store.DeleteOAuth(c.Context(), "github")
+	h.revokeGrantBestEffort(c.Context(), conn)
+	deleted, err := h.store.DeleteOAuth(c.Context(), "github")
 	if err != nil {
 		return err
 	}
@@ -133,16 +150,16 @@ func (a *App) handleGitHubUnlink(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"ok": true})
 }
 
-func (a *App) revokeGitHubGrantBestEffort(ctx context.Context, conn *store.OAuthConnection) {
-	if conn == nil || conn.AccessTokenEnc == "" || len(a.master) == 0 {
+func (h *Handler) revokeGrantBestEffort(ctx context.Context, conn *store.OAuthConnection) {
+	if conn == nil || conn.AccessTokenEnc == "" || len(h.master) == 0 {
 		return
 	}
-	clientID := a.cfg.Connectors.GitHub.ClientID
-	clientSecret := a.cfg.Connectors.GitHub.ClientSecret
+	clientID := h.cfg.ClientID
+	clientSecret := h.cfg.ClientSecret
 	if clientID == "" || clientSecret == "" {
 		return
 	}
-	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	token, err := auth.Open(h.master, conn.AccessTokenEnc)
 	if err != nil || token == "" {
 		flog.Module("github").Warn().Msg("oauth unlink; access token could not be unsealed for remote revoke")
 		return
@@ -152,9 +169,9 @@ func (a *App) revokeGitHubGrantBestEffort(ctx context.Context, conn *store.OAuth
 	}
 }
 
-func (a *App) githubConnectionData(ctx context.Context) (views.GitHubConnectionData, error) {
-	d := views.GitHubConnectionData{Enabled: a.cfg.Connectors.GitHub.Enabled}
-	conn, err := a.store.GetOAuth(ctx, "github")
+func (h *Handler) ConnectionData(ctx context.Context) (views.GitHubConnectionData, error) {
+	d := views.GitHubConnectionData{Enabled: h.cfg.Enabled}
+	conn, err := h.store.GetOAuth(ctx, "github")
 	if err != nil {
 		return d, err
 	}
@@ -165,7 +182,7 @@ func (a *App) githubConnectionData(ctx context.Context) (views.GitHubConnectionD
 	d.LinkedAt = conn.UpdatedAt
 	ident := githubIdentityFromMeta(conn.Meta)
 	d.Login, d.Name, d.ProfileURL = ident.Login, ident.Name, ident.ProfileURL
-	if ident, err := a.refreshGitHubIdentity(ctx, conn); err != nil {
+	if ident, err := h.refreshIdentity(ctx, conn); err != nil {
 		d.IdentityError = "Could not refresh the GitHub profile. Reconnect if this persists."
 	} else {
 		d.Login, d.Name, d.ProfileURL = ident.Login, ident.Name, ident.ProfileURL
@@ -174,11 +191,11 @@ func (a *App) githubConnectionData(ctx context.Context) (views.GitHubConnectionD
 	return d, nil
 }
 
-func (a *App) refreshGitHubIdentity(ctx context.Context, conn *store.OAuthConnection) (githubIdentity, error) {
-	if len(a.master) == 0 || conn == nil || conn.AccessTokenEnc == "" {
+func (h *Handler) refreshIdentity(ctx context.Context, conn *store.OAuthConnection) (githubIdentity, error) {
+	if len(h.master) == 0 || conn == nil || conn.AccessTokenEnc == "" {
 		return githubIdentity{}, errors.New("github token unavailable")
 	}
-	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	token, err := auth.Open(h.master, conn.AccessTokenEnc)
 	if err != nil {
 		return githubIdentity{}, err
 	}
@@ -186,19 +203,19 @@ func (a *App) refreshGitHubIdentity(ctx context.Context, conn *store.OAuthConnec
 	if err != nil {
 		return githubIdentity{}, err
 	}
-	if err := a.store.UpdateOAuthMeta(ctx, "github", ident.Meta()); err != nil {
+	if err := h.store.UpdateOAuthMeta(ctx, "github", ident.Meta()); err != nil {
 		return ident, err
 	}
 	return ident, nil
 }
 
-func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
-	if !a.cfg.Connectors.GitHub.Enabled {
+func (h *Handler) Webhook(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "github disabled")
 	}
 	sig := c.Get("X-Hub-Signature-256")
 	body := c.Body()
-	secret := strings.TrimSpace(a.cfg.Connectors.GitHub.WebhookSecret)
+	secret := strings.TrimSpace(h.cfg.WebhookSecret)
 	if secret == "" {
 		flog.Module("github").Warn().Str("ip", c.IP()).Msg("webhook rejected: webhook_secret is not configured")
 		return fiber.NewError(fiber.StatusUnauthorized, "webhook secret not configured")
@@ -223,16 +240,16 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 		flog.Module("github").Debug().Str("event", eventName).Msg("webhook event not mapped; acknowledged")
 		return c.SendStatus(http.StatusNoContent)
 	}
-	key, keyErr := ingestIdempotencyHeader(c, "X-GitHub-Delivery")
+	key, keyErr := oauth.IdempotencyHeader(c, "X-GitHub-Delivery")
 	if keyErr != nil {
 		return keyErr
 	}
 	if key != "" {
-		if replay, ok, err := a.lookupIngestIdempotency(c, "github", key); err != nil {
+		if replay, ok, err := h.ingest.Lookup(c, "github", key); err != nil {
 			return err
 		} else if ok {
-			created, dup := writeResultCounts(replay)
-			observeIngest(len(replay), created, dup)
+			created, dup := oauth.WriteResultCounts(replay)
+			h.ingest.Observe(len(replay), created, dup)
 			flog.Module("github").Info().Str("event", eventName).Str("type", typ).Str("external_id", ext).Msg("webhook idempotency replay")
 			return c.SendStatus(http.StatusNoContent)
 		}
@@ -241,7 +258,7 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	res, err := a.events.WriteRawEvent(c.Context(), event.IngestItem{
+	res, err := h.events.WriteRawEvent(c.Context(), event.IngestItem{
 		Source:     "github",
 		ExternalID: ext,
 		Type:       typ,
@@ -249,15 +266,15 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 		Title:      title,
 	})
 	if err != nil {
-		return ingestStoreError(c, err)
+		return h.ingest.OnWriteError(c, err)
 	}
 	dup := 0
 	if !res.Created {
 		dup = 1
 	}
-	observeIngest(1, bool01(res.Created), dup)
+	h.ingest.Observe(1, oauth.Bool01(res.Created), dup)
 	if key != "" {
-		a.storeIngestIdempotency(c, "github", key, []event.WriteResult{res})
+		h.ingest.Store(c, "github", key, []event.WriteResult{res})
 	}
 	flog.Module("github").Info().
 		Str("event", eventName).Str("type", typ).Str("external_id", ext).

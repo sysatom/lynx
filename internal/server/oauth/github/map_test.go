@@ -1,4 +1,4 @@
-package server
+package github
 
 import (
 	"os"
@@ -11,7 +11,7 @@ import (
 
 func loadGitHubWebhookPayload(t *testing.T, name string) map[string]any {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("testdata", "github", name))
+	raw, err := os.ReadFile(filepath.Join("testdata", name))
 	require.NoError(t, err)
 	var payload map[string]any
 	require.NoError(t, sonic.Unmarshal(raw, &payload))

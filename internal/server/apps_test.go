@@ -157,3 +157,63 @@ func TestBuildAppCards_GitHubUnavailableStates(t *testing.T) {
 	require.Equal(t, "Not connected", github.StatusLabel)
 	require.Empty(t, github.Setup)
 }
+
+func TestBuildAppCards_SlackUnavailableAndLinked(t *testing.T) {
+	now := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
+	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{}, now)
+	require.Zero(t, count)
+	slack := findAppCard(available, "slack")
+	require.Equal(t, "Disabled", slack.StatusLabel)
+	require.Equal(t, "slack", slack.Kind)
+	require.Contains(t, slack.Setup, "signing_secret")
+	require.Contains(t, slack.Setup, "client_id")
+
+	_, available, count = buildAppCards(
+		config.Config{Connectors: config.ConnectorsConfig{Slack: config.SlackConfig{Enabled: true}}},
+		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{Enabled: true}, views.TrelloConnectionData{}, now,
+	)
+	require.Zero(t, count)
+	slack = findAppCard(available, "slack")
+	require.Equal(t, "Not connected", slack.StatusLabel)
+	require.Empty(t, slack.Setup)
+
+	connected, _, count := buildAppCards(
+		config.Config{Connectors: config.ConnectorsConfig{Slack: config.SlackConfig{Enabled: true}}},
+		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{Enabled: true, Linked: true, TeamName: "Homelab", TeamID: "T9TEAM"}, views.TrelloConnectionData{}, now,
+	)
+	require.Equal(t, 1, count)
+	slack = findAppCard(connected, "slack")
+	require.Equal(t, "Connected", slack.StatusLabel)
+	require.Equal(t, "Homelab", slack.Slack.TeamName)
+	require.Contains(t, slack.EventsURL, "source=slack")
+}
+
+func TestBuildAppCards_TrelloUnavailableAndLinked(t *testing.T) {
+	now := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
+	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{}, now)
+	require.Zero(t, count)
+	card := findAppCard(available, "trello")
+	require.Equal(t, "Disabled", card.StatusLabel)
+	require.Equal(t, "trello", card.Kind)
+	require.Contains(t, card.Setup, "app_secret")
+	require.Contains(t, card.Setup, "webhook_url")
+
+	_, available, count = buildAppCards(
+		config.Config{Connectors: config.ConnectorsConfig{Trello: config.TrelloConfig{Enabled: true}}},
+		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{Enabled: true}, now,
+	)
+	require.Zero(t, count)
+	card = findAppCard(available, "trello")
+	require.Equal(t, "Not connected", card.StatusLabel)
+	require.Empty(t, card.Setup)
+
+	connected, _, count := buildAppCards(
+		config.Config{Connectors: config.ConnectorsConfig{Trello: config.TrelloConfig{Enabled: true}}},
+		nil, nil, views.GitHubConnectionData{}, views.SlackConnectionData{}, views.TrelloConnectionData{Enabled: true, Linked: true, Username: "robin", FullName: "Robin"}, now,
+	)
+	require.Equal(t, 1, count)
+	card = findAppCard(connected, "trello")
+	require.Equal(t, "Connected", card.StatusLabel)
+	require.Equal(t, "robin", card.Trello.Username)
+	require.Contains(t, card.EventsURL, "source=trello")
+}

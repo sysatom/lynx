@@ -1,4 +1,4 @@
-package server
+package trello
 
 import (
 	"crypto/hmac"
@@ -9,16 +9,17 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 )
 
-func (a *App) handleTrelloWebhook(c fiber.Ctx) error {
-	if !a.cfg.Connectors.Trello.Enabled {
+func (h *Handler) Webhook(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "trello disabled")
 	}
-	secret := strings.TrimSpace(a.cfg.Connectors.Trello.AppSecret)
-	callback := strings.TrimSpace(a.cfg.Connectors.Trello.WebhookURL)
+	secret := strings.TrimSpace(h.cfg.AppSecret)
+	callback := strings.TrimSpace(h.cfg.WebhookURL)
 	if secret == "" || callback == "" {
 		flog.Module("trello").Warn().Str("ip", c.IP()).Msg("webhook rejected: app_secret or webhook_url is not configured")
 		return fiber.NewError(fiber.StatusUnauthorized, "webhook secret not configured")
@@ -40,25 +41,25 @@ func (a *App) handleTrelloWebhook(c fiber.Ctx) error {
 	if err := sonic.Unmarshal(body, &payload); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid json")
 	}
-	return a.storeTrelloMappedEvent(c, payload)
+	return h.storeMappedEvent(c, payload)
 }
 
-func (a *App) storeTrelloMappedEvent(c fiber.Ctx, payload map[string]any) error {
+func (h *Handler) storeMappedEvent(c fiber.Ctx, payload map[string]any) error {
 	mapped, ok := trelloMapEvent(payload)
 	if !ok {
 		flog.Module("trello").Debug().Msg("webhook event not mapped; acknowledged")
 		return c.SendStatus(http.StatusOK)
 	}
 	key := mapped.ExternalID
-	if len(key) > maxIdempotencyKeyLen {
+	if len(key) > oauth.MaxIdempotencyKeyLen {
 		key = ""
 	}
 	if key != "" {
-		if replay, hit, err := a.lookupIngestIdempotency(c, "trello", key); err != nil {
+		if replay, hit, err := h.ingest.Lookup(c, "trello", key); err != nil {
 			return err
 		} else if hit {
-			created, dup := writeResultCounts(replay)
-			observeIngest(len(replay), created, dup)
+			created, dup := oauth.WriteResultCounts(replay)
+			h.ingest.Observe(len(replay), created, dup)
 			flog.Module("trello").Info().Str("type", mapped.Type).Str("external_id", mapped.ExternalID).Msg("webhook idempotency replay")
 			return c.SendStatus(http.StatusOK)
 		}
@@ -67,7 +68,7 @@ func (a *App) storeTrelloMappedEvent(c fiber.Ctx, payload map[string]any) error 
 	if err != nil {
 		return err
 	}
-	res, err := a.events.WriteRawEvent(c.Context(), event.IngestItem{
+	res, err := h.events.WriteRawEvent(c.Context(), event.IngestItem{
 		Source:     "trello",
 		ExternalID: mapped.ExternalID,
 		Type:       mapped.Type,
@@ -76,20 +77,20 @@ func (a *App) storeTrelloMappedEvent(c fiber.Ctx, payload map[string]any) error 
 		OccurredAt: mapped.OccurredAt,
 	})
 	if err != nil {
-		return ingestStoreError(c, err)
+		return h.ingest.OnWriteError(c, err)
 	}
 	dup := 0
 	if !res.Created {
 		dup = 1
 	}
-	observeIngest(1, bool01(res.Created), dup)
+	h.ingest.Observe(1, oauth.Bool01(res.Created), dup)
 	if key != "" {
-		a.storeIngestIdempotency(c, "trello", key, []event.WriteResult{res})
+		h.ingest.Store(c, "trello", key, []event.WriteResult{res})
 	}
 	if mapped.Type == "trello.board.created" {
-		if token := a.trelloAccessToken(c.Context()); token != "" {
+		if token := h.accessToken(c.Context()); token != "" {
 			boardID, boardName := trelloBoardID(payload)
-			a.ensureTrelloBoardWebhook(c.Context(), token, boardID, boardName)
+			h.ensureBoardWebhook(c.Context(), token, boardID, boardName)
 		}
 	}
 	flog.Module("trello").Info().

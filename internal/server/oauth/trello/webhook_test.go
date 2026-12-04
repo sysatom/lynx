@@ -1,4 +1,4 @@
-package server
+package trello
 
 import (
 	"crypto/hmac"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/pkg/config"
 )
 
@@ -37,8 +38,9 @@ func TestTrelloSignatureValid(t *testing.T) {
 func TestHandleTrelloWebhook_RequiresSecretAndValidSignature(t *testing.T) {
 	cfg := config.Default()
 	cfg.Connectors.Trello.Enabled = true
-	a := &App{cfg: cfg}
-	app := fiberAppTrello(a)
+	h := New(cfg.Connectors.Trello, nil, nil, nil, oauth.IngestHooks{})
+	h.cfg.Enabled = true
+	app := fiberAppTrello(h)
 	callback := "https://lynx.example.com/api/v1/oauth/trello/webhook"
 	body := `{"action":{"id":"act1","type":"addLabelToCard","data":{}}}`
 
@@ -60,12 +62,12 @@ func TestHandleTrelloWebhook_RequiresSecretAndValidSignature(t *testing.T) {
 	_ = resp.Body.Close()
 	require.Contains(t, string(raw), "webhook secret not configured")
 
-	a.cfg.Connectors.Trello.AppSecret = "app-secret"
+	h.cfg.AppSecret = "app-secret"
 	resp = post("aaaa", body)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	_ = resp.Body.Close()
 
-	a.cfg.Connectors.Trello.WebhookURL = callback
+	h.cfg.WebhookURL = callback
 	resp = post("", body)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	_ = resp.Body.Close()
@@ -84,7 +86,7 @@ func TestHandleTrelloWebhook_RequiresSecretAndValidSignature(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	_ = resp.Body.Close()
 
-	a.cfg.Connectors.Trello.Enabled = false
+	h.cfg.Enabled = false
 	resp = post(signTrelloWebhook("app-secret", callback, []byte(body)), body)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 	_ = resp.Body.Close()

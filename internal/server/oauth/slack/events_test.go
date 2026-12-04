@@ -1,4 +1,4 @@
-package server
+package slack
 
 import (
 	"crypto/hmac"
@@ -14,6 +14,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/require"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/pkg/config"
 )
 
@@ -42,9 +43,9 @@ func TestSlackSignatureValid(t *testing.T) {
 func TestHandleSlackEvents_RequiresSecretSignatureAndChallenge(t *testing.T) {
 	cfg := config.Default()
 	cfg.Connectors.Slack.Enabled = true
-	a := &App{cfg: cfg}
+	h := New(cfg.Connectors.Slack, nil, nil, nil, oauth.IngestHooks{})
 	app := fiber.New()
-	app.Post("/api/v1/oauth/slack/webhook", a.handleSlackEvents)
+	app.Post("/api/v1/oauth/slack/webhook", h.Events)
 
 	post := func(ts, sig, body string) *http.Response {
 		t.Helper()
@@ -71,7 +72,7 @@ func TestHandleSlackEvents_RequiresSecretSignatureAndChallenge(t *testing.T) {
 	_ = resp.Body.Close()
 	require.Contains(t, string(raw), "signing secret not configured")
 
-	a.cfg.Connectors.Slack.SigningSecret = "slack-secret"
+	h.cfg.SigningSecret = "slack-secret"
 	resp = post(ts, "", body)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 	_ = resp.Body.Close()
@@ -96,7 +97,7 @@ func TestHandleSlackEvents_RequiresSecretSignatureAndChallenge(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, resp.StatusCode)
 	_ = resp.Body.Close()
 
-	a.cfg.Connectors.Slack.Enabled = false
+	h.cfg.Enabled = false
 	resp = post(ts, signSlackRequest("slack-secret", ts, []byte(body)), body)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 	_ = resp.Body.Close()
@@ -104,10 +105,10 @@ func TestHandleSlackEvents_RequiresSecretSignatureAndChallenge(t *testing.T) {
 
 func TestHandleSlackStartAndCallback_State(t *testing.T) {
 	cfg := config.Default()
-	a := &App{cfg: cfg}
+	h := New(cfg.Connectors.Slack, nil, nil, nil, oauth.IngestHooks{})
 	app := fiber.New()
-	app.Get("/api/v1/oauth/slack/start", a.handleSlackStart)
-	app.Get("/api/v1/oauth/slack/callback", a.handleSlackCallback)
+	app.Get("/api/v1/oauth/slack/start", h.Start)
+	app.Get("/api/v1/oauth/slack/callback", h.Callback)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/oauth/slack/start", nil)
 	resp, err := app.Test(req)
@@ -115,9 +116,9 @@ func TestHandleSlackStartAndCallback_State(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
 	_ = resp.Body.Close()
 
-	a.cfg.Connectors.Slack.Enabled = true
-	a.cfg.Connectors.Slack.ClientID = "slack-client"
-	a.cfg.Connectors.Slack.RedirectURL = "https://lynx.example.com/api/v1/oauth/slack/callback"
+	h.cfg.Enabled = true
+	h.cfg.ClientID = "slack-client"
+	h.cfg.RedirectURL = "https://lynx.example.com/api/v1/oauth/slack/callback"
 
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/oauth/slack/start", nil)
 	resp, err = app.Test(req)
@@ -148,7 +149,7 @@ func TestHandleSlackStartAndCallback_State(t *testing.T) {
 	_ = resp.Body.Close()
 	require.Contains(t, string(raw), "state mismatch")
 
-	a.cfg.Connectors.Slack.Enabled = false
+	h.cfg.Enabled = false
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/oauth/slack/callback?state="+stateCookie+"&code=abc", nil)
 	req.AddCookie(&http.Cookie{Name: slackOAuthStateCookie, Value: stateCookie})
 	resp, err = app.Test(req)

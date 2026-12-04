@@ -15,6 +15,10 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
+	oauthgithub "github.com/sysatom/lynx/internal/server/oauth/github"
+	oauthslack "github.com/sysatom/lynx/internal/server/oauth/slack"
+	oauthtrello "github.com/sysatom/lynx/internal/server/oauth/trello"
 	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/pkg/action"
 	"github.com/sysatom/lynx/pkg/config"
@@ -30,21 +34,24 @@ import (
 
 // App is the running server.
 type App struct {
-	cfg      config.Config
-	fiber    *fiber.App
-	rdb      *redis.Client
-	store    *store.Store
-	events   *event.Service
-	outbox   *RedisOutbox
-	drainer  *OutboxDrainer
-	worker   *OutboxWorker
-	runner   *pipeline.Runner
-	notify   *notify.Service
-	master   []byte
-	cancel   context.CancelFunc
-	connRun  *connector.Runner
-	bg       sync.WaitGroup
-	pprofSrv *http.Server
+	cfg         config.Config
+	fiber       *fiber.App
+	rdb         *redis.Client
+	store       *store.Store
+	events      *event.Service
+	outbox      *RedisOutbox
+	drainer     *OutboxDrainer
+	worker      *OutboxWorker
+	runner      *pipeline.Runner
+	notify      *notify.Service
+	master      []byte
+	cancel      context.CancelFunc
+	connRun     *connector.Runner
+	bg          sync.WaitGroup
+	pprofSrv    *http.Server
+	githubOAuth *oauthgithub.Handler
+	slackOAuth  *oauthslack.Handler
+	trelloOAuth *oauthtrello.Handler
 }
 
 // New constructs the application.
@@ -128,7 +135,7 @@ func New(cfg config.Config) (*App, error) {
 		RunTimeout:    cfg.Pipelines.RunTimeoutDuration(),
 		MaxDeliveries: cfg.Pipelines.MaxDeliveries,
 		ClaimIdle:     cfg.Pipelines.ClaimIdleDuration(),
-		RedisOptions: redisOpts,
+		RedisOptions:  redisOpts,
 	})
 	if err != nil {
 		_ = outbox.Close()
@@ -155,6 +162,16 @@ func New(cfg config.Config) (*App, error) {
 		master:  master,
 		connRun: connector.NewRunner(st, ev, pollers...),
 	}
+
+	ingest := oauth.IngestHooks{
+		Lookup:       a.lookupIngestIdempotency,
+		Store:        a.storeIngestIdempotency,
+		OnWriteError: ingestStoreError,
+		Observe:      observeIngest,
+	}
+	a.githubOAuth = oauthgithub.New(cfg.Connectors.GitHub, st, ev, master, ingest)
+	a.slackOAuth = oauthslack.New(cfg.Connectors.Slack, st, ev, master, ingest)
+	a.trelloOAuth = oauthtrello.New(cfg.Connectors.Trello, st, ev, master, ingest)
 	ev.SetAfterWrite(a.drainer.Wake)
 	a.fiber = fiber.New(fiber.Config{
 		AppName:      "lynx",

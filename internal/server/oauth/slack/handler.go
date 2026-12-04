@@ -1,4 +1,4 @@
-package server
+package slack
 
 import (
 	"context"
@@ -13,13 +13,29 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
+	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/internal/store"
 	"github.com/sysatom/lynx/internal/views"
 	"github.com/sysatom/lynx/pkg/auth"
 	"github.com/sysatom/lynx/pkg/config"
+	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/httpx"
 )
+
+// Handler serves Slack OAuth and Events API routes for the Lynx Apps page.
+type Handler struct {
+	cfg    config.SlackConfig
+	store  *store.Store
+	events *event.Service
+	master []byte
+	ingest oauth.IngestHooks
+}
+
+// New constructs a Slack OAuth/Events handler.
+func New(cfg config.SlackConfig, st *store.Store, events *event.Service, master []byte, ingest oauth.IngestHooks) *Handler {
+	return &Handler{cfg: cfg, store: st, events: events, master: master, ingest: ingest}
+}
 
 const (
 	slackOAuthStateCookie = "lynx_oauth_state_slack"
@@ -34,8 +50,8 @@ var (
 	slackHTTPClient     = httpx.Client(10 * time.Second)
 )
 
-func (a *App) slackAuthorizeURL(state string) string {
-	cfg := a.cfg.Connectors.Slack
+func (h *Handler) authorizeURL(state string) string {
+	cfg := h.cfg
 	q := url.Values{}
 	q.Set("client_id", cfg.ClientID)
 	q.Set("scope", strings.Join(cfg.BotScopes(), ","))
@@ -46,35 +62,35 @@ func (a *App) slackAuthorizeURL(state string) string {
 	return slackAuthorizeURL + "?" + q.Encode()
 }
 
-func (a *App) handleSlackStart(c fiber.Ctx) error {
-	if !a.cfg.Connectors.Slack.Enabled {
+func (h *Handler) Start(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "slack disabled")
 	}
 	state := uuid.NewString()
 	c.Cookie(&fiber.Cookie{Name: slackOAuthStateCookie, Value: state, HTTPOnly: true, SameSite: "Lax", Path: "/"})
-	return c.Redirect().To(a.slackAuthorizeURL(state))
+	return c.Redirect().To(h.authorizeURL(state))
 }
 
-func (a *App) handleSlackCallback(c fiber.Ctx) error {
-	if !a.cfg.Connectors.Slack.Enabled {
+func (h *Handler) Callback(c fiber.Ctx) error {
+	if !h.cfg.Enabled {
 		return fiber.NewError(fiber.StatusNotFound, "slack disabled")
 	}
 	if c.Query("state") != c.Cookies(slackOAuthStateCookie) {
 		return fiber.NewError(fiber.StatusBadRequest, "state mismatch")
 	}
-	tok, ident, err := slackExchangeAccess(c.Context(), slackHTTPClient, a.cfg.Connectors.Slack, c.Query("code"), slackOAuthAccessURL)
+	tok, ident, err := slackExchangeAccess(c.Context(), slackHTTPClient, h.cfg, c.Query("code"), slackOAuthAccessURL)
 	if err != nil {
 		flog.Module("slack").Warn().Err(err).Msg("oauth token exchange failed")
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	if len(a.master) == 0 {
+	if len(h.master) == 0 {
 		return fiber.NewError(fiber.StatusInternalServerError, "master key missing")
 	}
-	access, err := auth.Seal(a.master, tok)
+	access, err := auth.Seal(h.master, tok)
 	if err != nil {
 		return err
 	}
-	if err := a.store.UpsertOAuth(c.Context(), slackOAuthProvider, access, "", []byte(`{}`)); err != nil {
+	if err := h.store.UpsertOAuth(c.Context(), slackOAuthProvider, access, "", []byte(`{}`)); err != nil {
 		return err
 	}
 	if refreshed, err := slackAuthTest(c.Context(), slackHTTPClient, tok, slackAuthTestURL); err != nil {
@@ -82,15 +98,15 @@ func (a *App) handleSlackCallback(c fiber.Ctx) error {
 	} else {
 		ident = refreshed
 	}
-	if err := a.store.UpdateOAuthMeta(c.Context(), slackOAuthProvider, ident.Meta()); err != nil {
+	if err := h.store.UpdateOAuthMeta(c.Context(), slackOAuthProvider, ident.Meta()); err != nil {
 		flog.Module("slack").Warn().Msg("oauth linked; failed to store slack workspace identity")
 	}
 	flog.Module("slack").Info().Str("team_id", ident.TeamID).Str("team", ident.TeamName).Msg("oauth workspace linked")
 	return c.Redirect().To("/app/apps")
 }
 
-func (a *App) handleSlackOAuthStatus(c fiber.Ctx) error {
-	d, err := a.slackConnectionData(c.Context())
+func (h *Handler) Status(c fiber.Ctx) error {
+	d, err := h.ConnectionData(c.Context())
 	if err != nil {
 		return err
 	}
@@ -110,16 +126,16 @@ func (a *App) handleSlackOAuthStatus(c fiber.Ctx) error {
 	return c.JSON(body)
 }
 
-func (a *App) handleSlackUnlink(c fiber.Ctx) error {
-	conn, err := a.store.GetOAuth(c.Context(), slackOAuthProvider)
+func (h *Handler) Unlink(c fiber.Ctx) error {
+	conn, err := h.store.GetOAuth(c.Context(), slackOAuthProvider)
 	if err != nil {
 		return err
 	}
 	if conn == nil {
 		return fiber.NewError(fiber.StatusNotFound, "slack connection not found")
 	}
-	a.revokeSlackGrantBestEffort(c.Context(), conn)
-	deleted, err := a.store.DeleteOAuth(c.Context(), slackOAuthProvider)
+	h.revokeGrantBestEffort(c.Context(), conn)
+	deleted, err := h.store.DeleteOAuth(c.Context(), slackOAuthProvider)
 	if err != nil {
 		return err
 	}
@@ -130,11 +146,11 @@ func (a *App) handleSlackUnlink(c fiber.Ctx) error {
 	return c.JSON(fiber.Map{"ok": true})
 }
 
-func (a *App) revokeSlackGrantBestEffort(ctx context.Context, conn *store.OAuthConnection) {
-	if conn == nil || conn.AccessTokenEnc == "" || len(a.master) == 0 {
+func (h *Handler) revokeGrantBestEffort(ctx context.Context, conn *store.OAuthConnection) {
+	if conn == nil || conn.AccessTokenEnc == "" || len(h.master) == 0 {
 		return
 	}
-	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	token, err := auth.Open(h.master, conn.AccessTokenEnc)
 	if err != nil || token == "" {
 		flog.Module("slack").Warn().Msg("oauth unlink; access token could not be unsealed for remote revoke")
 		return
@@ -144,9 +160,9 @@ func (a *App) revokeSlackGrantBestEffort(ctx context.Context, conn *store.OAuthC
 	}
 }
 
-func (a *App) slackConnectionData(ctx context.Context) (views.SlackConnectionData, error) {
-	d := views.SlackConnectionData{Enabled: a.cfg.Connectors.Slack.Enabled}
-	conn, err := a.store.GetOAuth(ctx, slackOAuthProvider)
+func (h *Handler) ConnectionData(ctx context.Context) (views.SlackConnectionData, error) {
+	d := views.SlackConnectionData{Enabled: h.cfg.Enabled}
+	conn, err := h.store.GetOAuth(ctx, slackOAuthProvider)
 	if err != nil {
 		return d, err
 	}
@@ -157,7 +173,7 @@ func (a *App) slackConnectionData(ctx context.Context) (views.SlackConnectionDat
 	d.LinkedAt = conn.UpdatedAt
 	ident := slackIdentityFromMeta(conn.Meta)
 	d.TeamID, d.TeamName, d.TeamURL = ident.TeamID, ident.TeamName, ident.TeamURL
-	if ident, err := a.refreshSlackIdentity(ctx, conn); err != nil {
+	if ident, err := h.refreshIdentity(ctx, conn); err != nil {
 		d.IdentityError = "Could not refresh the Slack workspace. Reconnect if this persists."
 	} else {
 		d.TeamID, d.TeamName, d.TeamURL = ident.TeamID, ident.TeamName, ident.TeamURL
@@ -166,11 +182,11 @@ func (a *App) slackConnectionData(ctx context.Context) (views.SlackConnectionDat
 	return d, nil
 }
 
-func (a *App) refreshSlackIdentity(ctx context.Context, conn *store.OAuthConnection) (slackIdentity, error) {
-	if len(a.master) == 0 || conn == nil || conn.AccessTokenEnc == "" {
+func (h *Handler) refreshIdentity(ctx context.Context, conn *store.OAuthConnection) (slackIdentity, error) {
+	if len(h.master) == 0 || conn == nil || conn.AccessTokenEnc == "" {
 		return slackIdentity{}, errors.New("slack token unavailable")
 	}
-	token, err := auth.Open(a.master, conn.AccessTokenEnc)
+	token, err := auth.Open(h.master, conn.AccessTokenEnc)
 	if err != nil {
 		return slackIdentity{}, err
 	}
@@ -178,7 +194,7 @@ func (a *App) refreshSlackIdentity(ctx context.Context, conn *store.OAuthConnect
 	if err != nil {
 		return slackIdentity{}, err
 	}
-	if err := a.store.UpdateOAuthMeta(ctx, slackOAuthProvider, ident.Meta()); err != nil {
+	if err := h.store.UpdateOAuthMeta(ctx, slackOAuthProvider, ident.Meta()); err != nil {
 		return ident, err
 	}
 	return ident, nil

@@ -1,4 +1,4 @@
-package server
+package slack
 
 import (
 	"testing"
