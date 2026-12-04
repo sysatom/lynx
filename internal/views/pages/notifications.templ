@@ -1,0 +1,301 @@
+package pages
+
+import (
+	"github.com/sysatom/lynx/internal/views/layout"
+	"github.com/sysatom/lynx/internal/views/partials"
+)
+
+// NotificationsPage renders notify channels and recent in-app notifications.
+templ NotificationsPage(d NotificationsPageData) {
+	@layout.Layout("Notifications", d.CSRFToken, true, "notifications") {
+		<div class="page-header-row">
+			@partials.PageHeader("Notifications", "Delivery channels and notices from pipeline notify actions.")
+			<button class="btn btn-primary" type="button" onclick="lynxOpenCreateChannel()">New channel</button>
+		</div>
+		<section class="section-block" aria-labelledby="channels-heading">
+			<div class="section-header-row">
+				<h2 id="channels-heading">Channels</h2>
+			</div>
+			<div id="channel-list-status" class="alert" hidden></div>
+			if len(d.Channels) == 0 {
+				<div class="empty-state">
+					<h2>No channels yet</h2>
+					<p>Add an in-app, webhook, ntfy, or email channel so pipeline notify actions can deliver notices.</p>
+					<p class="empty-state-action"><button class="btn btn-primary" type="button" onclick="lynxOpenCreateChannel()">Create channel</button></p>
+				</div>
+			} else {
+				<div class="card">
+					<div class="table-wrap">
+						<table class="table">
+							<thead>
+								<tr>
+									<th>Name</th>
+									<th>Kind</th>
+									<th>Destination</th>
+									<th>Status</th>
+									<th class="actions-col">Actions</th>
+								</tr>
+							</thead>
+							<tbody>
+								for _, ch := range d.Channels {
+									<tr>
+										<td class="cell-strong">{ ch.Name }</td>
+										<td>@partials.NotifyKindBadge(ch.Kind)</td>
+										<td>{ ch.Summary }</td>
+										<td>
+											if ch.Enabled {
+												<span class="badge badge-success">Enabled</span>
+											} else {
+												<span class="badge badge-muted">Disabled</span>
+											}
+										</td>
+										<td class="actions-col">
+											<div class="row-actions">
+												<button class="btn btn-ghost btn-sm" type="button" data-channel-id={ ch.ID } data-channel-name={ ch.Name } data-channel-kind={ ch.Kind } data-channel-config={ ch.ConfigJSON } data-channel-enabled={ partials.EnabledAttr(ch.Enabled) } data-channel-has-password={ partials.EnabledAttr(ch.HasPassword) } onclick="lynxEditChannel(this)">Edit</button>
+												<button class="btn btn-ghost btn-sm" type="button" data-channel-id={ ch.ID } data-channel-kind={ ch.Kind } onclick="lynxTestSavedChannel(this)">Test</button>
+												<details class="row-menu">
+													<summary class="btn btn-ghost btn-sm row-menu-toggle" aria-label={ "More actions for " + ch.Name }>···</summary>
+													<div class="row-menu-panel">
+														<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-channel-id={ ch.ID } data-channel-name={ ch.Name } onclick="lynxDeleteChannel(this)">Delete</button>
+													</div>
+												</details>
+											</div>
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			}
+		</section>
+		<section class="section-block" aria-labelledby="notices-heading">
+			<div class="section-header-row">
+				<h2 id="notices-heading">Notices</h2>
+				if d.UnreadCount > 0 {
+					<button id="mark-all-read" class="btn btn-ghost btn-sm" type="button" onclick="lynxMarkAllNotificationsRead(this)">Mark all as read</button>
+				}
+			</div>
+			if len(d.Rows) == 0 {
+				<div class="empty-state notices-empty">
+					<svg class="notices-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 1 1 12 0c0 3.6 1.2 5.2 1.8 6H4.2C4.8 14.7 6 13.1 6 9.5Z"></path><path d="M10 18.5a2 2 0 0 0 4 0"></path></svg>
+					<h2>No notifications yet</h2>
+					<p>Add a notify step to a pipeline. Leave the channel blank to deliver to this in-app inbox, or create a channel above.</p>
+				</div>
+			} else {
+				<ul class="notice-list">
+					for _, n := range d.Rows {
+						<li class={ partials.NoticeItemClass(n.Read) } data-notification-id={ n.ID }>
+							<div class="card-body">
+								<div class="notice-head">
+									<h2>{ n.Title }</h2>
+									if !n.Read {
+										<span class="badge badge-new">New</span>
+										<div class="notice-actions">
+											<button class="btn btn-ghost btn-sm" type="button" data-mark-read onclick="lynxMarkNotificationRead(this)">Mark as read</button>
+										</div>
+									}
+								</div>
+								<p>{ n.Body }</p>
+								<p class="notice-time">@partials.LocalDateTime(n.CreatedAt)</p>
+							</div>
+						</li>
+					}
+				</ul>
+			}
+		</section>
+		<section class="section-block" aria-labelledby="delivery-rules-heading">
+			<details class="card settings-disclosure">
+				<summary class="settings-disclosure-summary">
+					<svg class="settings-disclosure-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 11 8 6 12.5"></path></svg>
+					<h2 id="delivery-rules-heading">Delivery rules</h2>
+					<span class="settings-disclosure-status">
+						if d.Settings.QuietEnabled {
+							<span id="notify-status-quiet" class="app-status is-connected">Quiet hours: On</span>
+						} else {
+							<span id="notify-status-quiet" class="app-status is-muted">Quiet hours: Off</span>
+						}
+						if d.Settings.StormEnabled {
+							<span id="notify-status-storm" class="app-status is-connected">Storm suppression: On</span>
+						} else {
+							<span id="notify-status-storm" class="app-status is-muted">Storm suppression: Off</span>
+						}
+						if d.Settings.HeldCount > 0 {
+							<span id="notify-status-held" class="muted num">{ d.Settings.HeldCount } held</span>
+						} else {
+							<span id="notify-status-held" class="muted num" hidden></span>
+						}
+					</span>
+				</summary>
+				<form id="notify-settings-form" class="notify-settings-form settings-panel" onsubmit="return lynxSaveNotifySettings(event)">
+				<p class="muted notify-settings-scope">Webhook, ntfy, and email only. In-app notices and channel Test are not held.</p>
+				<div class="notify-settings-primary">
+					<label class="check">
+						if d.Settings.QuietEnabled {
+							<input id="notify-quiet-enabled" type="checkbox" checked/>
+						} else {
+							<input id="notify-quiet-enabled" type="checkbox"/>
+						}
+						<span>Quiet hours</span>
+						@partials.FieldTip("Hold deliveries overnight, then send one digest when the window ends.")
+					</label>
+					if d.Settings.QuietEnabled {
+						<div id="notify-quiet-fields" class="notify-settings-fields">
+							<div class="field-row">
+								<div class="field">
+									<label class="field-label" for="notify-quiet-start">Start</label>
+									<input id="notify-quiet-start" class="input mono input-time" type="time" value={ d.Settings.QuietStart }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-quiet-end">End</label>
+									<input id="notify-quiet-end" class="input mono input-time" type="time" value={ d.Settings.QuietEnd }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-timezone">Timezone @partials.FieldTip("IANA timezone for the window (not the browser clock). The daily window may cross midnight.")</label>
+									<input id="notify-timezone" class="input mono input-tz" type="text" value={ d.Settings.Timezone } maxlength="64" placeholder="Asia/Hong_Kong" autocomplete="off"/>
+								</div>
+							</div>
+						</div>
+					} else {
+						<div id="notify-quiet-fields" class="notify-settings-fields" hidden>
+							<div class="field-row">
+								<div class="field">
+									<label class="field-label" for="notify-quiet-start">Start</label>
+									<input id="notify-quiet-start" class="input mono input-time" type="time" value={ d.Settings.QuietStart }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-quiet-end">End</label>
+									<input id="notify-quiet-end" class="input mono input-time" type="time" value={ d.Settings.QuietEnd }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-timezone">Timezone @partials.FieldTip("IANA timezone for the window (not the browser clock). The daily window may cross midnight.")</label>
+									<input id="notify-timezone" class="input mono input-tz" type="text" value={ d.Settings.Timezone } maxlength="64" placeholder="Asia/Hong_Kong" autocomplete="off"/>
+								</div>
+							</div>
+						</div>
+					}
+				</div>
+				<div class="notify-settings-secondary">
+					<label class="check">
+						if d.Settings.StormEnabled {
+							<input id="notify-storm-enabled" type="checkbox" checked/>
+						} else {
+							<input id="notify-storm-enabled" type="checkbox"/>
+						}
+						<span>Storm suppression</span>
+						@partials.FieldTip("Caps how many times the same title can leave one channel in a short window; extras wait for a digest.")
+					</label>
+					if d.Settings.StormEnabled {
+						<div id="notify-storm-fields" class="notify-settings-fields">
+							<div class="field-row field-row-narrow">
+								<div class="field">
+									<label class="field-label" for="notify-storm-window">Window (seconds)</label>
+									<input id="notify-storm-window" class="input mono input-num" type="number" min="1" max="86400" value={ partials.IntAttr(d.Settings.StormWindowSec) }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-storm-max">Max immediate</label>
+									<input id="notify-storm-max" class="input mono input-num" type="number" min="1" max="100" value={ partials.IntAttr(d.Settings.StormMax) }/>
+								</div>
+							</div>
+						</div>
+					} else {
+						<div id="notify-storm-fields" class="notify-settings-fields" hidden>
+							<div class="field-row field-row-narrow">
+								<div class="field">
+									<label class="field-label" for="notify-storm-window">Window (seconds)</label>
+									<input id="notify-storm-window" class="input mono input-num" type="number" min="1" max="86400" value={ partials.IntAttr(d.Settings.StormWindowSec) }/>
+								</div>
+								<div class="field">
+									<label class="field-label" for="notify-storm-max">Max immediate</label>
+									<input id="notify-storm-max" class="input mono input-num" type="number" min="1" max="100" value={ partials.IntAttr(d.Settings.StormMax) }/>
+								</div>
+							</div>
+						</div>
+					}
+				</div>
+				if d.Settings.HeldCount > 0 {
+					<p class="muted num">{ d.Settings.HeldCount } held for the next digest.</p>
+				}
+				<div id="notify-settings-error" class="alert alert-error" role="alert" hidden></div>
+				<div id="notify-settings-ok" class="alert alert-success" role="status" hidden>Saved.</div>
+				<button id="notify-settings-submit" class="btn btn-ghost" type="submit" disabled>Save</button>
+				</form>
+			</details>
+		</section>
+		<dialog id="channel-dialog" class="dialog" aria-labelledby="channel-dialog-title">
+			<div class="dialog-body">
+				<h2 id="channel-dialog-title">New channel</h2>
+				<form id="channel-form" onsubmit="return lynxSaveChannel(event)">
+					<input id="channel-id" type="hidden"/>
+					<div class="field">
+						<label class="field-label" for="channel-name">Name @partials.FieldTip("Unique. Pipeline notify steps can use this name or the channel id.")</label>
+						<input id="channel-name" class="input" type="text" required maxlength="128" placeholder="e.g. ntfy-alerts" autocomplete="off"/>
+					</div>
+					<div class="field">
+						<label class="field-label" for="channel-kind">Kind</label>
+						<select id="channel-kind" class="input" onchange="lynxOnChannelKindChange(this)">
+							<option value="inapp">In-app</option>
+							<option value="webhook">Webhook</option>
+							<option value="ntfy">ntfy</option>
+							<option value="email">Email</option>
+						</select>
+					</div>
+					<div data-channel-kind-fields="inapp">
+						<p class="muted">Deliveries appear as notices on this page.</p>
+					</div>
+					<div data-channel-kind-fields="webhook" hidden>
+						<div class="field">
+							<label class="field-label" for="channel-webhook-url">URL</label>
+							<input id="channel-webhook-url" class="input mono" type="url" maxlength="2048" placeholder="https://example.com/hook" autocomplete="off"/>
+						</div>
+					</div>
+					<div data-channel-kind-fields="ntfy" hidden>
+						<div class="field">
+							<label class="field-label" for="channel-ntfy-url">Server URL</label>
+							<input id="channel-ntfy-url" class="input mono" type="url" maxlength="2048" placeholder="https://ntfy.sh" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-ntfy-topic">Topic</label>
+							<input id="channel-ntfy-topic" class="input mono" type="text" maxlength="256" placeholder="alerts" autocomplete="off"/>
+						</div>
+					</div>
+					<div data-channel-kind-fields="email" hidden>
+						<div class="field">
+							<label class="field-label" for="channel-email-smtp">SMTP host</label>
+							<input id="channel-email-smtp" class="input mono" type="text" maxlength="256" placeholder="smtp.example.com:587" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-email-from">From</label>
+							<input id="channel-email-from" class="input" type="text" maxlength="256" placeholder="lynx@example.com" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-email-to">To</label>
+							<input id="channel-email-to" class="input" type="text" maxlength="256" placeholder="ops@example.com" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-email-username">Username (optional)</label>
+							<input id="channel-email-username" class="input" type="text" maxlength="256" autocomplete="off"/>
+						</div>
+						<div class="field">
+							<label class="field-label" for="channel-password">Password</label>
+							<input id="channel-password" class="input" type="password" maxlength="256" autocomplete="new-password"/>
+						</div>
+					</div>
+					<label class="check">
+						<input id="channel-enabled" type="checkbox" checked/>
+						<span>Enabled</span>
+					</label>
+					<div id="channel-form-error" class="alert alert-error" role="alert" hidden></div>
+					<div id="channel-form-ok" class="alert alert-success" role="status" hidden></div>
+					<div class="dialog-actions">
+						<button class="btn btn-ghost" type="button" onclick="lynxCloseChannelDialog()">Cancel</button>
+						<button id="channel-test" class="btn btn-ghost" type="button" onclick="lynxTestChannel()">Test</button>
+						<button id="channel-form-submit" class="btn btn-primary" type="submit">Save</button>
+					</div>
+				</form>
+			</div>
+		</dialog>
+		<script src="/static/js/notifications.js"></script>
+	}
+}
+

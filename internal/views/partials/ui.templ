@@ -1,0 +1,36 @@
+package partials
+
+// BrandMark is the Lynx logomark: a tufted letter L on the accent square.
+// Pass "lg" for the larger login and setup mark; any other size uses the header mark.
+templ BrandMark(size string) {
+	<span class={ "brand-mark", templ.KV("brand-mark-lg", size == "lg") } aria-hidden="true">
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+			<path d="M2.4 2.2 9.8 7.2v9.6h8.8v3.8H5.8V7.2Z"></path>
+		</svg>
+	</span>
+}
+
+// PageHeader renders a page title with an optional muted description.
+templ PageHeader(title string, description string) {
+	<div class="page-header">
+		<h1>{ title }</h1>
+		if description != "" {
+			<p>{ description }</p>
+		}
+	</div>
+}
+
+// EmptyState renders the standard placeholder for a page without data.
+templ EmptyState(title string, description string) {
+	<div class="empty-state">
+		<h2>{ title }</h2>
+		<p>{ description }</p>
+	</div>
+}
+
+// FieldTip is a compact accessible tip for edge-case rules beside a short label.
+// Prefer this over long field-hint paragraphs under inputs.
+templ FieldTip(text string) {
+	<button type="button" class="field-tip" data-tip={ text } aria-label="More info">?</button>
+}
+

@@ -8,7 +8,9 @@ import (
 
 	"github.com/a-h/templ"
 	"github.com/gofiber/fiber/v3"
-	"github.com/sysatom/lynx/internal/views"
+	"github.com/sysatom/lynx/internal/views/layout"
+	views "github.com/sysatom/lynx/internal/views/pages"
+	"github.com/sysatom/lynx/internal/views/partials"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/version"
@@ -24,7 +26,7 @@ func (a *App) render(c fiber.Ctx, component templ.Component) error {
 		if err != nil {
 			return err
 		}
-		ctx = views.WithUnreadNotifications(ctx, n)
+		ctx = layout.WithUnreadNotifications(ctx, n)
 	}
 	return component.Render(ctx, c.Response().BodyWriter())
 }
@@ -314,15 +316,15 @@ func (a *App) handleNotificationsPage(c fiber.Ctx) error {
 	}
 	channelRows := make([]views.NotifyChannelRow, 0, len(channels))
 	for _, ch := range channels {
-		redacted := views.RedactNotifyChannelConfig(ch.Kind, ch.Config)
+		redacted := partials.RedactNotifyChannelConfig(ch.Kind, ch.Config)
 		channelRows = append(channelRows, views.NotifyChannelRow{
 			ID:          ch.ID,
 			Name:        ch.Name,
 			Kind:        ch.Kind,
-			Summary:     views.NotifyChannelSummary(ch.Kind, ch.Config),
+			Summary:     partials.NotifyChannelSummary(ch.Kind, ch.Config),
 			ConfigJSON:  string(redacted),
 			Enabled:     ch.Enabled,
-			HasPassword: views.NotifyChannelHasPassword(ch.Kind, ch.Config),
+			HasPassword: partials.NotifyChannelHasPassword(ch.Kind, ch.Config),
 		})
 	}
 	settings, err := a.store.GetNotifySettings(c.Context())

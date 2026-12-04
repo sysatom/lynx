@@ -9,7 +9,7 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/internal/store"
-	"github.com/sysatom/lynx/internal/views"
+	views "github.com/sysatom/lynx/internal/views/pages"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
 	"github.com/sysatom/lynx/pkg/pipeline"

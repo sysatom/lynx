@@ -7,7 +7,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/require"
-	"github.com/sysatom/lynx/internal/views"
+	views "github.com/sysatom/lynx/internal/views/pages"
 )
 
 func TestParseEventFilter(t *testing.T) {

@@ -1,0 +1,127 @@
+package pages
+
+import (
+	"github.com/sysatom/lynx/internal/views/layout"
+	"github.com/sysatom/lynx/internal/views/partials"
+)
+
+// HealthPage renders outbox and store counters.
+templ HealthPage(d HealthPageData) {
+	@layout.Layout("Health", d.CSRFToken, true, "health") {
+		<div class="page-header-row health-page-header">
+			@partials.PageHeader("Health", "Live counters for the outbox, pipeline dead letters, and the durable event store.")
+			<div class="health-header-aside">
+				if d.Attention() {
+					<span class="app-status is-starting">Attention</span>
+				} else {
+					<span class="app-status is-connected">OK</span>
+				}
+				if !d.GeneratedAt.IsZero() {
+					<span class="health-updated event-time">Updated @partials.LocalDateTime(d.GeneratedAt)</span>
+				}
+				<a class="btn btn-ghost btn-sm" href="/app/health">Refresh</a>
+				<a class="btn btn-ghost btn-sm health-healthz" href="/healthz">
+					<svg class="health-code-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 2.5 8 6 12.5"></path><path d="M10 3.5 13.5 8 10 12.5"></path></svg>
+					/healthz JSON
+				</a>
+				<a class="btn btn-ghost btn-sm health-healthz" href="/readyz">
+					<svg class="health-code-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 2.5 8 6 12.5"></path><path d="M10 3.5 13.5 8 10 12.5"></path></svg>
+					/readyz JSON
+				</a>
+			</div>
+		</div>
+		<div class="stat-grid">
+			<div class="card stat-card health-kpi">
+				<p class="stat-label">Outbox depth</p>
+				<p class="stat-value">{ d.OutboxDepth }</p>
+				if d.OutboxDepth == 0 {
+					<p class="health-kpi-meta"><span class="app-status is-connected">Idle</span></p>
+				} else {
+					<p class="health-kpi-meta"><span class="app-status is-starting">Queued</span></p>
+				}
+			</div>
+			<div class="card stat-card health-kpi">
+				<div class="health-kpi-head">
+					<p class="stat-label">Pipeline DLQ</p>
+					<a class="health-kpi-link" href={ templ.URL(PipelineDLQURL()) }>Inspect ↗</a>
+				</div>
+				<p class="stat-value">{ d.DLQDepth }</p>
+				if d.DLQDepth == 0 {
+					<p class="health-kpi-meta"><span class="app-status is-connected">Clear</span></p>
+				} else {
+					<p class="health-kpi-meta"><span class="app-status is-error">Held</span></p>
+				}
+			</div>
+			<div class="card stat-card health-kpi">
+				<p class="stat-label">Raw Events</p>
+				<p class="stat-value">{ d.RawEvents }</p>
+				<p class="health-kpi-meta">Stored</p>
+			</div>
+			<div class="card stat-card health-kpi">
+				<p class="stat-label">Events</p>
+				<p class="stat-value">{ d.Events }</p>
+				<p class="health-kpi-meta">Projected</p>
+			</div>
+		</div>
+		if d.PostgresUp != nil || d.RedisStreamUp != nil {
+			<div class="health-deps">
+				if d.PostgresUp != nil {
+					<span>Postgres
+						if *d.PostgresUp {
+							<span class="app-status is-connected">OK</span>
+						} else {
+							<span class="app-status is-error">Down</span>
+						}
+					</span>
+				}
+				if d.RedisStreamUp != nil {
+					<span>Redis Stream
+						if *d.RedisStreamUp {
+							<span class="app-status is-connected">OK</span>
+						} else {
+							<span class="app-status is-error">Down</span>
+						}
+					</span>
+				}
+			</div>
+			<p class="muted health-metrics-note">Machine-readable probes: <code class="code-chip">/healthz</code>, <code class="code-chip">/readyz</code>, and <code class="code-chip">/metrics</code> (Prometheus text, including <code class="code-chip">go_goroutines</code> and Go heap gauges). <code class="code-chip">/metrics</code> is unauthenticated on the listen address unless <code class="code-chip">metrics.token</code> is set in lynx.yaml. Stream trim, the database pool, pipeline workers, and optional pprof are configured in lynx.yaml (<code class="code-chip">retention.stream_maxlen</code>, <code class="code-chip">postgres.max_open_conns</code>, <code class="code-chip">pipelines.workers</code>, <code class="code-chip">pprof.listen</code>).</p>
+		}
+		<div id="health-tls-hint" class="alert alert-warning health-alert" role="status">
+			<svg class="health-alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.4 14.2 13.4H1.8L8 2.4Z"></path><path d="M8 6.6v3.1"></path><path d="M8 11.6v.1"></path></svg>
+			<p>Do not port-forward Lynx to the public Internet without a TLS reverse proxy.</p>
+			<button class="btn btn-ghost btn-sm health-alert-dismiss" type="button" onclick="lynxDismissHealthHint()">Dismiss</button>
+		</div>
+		<h2>Recent errors</h2>
+		if len(d.RecentErrors) == 0 {
+			<div class="health-errors-empty">
+				<svg class="health-ok-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.25"></circle><path d="M5.2 8.2 7.1 10.1 10.8 6.2"></path></svg>
+				<p>No recent errors</p>
+			</div>
+		} else {
+			<div class="card">
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>Time</th>
+								<th>Error</th>
+								<th>Caller</th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, e := range d.RecentErrors {
+								<tr>
+									<td class="event-time">@partials.LocalDateTime(e.Time)</td>
+									<td>{ e.Message }</td>
+									<td><code class="code-chip">{ e.Caller }</code></td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		}
+		<script src="/static/js/health.js"></script>
+	}
+}
+

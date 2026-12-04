@@ -20,7 +20,7 @@ import (
 	"github.com/google/uuid"
 	oauth "github.com/sysatom/lynx/internal/server/oauth"
 	"github.com/sysatom/lynx/internal/store"
-	"github.com/sysatom/lynx/internal/views"
+	views "github.com/sysatom/lynx/internal/views/pages"
 	"github.com/sysatom/lynx/pkg/auth"
 	"github.com/sysatom/lynx/pkg/config"
 	"github.com/sysatom/lynx/pkg/event"

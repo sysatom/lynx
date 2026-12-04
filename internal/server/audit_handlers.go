@@ -5,7 +5,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/sysatom/lynx/internal/store"
-	"github.com/sysatom/lynx/internal/views"
+	views "github.com/sysatom/lynx/internal/views/pages"
 )
 
 const auditPageLimit = 50
