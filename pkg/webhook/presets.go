@@ -5,9 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sysatom/lynx/pkg/connector/gitea"
-	"github.com/sysatom/lynx/pkg/connector/grafana"
-	"github.com/sysatom/lynx/pkg/connector/uptimekuma"
 	"github.com/sysatom/lynx/pkg/event"
 )
 
@@ -168,9 +165,9 @@ func alertPresetType(kind, status, sev, override string) string {
 	}
 	if kind == "grafana" {
 		if status == "resolved" {
-			return grafana.TypeAlertResolved
+			return event.TypeGrafanaAlertResolved
 		}
-		return grafana.TypeAlertFiring
+		return event.TypeGrafanaAlertFiring
 	}
 	if status == "resolved" {
 		return TypeAlertmanagerResolved
@@ -308,11 +305,11 @@ func giteaIssueEvent(action, repoName string, issue map[string]any) (typ, ext, t
 	ext = repoName + "#issue-" + n + "-" + action
 	switch action {
 	case "opened", "created":
-		return gitea.TypeIssueCreated, ext, "Issue opened: " + title, true
+		return event.TypeGiteaIssueCreated, ext, "Issue opened: " + title, true
 	case "closed":
-		return gitea.TypeIssueClosed, ext, "Issue closed: " + title, true
+		return event.TypeGiteaIssueClosed, ext, "Issue closed: " + title, true
 	case "reopened":
-		return gitea.TypeIssueReopened, ext, "Issue reopened: " + title, true
+		return event.TypeGiteaIssueReopened, ext, "Issue reopened: " + title, true
 	default:
 		return "", "", "", false
 	}
@@ -336,13 +333,13 @@ func giteaPullRequestEvent(action, repoName string, issue, pr map[string]any) (t
 	}
 	switch {
 	case action == "opened" || action == "created":
-		return gitea.TypePullRequestCreated, ext, "Pull request opened: " + title, true
+		return event.TypeGiteaPullRequestCreated, ext, "Pull request opened: " + title, true
 	case action == "closed" && merged, action == "merged":
-		return gitea.TypePullRequestMerged, ext, "Pull request merged: " + title, true
+		return event.TypeGiteaPullRequestMerged, ext, "Pull request merged: " + title, true
 	case action == "closed":
-		return gitea.TypePullRequestClosed, ext, "Pull request closed: " + title, true
+		return event.TypeGiteaPullRequestClosed, ext, "Pull request closed: " + title, true
 	case action == "reopened":
-		return gitea.TypePullRequestReopened, ext, "Pull request reopened: " + title, true
+		return event.TypeGiteaPullRequestReopened, ext, "Pull request reopened: " + title, true
 	default:
 		return "", "", "", false
 	}
@@ -389,11 +386,11 @@ func mapUptimeKuma(payload any, opt MapOptions) ([]event.IngestItem, error) {
 	typ := TypeUptimeKumaEvent
 	switch strings.TrimSpace(status) {
 	case "0", "down":
-		typ = uptimekuma.TypeMonitorWentDown
+		typ = event.TypeUptimeKumaMonitorWentDown
 	case "1", "up":
-		typ = uptimekuma.TypeMonitorRecovered
+		typ = event.TypeUptimeKumaMonitorRecovered
 	case "3", "maintenance":
-		typ = uptimekuma.TypeMonitorEnteredMaintenance
+		typ = event.TypeUptimeKumaMonitorEnteredMaintenance
 	}
 	title := msg
 	if title == "" {

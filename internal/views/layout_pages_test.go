@@ -1,0 +1,87 @@
+package views
+
+import (
+	"bytes"
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestLayout_ShowsLogoutOnlyWhenAuthenticated(t *testing.T) {
+	var anon bytes.Buffer
+	require.NoError(t, LoginPage("", false).Render(context.Background(), &anon))
+	require.NotContains(t, anon.String(), "Log out")
+	require.NotContains(t, anon.String(), "lynxLogout")
+	require.NotContains(t, anon.String(), `class="site-header`)
+	require.NotContains(t, anon.String(), `href="/app/events"`)
+
+	var authed bytes.Buffer
+	require.NoError(t, HealthPage(HealthPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &authed))
+	require.Contains(t, authed.String(), `class="site-header`)
+	require.Contains(t, authed.String(), "Log out")
+	require.Contains(t, authed.String(), "lynxLogout")
+	require.Contains(t, authed.String(), "/static/js/app.js")
+}
+
+func TestLayout_UsesLocalAssetsOnlyAndMarksCurrentNav(t *testing.T) {
+	var buf bytes.Buffer
+	page := EventsPage(EventsPageData{CSRFToken: "csrf-token"})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `href="/static/css/app.css"`)
+	require.NotContains(t, html, "cdn.jsdelivr.net")
+	require.NotContains(t, html, "cdn.tailwindcss.com")
+	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/events"`)
+	require.Contains(t, html, `href="/app/apps">Apps</a>`)
+	require.Contains(t, html, `href="/app/audit">Audit</a>`)
+	require.NotContains(t, html, `href="/app/auth">Tokens</a>`)
+	require.NotContains(t, html, `href="/app/oauth">OAuth</a>`)
+	require.NotContains(t, html, `class="nav-link" href="/app/about"`)
+	require.NotContains(t, html, `class="nav-link is-active" aria-current="page" href="/app/about"`)
+	// About stays reachable from the footer, not the primary nav.
+	require.Contains(t, html, `<a href="/app/about">About</a>`)
+	require.Contains(t, html, `<a href="/app/audit">Audit</a>`)
+}
+
+func TestLayout_RendersThemeToggleOnAnonymousAndAuthenticatedPages(t *testing.T) {
+	var anon bytes.Buffer
+	require.NoError(t, LoginPage("", false).Render(context.Background(), &anon))
+	anonHTML := anon.String()
+	require.Contains(t, anonHTML, `data-theme-toggle`)
+	require.Contains(t, anonHTML, `aria-label="Toggle color theme"`)
+	require.Contains(t, anonHTML, "theme-toggle-corner")
+	require.Contains(t, anonHTML, "lynx-theme")
+	require.Contains(t, anonHTML, "/static/js/app.js")
+	require.Contains(t, anonHTML, "Light")
+	require.Contains(t, anonHTML, "Dark")
+	require.NotContains(t, anonHTML, "Log out")
+	require.NotContains(t, anonHTML, `class="site-header`)
+
+	var authed bytes.Buffer
+	require.NoError(t, HealthPage(HealthPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &authed))
+	authedHTML := authed.String()
+	require.Contains(t, authedHTML, `data-theme-toggle`)
+	require.Contains(t, authedHTML, `aria-label="Toggle color theme"`)
+	require.NotContains(t, authedHTML, "theme-toggle-corner")
+	require.Contains(t, authedHTML, "Log out")
+	require.Contains(t, authedHTML, "site-header-actions")
+}
+
+func TestLayout_UsesLocalFaviconAndTuftedLMark(t *testing.T) {
+	var anon bytes.Buffer
+	require.NoError(t, LoginPage("", false).Render(context.Background(), &anon))
+	anonHTML := anon.String()
+	require.Contains(t, anonHTML, `href="/static/img/favicon.svg"`)
+	require.Contains(t, anonHTML, `M2.4 2.2 9.8 7.2v9.6h8.8v3.8H5.8V7.2Z`)
+	require.NotContains(t, anonHTML, "data:image/svg+xml")
+	require.NotContains(t, anonHTML, "M2.5 12h4l2.5-6.5")
+
+	var authed bytes.Buffer
+	require.NoError(t, EventsPage(EventsPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &authed))
+	authedHTML := authed.String()
+	require.Contains(t, authedHTML, `href="/static/img/favicon.svg"`)
+	require.Contains(t, authedHTML, `M2.4 2.2 9.8 7.2v9.6h8.8v3.8H5.8V7.2Z`)
+	require.NotContains(t, authedHTML, "data:image/svg+xml")
+	require.NotContains(t, authedHTML, "M2.5 12h4l2.5-6.5")
+}

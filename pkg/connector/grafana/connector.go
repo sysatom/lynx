@@ -13,11 +13,11 @@ import (
 )
 
 // TypeAlertFiring is emitted when a Grafana unified-alerting instance becomes active.
-const TypeAlertFiring = "grafana.alert.firing"
+const TypeAlertFiring = event.TypeGrafanaAlertFiring
 
 // TypeAlertResolved is emitted when a previously active Grafana alert
 // leaves the firing set (it is returned as resolved, or it disappears).
-const TypeAlertResolved = "grafana.alert.resolved"
+const TypeAlertResolved = event.TypeGrafanaAlertResolved
 
 // DefaultInterval is used when the config sets no interval.
 const DefaultInterval = time.Minute

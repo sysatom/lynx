@@ -1,9 +1,6 @@
 package webhook
 
 import (
-	"github.com/sysatom/lynx/pkg/connector/gitea"
-	"github.com/sysatom/lynx/pkg/connector/grafana"
-	"github.com/sysatom/lynx/pkg/connector/uptimekuma"
 	"github.com/sysatom/lynx/pkg/event"
 )
 
@@ -38,18 +35,18 @@ func CatalogEntries() []event.TypeCatalogEntry {
 		{Type: "webhook.event.warning", TitleTemplate: "Webhook", Severity: event.SeverityWarning},
 		{Type: "webhook.event.error", TitleTemplate: "Webhook", Severity: event.SeverityError},
 		{Type: "webhook.event.critical", TitleTemplate: "Webhook", Severity: event.SeverityCritical},
-		{Type: gitea.TypeIssueCreated, Severity: event.SeverityInfo},
-		{Type: gitea.TypeIssueClosed, Severity: event.SeverityInfo},
-		{Type: gitea.TypeIssueReopened, Severity: event.SeverityInfo},
-		{Type: gitea.TypePullRequestCreated, Severity: event.SeverityInfo},
-		{Type: gitea.TypePullRequestClosed, Severity: event.SeverityInfo},
-		{Type: gitea.TypePullRequestMerged, Severity: event.SeverityInfo},
-		{Type: gitea.TypePullRequestReopened, Severity: event.SeverityInfo},
-		{Type: grafana.TypeAlertFiring, Severity: event.SeverityWarning},
-		{Type: grafana.TypeAlertResolved, Severity: event.SeverityInfo},
-		{Type: uptimekuma.TypeMonitorWentDown, Severity: event.SeverityCritical},
-		{Type: uptimekuma.TypeMonitorRecovered, Severity: event.SeverityInfo},
-		{Type: uptimekuma.TypeMonitorEnteredMaintenance, Severity: event.SeverityWarning},
-		{Type: uptimekuma.TypeMonitorLeftMaintenance, Severity: event.SeverityInfo},
+		{Type: event.TypeGiteaIssueCreated, Severity: event.SeverityInfo},
+		{Type: event.TypeGiteaIssueClosed, Severity: event.SeverityInfo},
+		{Type: event.TypeGiteaIssueReopened, Severity: event.SeverityInfo},
+		{Type: event.TypeGiteaPullRequestCreated, Severity: event.SeverityInfo},
+		{Type: event.TypeGiteaPullRequestClosed, Severity: event.SeverityInfo},
+		{Type: event.TypeGiteaPullRequestMerged, Severity: event.SeverityInfo},
+		{Type: event.TypeGiteaPullRequestReopened, Severity: event.SeverityInfo},
+		{Type: event.TypeGrafanaAlertFiring, Severity: event.SeverityWarning},
+		{Type: event.TypeGrafanaAlertResolved, Severity: event.SeverityInfo},
+		{Type: event.TypeUptimeKumaMonitorWentDown, Severity: event.SeverityCritical},
+		{Type: event.TypeUptimeKumaMonitorRecovered, Severity: event.SeverityInfo},
+		{Type: event.TypeUptimeKumaMonitorEnteredMaintenance, Severity: event.SeverityWarning},
+		{Type: event.TypeUptimeKumaMonitorLeftMaintenance, Severity: event.SeverityInfo},
 	}
 }

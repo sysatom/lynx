@@ -1,4 +1,4 @@
-package flog
+package server
 
 import (
 	"time"
@@ -7,20 +7,21 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/sysatom/lynx/pkg/config"
+	"github.com/sysatom/lynx/pkg/flog"
 )
 
-// FxModule provides the zerolog.Logger to the Fx dependency injection graph.
-// It reads log configuration from config.Config and calls Init before returning.
-var FxModule = fx.Module("flog",
+// FlogModule provides the zerolog.Logger to the Fx graph. It converts
+// config.Log into flog.Options and calls flog.Init before returning.
+var FlogModule = fx.Module("flog",
 	fx.Provide(func(cfg config.Config) (zerolog.Logger, error) {
-		Init(FromConfig(cfg.Log))
-		return GetLogger(), nil
+		flog.Init(FlogOptions(cfg.Log))
+		return flog.GetLogger(), nil
 	}),
 )
 
-// FromConfig converts the config file's log section to a flog Config.
-func FromConfig(logCfg config.LogConfig) Config {
-	fc := Config{
+// FlogOptions converts the config file's log section to flog.Options.
+func FlogOptions(logCfg config.LogConfig) flog.Options {
+	fc := flog.Options{
 		Level:       logCfg.Level,
 		Caller:      logCfg.Caller,
 		StackTrace:  logCfg.StackTrace,
@@ -30,13 +31,13 @@ func FromConfig(logCfg config.LogConfig) Config {
 		ModuleLevel: logCfg.ModuleLevel,
 	}
 	if logCfg.Sampling != nil {
-		fc.Sampling = &SamplingConfig{
+		fc.Sampling = &flog.SamplingConfig{
 			Burst:  logCfg.Sampling.Burst,
 			Period: time.Duration(logCfg.Sampling.Period) * time.Second,
 		}
 	}
 	if logCfg.Rotation != nil {
-		fc.Rotation = &RotationConfig{
+		fc.Rotation = &flog.RotationConfig{
 			MaxSize:    logCfg.Rotation.MaxSize,
 			MaxAge:     logCfg.Rotation.MaxAge,
 			MaxBackups: logCfg.Rotation.MaxBackups,

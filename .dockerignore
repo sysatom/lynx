@@ -1,6 +1,7 @@
 .github
 .agents
 .bin
+dist
 bin
 *.exe
 *.test

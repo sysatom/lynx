@@ -7,9 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/sysatom/lynx/pkg/connector/gitea"
-	"github.com/sysatom/lynx/pkg/connector/grafana"
-	"github.com/sysatom/lynx/pkg/connector/uptimekuma"
+	"github.com/sysatom/lynx/pkg/event"
 )
 
 func TestValidHMAC(t *testing.T) {
@@ -72,7 +70,7 @@ func TestMap_Grafana_UsesConnectorTypes(t *testing.T) {
 	items, err := Map(Request{Preset: "grafana", Body: body}, MapOptions{})
 	require.NoError(t, err)
 	require.Equal(t, "grafana", items[0].Source)
-	require.Equal(t, grafana.TypeAlertFiring, items[0].Type)
+	require.Equal(t, event.TypeGrafanaAlertFiring, items[0].Type)
 }
 
 func TestMap_Gitea_IssueOpened(t *testing.T) {
@@ -89,7 +87,7 @@ func TestMap_Gitea_IssueOpened(t *testing.T) {
 	}, MapOptions{})
 	require.NoError(t, err)
 	require.Equal(t, "gitea", items[0].Source)
-	require.Equal(t, gitea.TypeIssueCreated, items[0].Type)
+	require.Equal(t, event.TypeGiteaIssueCreated, items[0].Type)
 	require.Contains(t, items[0].ExternalID, "o/r#issue-7")
 	require.Contains(t, items[0].Title, "Bug")
 }
@@ -99,7 +97,7 @@ func TestMap_UptimeKuma_Down(t *testing.T) {
 	items, err := Map(Request{Preset: "kuma", Body: body}, MapOptions{})
 	require.NoError(t, err)
 	require.Equal(t, "uptimekuma", items[0].Source)
-	require.Equal(t, uptimekuma.TypeMonitorWentDown, items[0].Type)
+	require.Equal(t, event.TypeUptimeKumaMonitorWentDown, items[0].Type)
 	require.Equal(t, "http is down", items[0].Title)
 }
 

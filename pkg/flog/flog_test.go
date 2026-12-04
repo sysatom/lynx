@@ -8,7 +8,6 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
-	"github.com/sysatom/lynx/pkg/config"
 )
 
 func TestInit_LoggerAndLevels_Behavior(t *testing.T) {
@@ -51,17 +50,4 @@ func TestErr_RecentErrors_Behavior(t *testing.T) {
 	require.Equal(t, "boom-one", recent[before].Message)
 	require.Equal(t, "boom-two", recent[before+1].Message)
 	require.NotEmpty(t, recent[before].Caller)
-}
-
-func TestFromConfig_Mapping_Behavior(t *testing.T) {
-	fc := FromConfig(config.LogConfig{
-		Level:    "debug",
-		Sampling: &config.LogSampling{Burst: 5, Period: 2},
-		Rotation: &config.LogRotation{MaxSize: 10, Compress: true},
-	})
-	require.Equal(t, "debug", fc.Level)
-	require.NotNil(t, fc.Sampling)
-	require.Equal(t, 5, fc.Sampling.Burst)
-	require.NotNil(t, fc.Rotation)
-	require.True(t, fc.Rotation.Compress)
 }

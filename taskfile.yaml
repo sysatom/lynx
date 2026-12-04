@@ -135,3 +135,38 @@ tasks:
     desc: Generate Ent code (use Go 1.26 if entc fails on Go 1.27)
     cmds:
       - go generate ./internal/store/ent
+
+  templ:
+    desc: Generate templ Go from .templ sources (version must match go.mod)
+    cmds:
+      - go run github.com/a-h/templ/cmd/templ generate
+
+  check:generate:
+    desc: Assert templ and Ent outputs match sources (ignores unrelated dirty files)
+    cmds:
+      - go run github.com/a-h/templ/cmd/templ generate -check
+      - task: ent
+      - git diff --exit-code -- internal/store/ent/gen
+
+  vet:exporters:
+    desc: Cross-platform go vet for exporter CLIs (linux, darwin, windows)
+    cmds:
+      - cmd: go vet ./cmd/exporter/docker ./cmd/exporter/nut ./cmd/exporter/smart ./cmd/exporter/systemd
+        env: {CGO_ENABLED: "0", GOOS: linux, GOARCH: amd64}
+      - cmd: go vet ./cmd/exporter/docker ./cmd/exporter/nut ./cmd/exporter/smart ./cmd/exporter/systemd
+        env: {CGO_ENABLED: "0", GOOS: linux, GOARCH: arm64}
+      - cmd: go vet ./cmd/exporter/docker ./cmd/exporter/nut ./cmd/exporter/smart ./cmd/exporter/systemd
+        env: {CGO_ENABLED: "0", GOOS: darwin, GOARCH: amd64}
+      - cmd: go vet ./cmd/exporter/docker ./cmd/exporter/nut ./cmd/exporter/smart ./cmd/exporter/systemd
+        env: {CGO_ENABLED: "0", GOOS: darwin, GOARCH: arm64}
+      - cmd: go vet ./cmd/exporter/docker ./cmd/exporter/nut ./cmd/exporter/smart ./cmd/exporter/systemd
+        env: {CGO_ENABLED: "0", GOOS: windows, GOARCH: amd64}
+
+  check:
+    desc: Local quality gate (generate-sync, exporter vet, lint, race, Docker specs)
+    cmds:
+      - task: check:generate
+      - task: vet:exporters
+      - task: lint
+      - task: test:race
+      - task: test:specs

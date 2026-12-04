@@ -87,8 +87,10 @@ func RecentErrors() []ErrorEntry {
 	return result
 }
 
-// Config holds all logging configuration.
-type Config struct {
+// Options holds logging configuration passed into Init by process
+// entrypoints. It is a leaf-package type: flog does not import
+// pkg/config. Config is an alias for existing call sites.
+type Options struct {
 	Level       string
 	Caller      bool
 	StackTrace  bool
@@ -99,6 +101,9 @@ type Config struct {
 	Sampling    *SamplingConfig
 	Rotation    *RotationConfig
 }
+
+// Config is an alias for Options.
+type Config = Options
 
 // SamplingConfig controls log sampling to reduce noise from high-frequency log points.
 type SamplingConfig struct {

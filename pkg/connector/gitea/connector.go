@@ -16,15 +16,15 @@ import (
 	"github.com/sysatom/lynx/pkg/event"
 )
 
-// Event types emitted by the Gitea connector.
+// Event types emitted by the Gitea connector (aliases of pkg/event).
 const (
-	TypeIssueCreated        = "gitea.issue.created"
-	TypeIssueClosed         = "gitea.issue.closed"
-	TypeIssueReopened       = "gitea.issue.reopened"
-	TypePullRequestCreated  = "gitea.pull_request.created"
-	TypePullRequestClosed   = "gitea.pull_request.closed"
-	TypePullRequestMerged   = "gitea.pull_request.merged"
-	TypePullRequestReopened = "gitea.pull_request.reopened"
+	TypeIssueCreated        = event.TypeGiteaIssueCreated
+	TypeIssueClosed         = event.TypeGiteaIssueClosed
+	TypeIssueReopened       = event.TypeGiteaIssueReopened
+	TypePullRequestCreated  = event.TypeGiteaPullRequestCreated
+	TypePullRequestClosed   = event.TypeGiteaPullRequestClosed
+	TypePullRequestMerged   = event.TypeGiteaPullRequestMerged
+	TypePullRequestReopened = event.TypeGiteaPullRequestReopened
 )
 
 // DefaultInterval is used when the config sets no interval.

@@ -56,7 +56,7 @@ func runServe(cfgPath string) error {
 			loadConfig,
 			server.New,
 		),
-		flog.FxModule,
+		server.FlogModule,
 		fx.Invoke(serve),
 	)
 	if err := app.Err(); err != nil {

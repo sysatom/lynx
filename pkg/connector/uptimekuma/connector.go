@@ -14,12 +14,12 @@ import (
 	"github.com/sysatom/lynx/pkg/event"
 )
 
-// Event types emitted by the Uptime Kuma connector.
+// Event types emitted by the Uptime Kuma connector (aliases of pkg/event).
 const (
-	TypeMonitorWentDown           = "uptimekuma.monitor.went_down"
-	TypeMonitorRecovered          = "uptimekuma.monitor.recovered"
-	TypeMonitorEnteredMaintenance = "uptimekuma.monitor.entered_maintenance"
-	TypeMonitorLeftMaintenance    = "uptimekuma.monitor.left_maintenance"
+	TypeMonitorWentDown           = event.TypeUptimeKumaMonitorWentDown
+	TypeMonitorRecovered          = event.TypeUptimeKumaMonitorRecovered
+	TypeMonitorEnteredMaintenance = event.TypeUptimeKumaMonitorEnteredMaintenance
+	TypeMonitorLeftMaintenance    = event.TypeUptimeKumaMonitorLeftMaintenance
 )
 
 // DefaultInterval is used when the config sets no interval.
