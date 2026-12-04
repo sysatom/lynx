@@ -41,3 +41,9 @@ templ OptionalLocalDateTime(t *time.Time, empty string) {
 templ LocalRelative(t time.Time) {
 	<time datetime={ FormatDateTimeAttr(t) } data-local="relative" title={ FormatOccurred(t) }>{ FormatOccurred(t) }</time>
 }
+
+// LocalDateTimeMinutes renders YYYY-MM-DD HH:mm. The browser rewrites
+// the value to the local timezone and omits the zone label.
+templ LocalDateTimeMinutes(t time.Time) {
+	<time datetime={ FormatDateTimeAttr(t) } data-local="minutes">{ FormatDateTimeMinutes(t) }</time>
+}

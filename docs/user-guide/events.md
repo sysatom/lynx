@@ -50,7 +50,12 @@ that type, keeping any other active filters.
 
 Timestamps in the panel (the Events When column, event detail, Runs,
 notifications, Health, Tokens, and Stats) are shown in the browser's
-timezone. Values are stored in UTC.
+timezone. Values are stored in UTC. On Stats, Events over time uses
+hourly buckets (oldest to newest, left to right) with axis ticks and a
+hover tooltip for the bucket range and count. The Details table lists
+newest buckets first. The Bucket header shows the displayed offset
+(for example `Bucket (GMT+8)`); cell values use `YYYY-MM-DD HH:mm`
+without a repeated zone or seconds.
 
 The panel's default time window is `panel.default_days` in `lynx.yaml`
 (7 days in the template). Events older than `retention.event_days` (60

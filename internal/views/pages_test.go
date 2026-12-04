@@ -401,6 +401,15 @@ func TestStatsPageData_AggregatesRowsForCharts(t *testing.T) {
 	require.Equal(t, 100, StatHeight(3, 3))
 	require.Equal(t, 4, StatHeight(1, 100))
 	require.Equal(t, 0, StatHeight(0, 3))
+	require.Equal(t, "Hourly buckets", data.TimelineGranularityLabel())
+	require.Equal(t, []int64{3, 1, 0}, data.TimelineYTicks())
+	require.Equal(t, []int64{0}, TimelineYTicks(0))
+	require.Equal(t, []int64{1, 0}, TimelineYTicks(1))
+	require.Equal(t, []int64{8, 4, 0}, TimelineYTicks(8))
+	require.Equal(t, []int{0, 1, 2, 3, 4, 5}, TimelineXTickIndices(6))
+	require.Equal(t, []int{0, 3, 7, 10, 14, 17}, TimelineXTickIndices(18))
+	require.Equal(t, "2026-11-25 10:00", FormatDateTimeMinutes(bucket1))
+	require.Equal(t, "11-25", FormatMonthDay(bucket1))
 }
 
 func TestStatsPageData_PaginatesDetailsRows(t *testing.T) {
@@ -413,10 +422,15 @@ func TestStatsPageData_PaginatesDetailsRows(t *testing.T) {
 		})
 	}
 
+	page1 := StatsPageData{Rows: rows}
+	require.Equal(t, int64(45), page1.DetailsRows()[0].Count)
+	require.Equal(t, rows[44].Bucket, page1.DetailsRows()[0].Bucket)
+	require.Equal(t, rows[0].Bucket, page1.Timeline()[0].Bucket)
+
 	page2 := StatsPageData{Rows: rows, DetailsPage: 2}
 	require.Equal(t, 3, page2.DetailsTotalPages())
 	require.Len(t, page2.DetailsRows(), 20)
-	require.Equal(t, int64(21), page2.DetailsRows()[0].Count)
+	require.Equal(t, int64(25), page2.DetailsRows()[0].Count)
 	require.Equal(t, "Showing 21-40 of 45 rows · Page 2 of 3", page2.DetailsShowingRange())
 	require.Equal(t, "/app/stats#stats-details", page2.DetailsPrevURL())
 	require.Equal(t, "/app/stats?page=3#stats-details", page2.DetailsNextURL())
@@ -424,6 +438,8 @@ func TestStatsPageData_PaginatesDetailsRows(t *testing.T) {
 	// Out-of-range pages clamp instead of rendering an empty table.
 	last := StatsPageData{Rows: rows, DetailsPage: 99}
 	require.Len(t, last.DetailsRows(), 5)
+	require.Equal(t, int64(5), last.DetailsRows()[0].Count)
+	require.Equal(t, int64(1), last.DetailsRows()[4].Count)
 	require.Equal(t, "Showing 41-45 of 45 rows · Page 3 of 3", last.DetailsShowingRange())
 	require.Empty(t, last.DetailsNextURL())
 	require.Equal(t, "Showing 1-20 of 45 rows · Page 1 of 3", StatsPageData{Rows: rows}.DetailsShowingRange())
@@ -487,11 +503,18 @@ func TestStatsPage_RendersChartsAndDetailsTable(t *testing.T) {
 	require.Contains(t, html, "Total events")
 	require.Contains(t, html, "Peak bucket")
 	require.Contains(t, html, "Events over time")
+	require.Contains(t, html, "Hourly buckets")
+	require.NotContains(t, html, "Events per bucket, oldest to newest.")
 	require.Contains(t, html, `class="chart-bars"`)
+	require.Contains(t, html, `class="chart-y"`)
+	require.Contains(t, html, `class="chart-x"`)
+	require.Contains(t, html, `class="chart-tooltip"`)
+	require.Contains(t, html, `data-local="md"`)
 	require.Contains(t, html, `role="img"`)
 	require.Contains(t, html, "3 events across 2 buckets")
 	require.Contains(t, html, `class="chart-bar" style="height:100%;"`)
 	require.Contains(t, html, `class="chart-bar" style="height:50%;"`)
+	require.NotContains(t, html, "Peak 2")
 	require.Contains(t, html, "By type")
 	require.Contains(t, html, "By source")
 	require.Contains(t, html, "By severity")
@@ -501,7 +524,16 @@ func TestStatsPage_RendersChartsAndDetailsTable(t *testing.T) {
 	require.Contains(t, html, `href="/app/events?type=miniflux.entry.created"`)
 	require.Contains(t, html, `href="/app/events?source=miniflux"`)
 	require.Contains(t, html, `class="hbar-filter-link"`)
-	require.Contains(t, html, `<th>Bucket</th>`)
+	require.Contains(t, html, `data-local-offset`)
+	require.Contains(t, html, `class="bucket-time"`)
+	require.Contains(t, html, `data-local="minutes"`)
+	require.Contains(t, html, `class="stat-grid stats-kpis"`)
+	details := html[strings.Index(html, `id="stats-details"`):]
+	newer := strings.Index(details, "2026-11-25 11:00")
+	older := strings.Index(details, "2026-11-25 10:00")
+	require.Positive(t, older)
+	require.Positive(t, newer)
+	require.Less(t, newer, older, "details table should list the newer bucket first")
 	require.Contains(t, html, `class="source-with-icon"`)
 	require.Contains(t, html, `--source-icon:url(/static/img/sources/miniflux.svg)`)
 	require.Contains(t, html, `class="source-name">miniflux</span>`)

@@ -669,6 +669,64 @@ function lynxFormatInstant(iso, withSeconds) {
   return zone ? formatted + ' ' + zone : formatted;
 }
 
+function lynxFormatParts(date, withSeconds) {
+  const parts = lynxLocalTimeFormatter(withSeconds).formatToParts(date);
+  const value = (type) => {
+    const part = parts.find((item) => item.type === type);
+    return part ? part.value : '';
+  };
+  return value;
+}
+
+function lynxFormatInstantMinutes(iso) {
+  if (!iso) {
+    return '';
+  }
+  const date = iso instanceof Date ? iso : new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const value = lynxFormatParts(date, false);
+  return value('year') + '-' + value('month') + '-' + value('day') + ' ' + value('hour') + ':' + value('minute');
+}
+
+function lynxFormatMonthDay(iso) {
+  if (!iso) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const value = lynxFormatParts(date, false);
+  return value('month') + '-' + value('day');
+}
+
+function lynxFormatGMTOffset(date) {
+  const minutes = -date.getTimezoneOffset();
+  const sign = minutes >= 0 ? '+' : '-';
+  const abs = Math.abs(minutes);
+  const hours = Math.floor(abs / 60);
+  const rest = abs % 60;
+  if (rest === 0) {
+    return 'GMT' + sign + hours;
+  }
+  return 'GMT' + sign + hours + ':' + String(rest).padStart(2, '0');
+}
+
+function lynxFormatBucketRange(iso) {
+  const startDate = new Date(iso);
+  if (!iso || Number.isNaN(startDate.getTime())) {
+    return '';
+  }
+  const start = lynxFormatInstantMinutes(startDate);
+  const end = lynxFormatInstantMinutes(new Date(startDate.getTime() + 60 * 60 * 1000));
+  if (start.slice(0, 10) === end.slice(0, 10)) {
+    return start + '–' + end.slice(11);
+  }
+  return start + ' – ' + end;
+}
+
 function lynxLocalTimeNodes(scope, selector) {
   const root = scope && scope.querySelectorAll ? scope : document;
   const nodes = [];
@@ -692,6 +750,10 @@ function lynxFormatLocalTimes(scope) {
       if (full) {
         el.setAttribute('title', full);
       }
+    } else if (kind === 'minutes') {
+      text = lynxFormatInstantMinutes(iso);
+    } else if (kind === 'md') {
+      text = lynxFormatMonthDay(iso);
     } else {
       text = lynxFormatInstant(iso, kind === 'datetime');
     }
@@ -711,13 +773,25 @@ function lynxFormatLocalTimes(scope) {
     el.textContent = rest ? text + ' · ' + rest : text;
   });
   lynxLocalTimeNodes(scope, '[data-local-title]').forEach((el) => {
-    const text = lynxFormatInstant(el.getAttribute('data-local-title'), false);
-    if (!text) {
+    const range = lynxFormatBucketRange(el.getAttribute('data-local-title'));
+    if (!range) {
       return;
     }
     const count = Number(el.getAttribute('data-count') || '0');
     const noun = count === 1 ? 'event' : 'events';
-    el.setAttribute('title', text + ' · ' + count + ' ' + noun);
+    const text = range + ' · ' + count + ' ' + noun;
+    const tip = el.querySelector('.chart-tooltip');
+    if (tip) {
+      tip.textContent = text;
+    } else {
+      el.setAttribute('title', text);
+    }
+  });
+  lynxLocalTimeNodes(scope, '[data-local-offset]').forEach((el) => {
+    const off = lynxFormatGMTOffset(new Date());
+    if (off) {
+      el.textContent = ' (' + off + ')';
+    }
   });
   lynxLocalTimeNodes(scope, '[data-local-aria="timeline"]').forEach((el) => {
     const text = lynxFormatInstant(el.getAttribute('data-peak'), false);

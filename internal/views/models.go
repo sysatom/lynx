@@ -3,6 +3,7 @@ package views
 
 import (
 	"fmt"
+	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -547,6 +548,69 @@ func (d StatsPageData) TimelineRangeIsSingle() bool {
 	return FormatOccurred(points[0].Bucket) == FormatOccurred(points[len(points)-1].Bucket)
 }
 
+// TimelineGranularityLabel describes the chart bucket size.
+// Rollups are hour-truncated (see pkg/event), so this stays "Hourly
+// buckets" for the current store.
+func (StatsPageData) TimelineGranularityLabel() string {
+	return "Hourly buckets"
+}
+
+// TimelineYTicks returns top-to-bottom Y-axis labels, always including
+// 0 and the peak when the peak is positive.
+func TimelineYTicks(peak int64) []int64 {
+	if peak <= 0 {
+		return []int64{0}
+	}
+	if peak == 1 {
+		return []int64{1, 0}
+	}
+	mid := peak / 2
+	if mid == 0 || mid == peak {
+		return []int64{peak, 0}
+	}
+	return []int64{peak, mid, 0}
+}
+
+func (d StatsPageData) TimelineYTicks() []int64 {
+	return TimelineYTicks(d.TimelineMax())
+}
+
+// TimelineXTickIndices returns evenly spaced chart column indexes
+// for X-axis date labels, including the first and last bucket.
+func TimelineXTickIndices(n int) []int {
+	const maxTicks = 6
+	if n <= 0 {
+		return nil
+	}
+	if n <= maxTicks {
+		out := make([]int, n)
+		for i := range n {
+			out[i] = i
+		}
+		return out
+	}
+	out := make([]int, 0, maxTicks)
+	prev := -1
+	for i := 0; i < maxTicks; i++ {
+		idx := int(math.Round(float64(i) * float64(n-1) / float64(maxTicks-1)))
+		if idx == prev {
+			continue
+		}
+		out = append(out, idx)
+		prev = idx
+	}
+	return out
+}
+
+func (d StatsPageData) ShowTimelineXTick(i int) bool {
+	for _, idx := range TimelineXTickIndices(len(d.Timeline())) {
+		if idx == i {
+			return true
+		}
+	}
+	return false
+}
+
 // TimelineRangeLabel describes the first and last charted buckets.
 func (d StatsPageData) TimelineRangeLabel() string {
 	points := d.Timeline()
@@ -651,13 +715,25 @@ func StatWidthStyle(percent int) string {
 	return fmt.Sprintf("width:%d%%", percent)
 }
 
+// StatBucketRange describes one hourly bucket as a start–end window.
+// The fallback is UTC minutes; the browser rewrites tooltips locally.
+func StatBucketRange(start time.Time) string {
+	end := start.Add(time.Hour)
+	left := FormatDateTimeMinutes(start)
+	right := FormatDateTimeMinutes(end)
+	if left[:10] == right[:10] {
+		return left + "–" + right[11:]
+	}
+	return left + " – " + right
+}
+
 // StatPointTitle returns the tooltip text for one timeline bar.
 func StatPointTitle(p StatPoint) string {
 	noun := "events"
 	if p.Count == 1 {
 		noun = "event"
 	}
-	return fmt.Sprintf("%s · %d %s", FormatOccurred(p.Bucket), p.Count, noun)
+	return fmt.Sprintf("%s · %d %s", StatBucketRange(p.Bucket), p.Count, noun)
 }
 
 // statsDetailsPageSize is the number of rollup rows per details page.
@@ -692,21 +768,34 @@ func (d StatsPageData) detailsPage() int {
 	return page
 }
 
-// DetailsRows returns the rollup rows on the current details page.
-// Charts always aggregate the full Rows; only the table is paged.
+// detailsOrdered returns rollup rows newest-bucket-first for the
+// details table. The chart still uses Timeline(), which stays oldest
+// to newest, left to right.
+func (d StatsPageData) detailsOrdered() []StatRow {
+	rows := append([]StatRow(nil), d.Rows...)
+	sort.SliceStable(rows, func(i, j int) bool {
+		return rows[i].Bucket.After(rows[j].Bucket)
+	})
+	return rows
+}
+
+// DetailsRows returns the rollup rows on the current details page,
+// newest buckets first. Charts always aggregate the full Rows in
+// chronological order; only the table is sorted and paged.
 func (d StatsPageData) DetailsRows() []StatRow {
-	if len(d.Rows) == 0 {
+	rows := d.detailsOrdered()
+	if len(rows) == 0 {
 		return nil
 	}
 	start := (d.detailsPage() - 1) * statsDetailsPageSize
-	if start >= len(d.Rows) {
+	if start >= len(rows) {
 		return nil
 	}
 	end := start + statsDetailsPageSize
-	if end > len(d.Rows) {
-		end = len(d.Rows)
+	if end > len(rows) {
+		end = len(rows)
 	}
-	return d.Rows[start:end]
+	return rows[start:end]
 }
 
 // DetailsShowingRange describes the visible details slice.
@@ -1150,6 +1239,18 @@ func FormatOccurred(t time.Time) string {
 // FormatDateTime formats a timestamp with seconds for detail display.
 func FormatDateTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02 15:04:05 UTC")
+}
+
+// FormatDateTimeMinutes formats a timestamp as YYYY-MM-DD HH:mm in UTC.
+// The browser rewrites visible values to the local timezone and omits
+// the zone label; the zone belongs in the column header instead.
+func FormatDateTimeMinutes(t time.Time) string {
+	return t.UTC().Format("2006-01-02 15:04")
+}
+
+// FormatMonthDay formats a UTC date as MM-DD for chart axis ticks.
+func FormatMonthDay(t time.Time) string {
+	return t.UTC().Format("01-02")
 }
 
 // FormatDateTimeAttr formats a timestamp for a <time datetime> attribute.
