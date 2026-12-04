@@ -33,8 +33,9 @@ type dockerEvent struct {
 		ID         string            `json:"ID"`
 		Attributes map[string]string `json:"Attributes"`
 	} `json:"Actor"`
-	Time     int64 `json:"time"`
-	TimeNano int64 `json:"timeNano"`
+	Scope    string `json:"scope"`
+	Time     int64  `json:"time"`
+	TimeNano int64  `json:"timeNano"`
 }
 
 func main() {
@@ -174,12 +175,8 @@ func ingestDocker(ctx context.Context, cli *exporter.Client, msg dockerEvent) er
 		})
 		return nil
 	}
-	payload, err := sonic.Marshal(map[string]any{
-		"Action": action,
-		"Name":   name,
-		"ID":     id,
-		"Type":   msg.Type,
-	})
+	body := dockerPayload(msg, action, name, id)
+	payload, err := sonic.Marshal(body)
 	if err != nil {
 		return fmt.Errorf("payload marshal: %w", err)
 	}
@@ -205,12 +202,58 @@ func ingestDocker(ctx context.Context, cli *exporter.Client, msg dockerEvent) er
 		"id":     id,
 		"type":   eventType,
 	}
+	if image, _ := body["Image"].(string); image != "" {
+		fields["image"] = image
+	}
 	if len(results) > 0 {
 		fields["created"] = results[0].Created
 		fields["raw_event_id"] = results[0].RawEventID
 	}
 	flog.InfoFields("ingested docker event", fields)
 	return nil
+}
+
+// dockerPayload builds the ingest payload for a Docker container event.
+// Top-level Action and Name stay so catalog title templates keep working.
+// Image and exit-related fields are promoted for pipelines; the full
+// Actor.Attributes map (labels, compose keys) is kept under Attributes.
+func dockerPayload(msg dockerEvent, action, name, id string) map[string]any {
+	attrs := msg.Actor.Attributes
+	if attrs == nil {
+		attrs = map[string]string{}
+	}
+	image := attrs["image"]
+	if image == "" {
+		image = msg.From
+	}
+	typ := msg.Type
+	if typ == "" {
+		typ = "container"
+	}
+	out := map[string]any{
+		"Action":     action,
+		"Name":       name,
+		"ID":         id,
+		"Type":       typ,
+		"Image":      image,
+		"Attributes": attrs,
+	}
+	if msg.From != "" {
+		out["From"] = msg.From
+	}
+	if msg.Scope != "" {
+		out["Scope"] = msg.Scope
+	}
+	for _, pair := range []struct{ attr, field string }{
+		{"exitCode", "ExitCode"},
+		{"execDuration", "ExecDuration"},
+		{"signal", "Signal"},
+	} {
+		if v := attrs[pair.attr]; v != "" {
+			out[pair.field] = v
+		}
+	}
+	return out
 }
 
 // dockerEventType maps a Docker action to a three-segment event type

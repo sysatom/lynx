@@ -27,3 +27,50 @@ func TestDockerEventType_MapsFiniteActions_Behavior(t *testing.T) {
 		require.Equal(t, tc.want, got, "action %q", tc.action)
 	}
 }
+
+func TestDockerPayload_PromotesImageExitAndKeepsAttributes_Behavior(t *testing.T) {
+	msg := dockerEvent{
+		From:   "hello-world:latest",
+		Type:   "container",
+		Scope:  "local",
+		Action: "die",
+	}
+	msg.Actor.ID = "abc123"
+	msg.Actor.Attributes = map[string]string{
+		"name":                           "lynx-payload-probe",
+		"image":                          "hello-world",
+		"exitCode":                       "0",
+		"execDuration":                   "1",
+		"com.docker.compose.project":     "homelab",
+		"com.docker.compose.service":     "api",
+		"desktop.docker.io/ports.scheme": "v2",
+	}
+
+	got := dockerPayload(msg, "die", "lynx-payload-probe", "abc123")
+
+	require.Equal(t, "die", got["Action"])
+	require.Equal(t, "lynx-payload-probe", got["Name"])
+	require.Equal(t, "abc123", got["ID"])
+	require.Equal(t, "container", got["Type"])
+	require.Equal(t, "hello-world", got["Image"])
+	require.Equal(t, "hello-world:latest", got["From"])
+	require.Equal(t, "local", got["Scope"])
+	require.Equal(t, "0", got["ExitCode"])
+	require.Equal(t, "1", got["ExecDuration"])
+	require.NotContains(t, got, "Signal")
+
+	attrs, ok := got["Attributes"].(map[string]string)
+	require.True(t, ok)
+	require.Equal(t, "homelab", attrs["com.docker.compose.project"])
+	require.Equal(t, "api", attrs["com.docker.compose.service"])
+}
+
+func TestDockerPayload_FallsBackImageFromFrom_Behavior(t *testing.T) {
+	msg := dockerEvent{From: "nginx:alpine"}
+	got := dockerPayload(msg, "create", "web", "id1")
+	require.Equal(t, "nginx:alpine", got["Image"])
+	require.Equal(t, "container", got["Type"])
+	attrs, ok := got["Attributes"].(map[string]string)
+	require.True(t, ok)
+	require.Empty(t, attrs)
+}

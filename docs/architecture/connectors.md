@@ -213,7 +213,9 @@ must be renamed):
 
 - `docker.container` -> `docker.container.created|started|died|oom_killed`;
   Docker actions outside this finite set are not ingested. Severity:
-  `died` warning, `oom_killed` error.
+  `died` warning, `oom_killed` error. Payload: top-level `Action`,
+  `Name`, `ID`, `Type`, `Image`; optional `From`, `Scope`, `ExitCode`,
+  `ExecDuration`, `Signal`; full Actor `Attributes` map for labels.
 - `github.issue` -> `github.issue.opened|closed|reopened` from the
   webhook `action`, plus `github.issue.deleted`. Other issue actions
   are acknowledged, not ingested. ExternalID `issue:<issue.id>:<action>`.

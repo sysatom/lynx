@@ -57,9 +57,12 @@ Only a finite set of actions is ingested; anything else is skipped:
 | `oom` | `docker.container.oom_killed` |
 
 Each item uses `source=docker` and
-`external_id=<container-id>:<action>:<timestamp-ns>`. The payload holds
-`Action`, `Name`, `ID`, and `Type`. `OccurredAt` is taken from the
-Docker event timestamp.
+`external_id=<container-id>:<action>:<timestamp-ns>`. The payload keeps
+catalog-friendly top-level fields (`Action`, `Name`, `ID`, `Type`) and
+adds `Image`, optional `From`/`Scope`, promoted exit fields when Docker
+sends them (`ExitCode`, `ExecDuration`, `Signal`), plus the full
+`Attributes` map (labels, Compose keys, and other Actor attributes).
+`OccurredAt` is taken from the Docker event timestamp.
 
 ```bash
 # API (default when Docker is reachable)
