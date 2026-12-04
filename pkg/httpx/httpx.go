@@ -72,7 +72,10 @@ func Resty(timeout time.Duration, maxBody int64) *resty.Client {
 		SetTransport(Transport()).
 		SetTimeout(timeout).
 		SetResponseBodyLimit(maxBody).
-		SetHeader("User-Agent", "Lynx/1.0")
+		SetHeader("User-Agent", "Lynx/1.0").
+		// Homelab connectors authenticate over LAN HTTP on purpose.
+		// Resty otherwise logs a warning on every such request.
+		SetLoggerWarnLevel(true)
 }
 
 // ReadLimited reads up to max bytes from r and discards the rest.

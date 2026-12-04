@@ -39,7 +39,11 @@ func TestClient_UsesSharedTransport(t *testing.T) {
 }
 
 func TestResty_Constructs(t *testing.T) {
-	if Resty(3*time.Second, 1024) == nil {
+	c := Resty(3*time.Second, 1024)
+	if c == nil {
 		t.Fatal("nil client")
+	}
+	if !c.IsDisableWarn() {
+		t.Fatal("LAN HTTP credentials should not emit resty's HTTPS warning")
 	}
 }
