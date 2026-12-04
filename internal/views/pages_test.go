@@ -200,6 +200,13 @@ func TestSourceDisplayNameAndMaskStyle(t *testing.T) {
 	require.Equal(t, "--source-icon:url(/static/img/sources/miniflux.svg)", SourceIconMaskStyle("miniflux"))
 	require.Equal(t, "--source-icon:url(/static/img/sources/event.svg)", SourceIconMaskStyle("custom-exporter"))
 	require.Equal(t, "--source-icon:url(/static/img/sources/event.svg)", SourceIconMaskStyle(""))
+	require.Equal(t, "--source-brand:#6172FF", SourceIconTileStyle("docker"))
+	require.Equal(t, "--source-brand:#D70008", SourceIconTileStyle("transmission"))
+	require.Empty(t, SourceIconTileStyle("custom-exporter"))
+	require.Equal(t, "app-card-icon-tile", AppIconTileClass("transmission"))
+	require.Equal(t, "app-card-icon-tile is-dark-brand", AppIconTileClass("github"))
+	require.True(t, IconBrandIsDark("github"))
+	require.False(t, IconBrandIsDark("transmission"))
 }
 
 func TestEventsPage_RendersSearchFiltersAndPagination(t *testing.T) {
@@ -790,6 +797,7 @@ func TestAppsPage_RendersCatalogCardsAndTokenBanner(t *testing.T) {
 				Key: "miniflux", Name: "Miniflux", Description: "New feed entries from Miniflux.", Category: "reading",
 				Source: "miniflux", Kind: "connector", Connected: true, StatusLabel: "Connected", StatusClass: "app-status is-connected",
 				DetailLabel: "Last success", DetailAt: lastSuccess, EventsURL: "/app/events?source=miniflux",
+				Setup: "  miniflux:\n    enabled: true",
 			},
 			{
 				Key: "docker", Name: "Docker exporter", Description: "Container events from the Docker exporter CLI.", Category: "api",
@@ -810,14 +818,22 @@ func TestAppsPage_RendersCatalogCardsAndTokenBanner(t *testing.T) {
 	require.Contains(t, html, "3 issued")
 	require.Contains(t, html, `href="/app/auth">Manage tokens</a>`)
 	require.Contains(t, html, `id="apps-search-input"`)
+	require.Contains(t, html, `class="page-header-row apps-page-header"`)
+	require.Contains(t, html, `class="apps-header-aside"`)
 	require.Contains(t, html, `data-apps-category="reading"`)
 	require.Contains(t, html, `--source-icon:url(/static/img/sources/miniflux.svg)`)
+	require.Contains(t, html, `--source-brand:#33995E`)
 	require.Contains(t, html, `href="/app/events?source=miniflux">Events</a>`)
 	require.Contains(t, html, `href="/app/events?source=docker">Events</a>`)
+	require.Contains(t, html, ">Configure</button>")
+	require.Contains(t, html, `data-setup-connected="true"`)
+	require.Contains(t, html, `class="app-card-time"`)
 	require.Contains(t, html, `data-category="developer"`)
 	require.Contains(t, html, `data-app-name="Gitea"`)
+	require.Contains(t, html, ">Setup</button>")
 	require.Contains(t, html, `id="app-setup-dialog"`)
 	require.Contains(t, html, "/static/js/apps.js")
+	require.NotContains(t, html, `data-app-name="Docker exporter"`)
 }
 
 func TestSafeGitHubProfileURL(t *testing.T) {

@@ -24,8 +24,12 @@ function lynxFilterApps() {
   });
   document.querySelectorAll('[data-apps-section]').forEach((section) => {
     const cards = section.querySelectorAll('.app-card');
-    const anyVisible = [...cards].some((card) => !card.hidden);
-    section.hidden = cards.length > 0 && !anyVisible;
+    const visibleCount = [...cards].filter((card) => !card.hidden).length;
+    const countEl = section.querySelector('.apps-section-count');
+    if (countEl) {
+      countEl.textContent = String(visibleCount);
+    }
+    section.hidden = cards.length > 0 && visibleCount === 0;
   });
   const noResults = document.getElementById('apps-no-results');
   if (noResults) {
@@ -46,8 +50,18 @@ function lynxSelectAppCategory(btn) {
 }
 
 function lynxOpenAppSetup(btn) {
+  const connected = btn.dataset.setupConnected === 'true';
+  document.getElementById('app-setup-title-verb').textContent = connected
+    ? 'Configure'
+    : 'Set up';
   document.getElementById('app-setup-name').textContent =
     btn.dataset.appName || '';
+  const intro = document.getElementById('app-setup-intro');
+  if (intro) {
+    intro.innerHTML = connected
+      ? 'Edit this connector under <code class="code-chip">connectors:</code> in <code class="code-chip">lynx.yaml</code>, then restart Lynx. To disconnect, set <code class="code-chip">enabled: false</code> or remove the block and restart.'
+      : 'Add this under <code class="code-chip">connectors:</code> in <code class="code-chip">lynx.yaml</code>, set the referenced environment variables, then restart Lynx.';
+  }
   document.getElementById('app-setup-snippet').textContent =
     btn.dataset.setup || '';
   const note = document.getElementById('app-setup-note');

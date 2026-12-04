@@ -4,18 +4,21 @@ package views
 // GitHub connection, and the exporters registered through ingest.
 // Connector and exporter cards are read-only; the only writes on this
 // page are the GitHub link actions it reuses and the token management
-// it links to.
+// it links to. Configure on a connected connector reopens the same
+// lynx.yaml snippet dialog as Setup — it does not write the file.
 templ AppsPage(d AppsPageData) {
 	@Layout("Apps", d.CSRFToken, true, "apps") {
-		<div class="page-header-row">
+		<div class="page-header-row apps-page-header">
 			@PageHeader("Apps", "")
-			<p class="apps-connected-count app-status is-connected">{ d.ConnectedCount } connected</p>
+			<div class="apps-header-aside">
+				<div class="apps-search">
+					<svg class="apps-search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
+					<input id="apps-search-input" class="input apps-search-input" type="search" placeholder="Search" aria-label="Search apps" autocomplete="off" oninput="lynxFilterApps()"/>
+				</div>
+				<p class="apps-connected-count app-status is-connected">{ d.ConnectedCount } connected</p>
+			</div>
 		</div>
 		<div class="apps-controls">
-			<div class="apps-search">
-				<svg class="apps-search-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3"></path></svg>
-				<input id="apps-search-input" class="input apps-search-input" type="search" placeholder="Search" aria-label="Search apps" autocomplete="off" oninput="lynxFilterApps()"/>
-			</div>
 			<div class="apps-categories" role="group" aria-label="Filter apps by category">
 				<button class="apps-category is-active" type="button" data-apps-category="all" onclick="lynxSelectAppCategory(this)">All</button>
 				for _, cat := range d.Categories {
@@ -33,8 +36,8 @@ templ AppsPage(d AppsPageData) {
 		<p id="apps-no-results" class="muted" hidden>No matches.</p>
 		<dialog id="app-setup-dialog" class="dialog" aria-labelledby="app-setup-title">
 			<div class="dialog-body">
-				<h2 id="app-setup-title">Set up <span id="app-setup-name"></span></h2>
-				<p class="muted">Add this under <code class="code-chip">connectors:</code> in <code class="code-chip">lynx.yaml</code>, set the referenced environment variables, then restart Lynx.</p>
+				<h2 id="app-setup-title"><span id="app-setup-title-verb">Set up</span> <span id="app-setup-name"></span></h2>
+				<p id="app-setup-intro" class="muted">Add this under <code class="code-chip">connectors:</code> in <code class="code-chip">lynx.yaml</code>, set the referenced environment variables, then restart Lynx.</p>
 				<pre id="app-setup-snippet" class="payload-pre apps-snippet"></pre>
 				<p id="app-setup-note" class="field-hint" hidden></p>
 				<div class="dialog-actions">
@@ -69,7 +72,7 @@ templ AppsSection(title string, cards []AppCard, empty string) {
 // AppCardView renders one catalog card with its status and action.
 templ AppCardView(c AppCard) {
 	<article class="app-card" data-apps-item data-category={ c.Category } data-search={ c.SearchText() }>
-		<span class="app-card-icon-tile"><span class="app-card-icon" style={ SourceIconMaskStyle(c.Source) } aria-hidden="true"></span></span>
+		<span class={ AppIconTileClass(c.Source) } style={ SourceIconTileStyle(c.Source) }><span class="app-card-icon" style={ SourceIconMaskStyle(c.Source) } aria-hidden="true"></span></span>
 		<div class="app-card-text">
 			<div class="app-card-head">
 				<h3>{ c.Name }</h3>
@@ -105,7 +108,10 @@ templ AppCardDetail(c AppCard) {
 			<p class="app-card-detail">{ c.Detail }</p>
 		}
 		if !c.DetailAt.IsZero() {
-			<p class="app-card-detail">{ c.DetailLabel } @LocalOccurred(c.DetailAt)</p>
+			<p class="app-card-time">
+				<svg class="app-card-time-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="5.25"></circle><path d="M8 5.25V8l1.75 1.25"></path></svg>
+				<span>{ c.DetailLabel } @LocalOccurred(c.DetailAt)</span>
+			</p>
 		}
 		if c.Error != "" {
 			<p class="app-card-error-text" title={ c.Error }>{ c.Error }</p>
@@ -113,9 +119,10 @@ templ AppCardDetail(c AppCard) {
 	}
 }
 
-// AppCardActions renders the card action: GitHub link actions, a
-// Setup dialog for apps Lynx cannot connect from the UI, or the
-// filtered Events view for connected apps.
+// AppCardActions renders the card action: GitHub link actions, the
+// filtered Events view for connected apps, and the read-only
+// lynx.yaml Setup/Configure dialog. Connectors are still edited only
+// in lynx.yaml; this page does not write config or disconnect them.
 templ AppCardActions(c AppCard) {
 	if c.Kind == "github" {
 		if c.GitHub.Linked {
@@ -126,14 +133,23 @@ templ AppCardActions(c AppCard) {
 		} else {
 			@AppSetupButton(c)
 		}
+	} else if c.Connected {
+		<a class="apps-action" href={ templ.URL(c.EventsURL) }>Events</a>
+		if c.Setup != "" {
+			@AppSetupButton(c)
+		}
 	} else if c.Setup != "" {
 		@AppSetupButton(c)
-	} else {
-		<a class="apps-action" href={ templ.URL(c.EventsURL) }>Events</a>
 	}
 }
 
-// AppSetupButton opens the read-only lynx.yaml setup dialog.
+// AppSetupButton opens the read-only lynx.yaml setup/configure dialog.
 templ AppSetupButton(c AppCard) {
-	<button class="apps-action" type="button" data-app-name={ c.Name } data-setup={ c.Setup } data-setup-note={ c.SetupNote } onclick="lynxOpenAppSetup(this)">Setup</button>
+	<button class="apps-action" type="button" data-app-name={ c.Name } data-setup={ c.Setup } data-setup-note={ c.SetupNote } data-setup-connected={ enabledAttr(c.Connected) } onclick="lynxOpenAppSetup(this)">
+		if c.Connected {
+			Configure
+		} else {
+			Setup
+		}
+	</button>
 }

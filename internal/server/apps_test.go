@@ -84,7 +84,8 @@ func TestBuildAppCards_ClassifiesStatusesAndExporters(t *testing.T) {
 	duplicati := findAppCard(connected, "duplicati")
 	require.Equal(t, "Error", duplicati.StatusLabel)
 	require.Equal(t, "dial failed [redacted]", duplicati.Error)
-	require.Empty(t, duplicati.Setup)
+	require.Contains(t, duplicati.Setup, "enabled: true")
+	require.Contains(t, findAppCard(connected, "miniflux").Setup, "miniflux:")
 
 	require.Equal(t, "Starting", findAppCard(connected, "grafana").StatusLabel)
 	require.Equal(t, "Connected", findAppCard(connected, "github").StatusLabel)

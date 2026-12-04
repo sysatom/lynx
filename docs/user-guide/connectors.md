@@ -22,13 +22,16 @@ target its API port, not the web UI) are in
 The Apps page is the catalog for all of these integrations. It lists
 every built-in connector and GitHub (enabled or not), shows each
 enabled connector's last poll outcome, and links to its filtered
-Events view. Connectors are not configured there: an app that is not
-enabled gets a Setup dialog with the `lynx.yaml` block to paste in,
-and Lynx must be restarted after editing the file. Exporters have no
-catalog entry of their own; an exporter appears on the Apps page only
-after its source first reports through the ingest API. Ingest tokens
-are managed from the API tokens banner on the Apps page, which leads
-to the Tokens page.
+Events view. Connectors are still configured only in `lynx.yaml`: an
+app that is not enabled gets a Setup dialog with the block to paste
+in; a connected connector keeps a Configure action that reopens the
+same snippet (set `enabled: false` or remove the block to disconnect).
+Lynx must be restarted after editing the file. The page does not write
+`lynx.yaml`. Exporters have no catalog entry of their own; an exporter
+appears on the Apps page only after its source first reports through
+the ingest API, with Events but no yaml Configure action. Ingest
+tokens are managed from the API tokens banner on the Apps page, which
+leads to the Tokens page.
 
 
 

@@ -7,7 +7,11 @@ not stored on RawEvent or Event rows.
 
 The Web UI paints them with the theme ink color through a CSS mask, so
 `fill="currentColor"` (or an opaque shape) is enough; there is no
-separate light/dark asset.
+separate light/dark asset. Event lists and other source labels stay
+monochrome. On the Apps catalog only, a low-saturation brand field
+(`--source-brand` from `SourceIconTileStyle`) tints the tile and glyph.
+Near-black Simple Icons colors use theme ink instead so they stay
+visible in dark mode.
 
 ## Provenance
 

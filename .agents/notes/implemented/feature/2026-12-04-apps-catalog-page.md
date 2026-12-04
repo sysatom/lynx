@@ -22,8 +22,10 @@ single place to see what is connected and what is failing.
   (credentials as `${VAR}` placeholders), never a write to the file.
   Enabled connectors show their factual state from
   `connector_states` (Error when `last_error` is set, Starting before
-  the first success, otherwise Last success) and link to their
-  filtered Events view. No start/stop, test, or poll-now controls.
+  the first success, otherwise Last success), link to their filtered
+  Events view, and keep a Configure action that reopens the same
+  snippet (disconnect is still a yaml edit + restart). No start/stop,
+  test, poll-now, or in-app disconnect API.
 - Exporters are registered implicitly: a card appears only for a
   source present in `ingest_heartbeats`, and a source naming a
   catalog app folds into that app's card instead of duplicating.
@@ -57,3 +59,14 @@ single place to see what is connected and what is failing.
   every `ConnectorsConfig` key, and status classification
   (Error/Starting/Last success, exporter dedupe by source).
 - `go tool task lint` and `go tool task test` pass.
+
+## Follow-up (2026-12-04)
+
+Apps catalog density and scanability: Search sits on the title row
+to the left of the global connected count; Connected/Available counts
+follow the active search and category filter; timestamps are quieter
+than the description; catalog tiles use a low-saturation brand field
+and glyph (Simple Icons hex where the mark already comes from that
+set; a published product color behind Lynx's custom silhouette
+otherwise). Event-list source icons stay monochrome ink. Near-black
+brands use theme ink so the glyph stays visible in dark mode.

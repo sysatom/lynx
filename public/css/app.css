@@ -1620,18 +1620,38 @@ a.hbar-filter-link:hover {
   background: var(--lynx-warning);
 }
 
+.apps-page-header {
+  align-items: center;
+}
+
+.apps-page-header .page-header {
+  margin-bottom: 0;
+}
+
+.apps-header-aside {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
 .apps-connected-count {
-  margin: 6px 0 0;
+  margin: 0;
+  flex-shrink: 0;
   font-size: 13px;
 }
 
 .apps-controls {
-  margin-bottom: 4px;
+  margin: 14px 0 4px;
 }
 
 .apps-search {
   position: relative;
-  max-width: 30rem;
+  width: 16rem;
+  max-width: 100%;
+  flex: 1 1 12rem;
 }
 
 .apps-search-icon {
@@ -1653,7 +1673,6 @@ a.hbar-filter-link:hover {
 .apps-categories {
   display: flex;
   gap: 18px;
-  margin-top: 8px;
   overflow-x: auto;
 }
 
@@ -1762,17 +1781,25 @@ a.hbar-filter-link:hover {
   width: 38px;
   height: 38px;
   border-radius: var(--lynx-radius);
-  background: var(--lynx-surface-2);
+  background: color-mix(in srgb, var(--source-brand, var(--lynx-muted)) 18%, var(--lynx-surface));
   place-items: center;
+}
+
+.app-card-icon-tile.is-dark-brand {
+  background: color-mix(in srgb, var(--lynx-ink) 10%, var(--lynx-surface-2));
 }
 
 .app-card-icon {
   display: inline-block;
   width: 20px;
   height: 20px;
-  background-color: var(--lynx-ink);
+  background-color: var(--source-brand, var(--lynx-ink));
   -webkit-mask: var(--source-icon) center / contain no-repeat;
   mask: var(--source-icon) center / contain no-repeat;
+}
+
+.app-card-icon-tile.is-dark-brand .app-card-icon {
+  background-color: var(--lynx-ink);
 }
 
 .app-card-head {
@@ -1803,6 +1830,22 @@ a.hbar-filter-link:hover {
   margin: 2px 0 0;
   color: var(--lynx-muted);
   font-size: 12px;
+}
+
+.app-card-time {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 0 0;
+  color: color-mix(in srgb, var(--lynx-muted) 62%, var(--lynx-bg));
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-card-time-icon {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
 }
 
 .app-card-error-text {
@@ -2489,6 +2532,10 @@ a.hbar-filter-link:hover {
 
   .apps-panel {
     grid-template-columns: 1fr;
+  }
+
+  .apps-header-aside {
+    flex: 1 1 100%;
   }
 
   .app-card {

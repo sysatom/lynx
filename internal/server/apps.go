@@ -381,8 +381,6 @@ func connectorAppCard(entry appCatalogEntry, enabled bool, state connector.State
 		return card
 	}
 	card.Connected = true
-	card.Setup = ""
-	card.SetupNote = ""
 	switch {
 	case state.LastError != "":
 		card.StatusLabel = "Error"
