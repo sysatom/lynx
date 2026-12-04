@@ -44,20 +44,20 @@ func AboutPage(csrfToken string, version string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"card about-card\"><div class=\"card-body\"><p>Ingested facts are stored as immutable RawEvents. Each RawEvent is projected 1:1 into an Event for the panel. Pipelines can run when a RawEvent arrives; the closed step set is notify, http_request, set, condition, and stop.</p><dl class=\"about-facts\"><div class=\"about-fact\"><dt>Version</dt><dd><code class=\"code-chip\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"card about-card\"><div class=\"card-body\"><p>Lynx collects application events and can run automated pipelines when matching events arrive.</p><p class=\"muted about-steps-label\">Pipeline steps</p><ul class=\"about-steps\"><li><code class=\"code-chip\">notify</code></li><li><code class=\"code-chip\">http_request</code></li><li><code class=\"code-chip\">set</code></li><li><code class=\"code-chip\">condition</code></li><li><code class=\"code-chip\">stop</code></li></ul><dl class=\"about-facts\"><div class=\"about-fact\"><dt>Version</dt><dd><code class=\"code-chip\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(version)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/about.templ`, Line: 19, Col: 43}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/about.templ`, Line: 24, Col: 43}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</code></dd></div><div class=\"about-fact\"><dt>Listen address</dt><dd><code class=\"code-chip\">0.0.0.0:6123</code> <span class=\"muted\">(default; set in lynx.yaml)</span></dd></div><div class=\"about-fact\"><dt>Source repository</dt><dd><a href=\"https://github.com/sysatom/lynx\" rel=\"noopener noreferrer\">github.com/sysatom/lynx</a></dd></div><div class=\"about-fact\"><dt>Operator guides</dt><dd><a href=\"https://github.com/sysatom/lynx/tree/master/docs/user-guide\" rel=\"noopener noreferrer\">docs/user-guide</a> <span class=\"muted\">in the source repository</span></dd></div></dl><p class=\"alert alert-warning about-warning\">Do not port-forward Lynx to the public Internet without a TLS reverse proxy.</p></div></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</code></dd></div><div class=\"about-fact\"><dt>Listen address</dt><dd><code class=\"code-chip\">0.0.0.0:6123</code> <span class=\"muted\">(default; set in <code class=\"code-chip\">lynx.yaml</code>)</span></dd></div><div class=\"about-fact\"><dt>Source repository</dt><dd><a href=\"https://github.com/sysatom/lynx\" target=\"_blank\" rel=\"noopener noreferrer\">github.com/sysatom/lynx ↗</a></dd></div><div class=\"about-fact\"><dt>Operator guides</dt><dd><a href=\"https://github.com/sysatom/lynx/tree/master/docs/user-guide\" target=\"_blank\" rel=\"noopener noreferrer\">User Guide ↗</a></dd></div></dl></div></div><div class=\"alert alert-warning about-warning\" role=\"status\"><svg class=\"about-warning-icon\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2.4 14.2 13.4H1.8L8 2.4Z\"></path><path d=\"M8 6.6v3.1\"></path><path d=\"M8 11.6v.1\"></path></svg><p>Do not port-forward Lynx to the public Internet without a TLS reverse proxy.</p></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

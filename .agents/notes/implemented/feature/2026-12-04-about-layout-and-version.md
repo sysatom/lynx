@@ -26,8 +26,10 @@ hardcoding a string on the page.
 - About layout: copy now sits in `.card-body`; Version, Listen
   address, Source repository, and Operator guides form a definition
   list with hairline-separated rows (muted label column, mono chips
-  for values). The port-forward warning becomes an
-  `alert-warning` block. The card keeps its 40rem measure.
+  for values). Pipeline steps are quiet `code-chip` tags, not prose.
+  The port-forward warning sits below the card as a standalone
+  `alert-warning` bar with the same triangle icon as the Health TLS
+  hint. The card uses the shared `.container` width (no 40rem cap).
 - `AboutPage` takes the version as a parameter; the handler passes
   `version.String()`. The page test now asserts the passed version is
   rendered instead of asserting that no version appears, because

@@ -366,10 +366,6 @@ a:hover {
   color: var(--lynx-muted);
 }
 
-.about-card {
-  max-width: 40rem;
-}
-
 .settings-panel {
   max-width: 36rem;
 }
@@ -576,6 +572,20 @@ a:hover {
   margin: 0 0 12px;
 }
 
+.about-steps-label {
+  margin: 14px 0 8px;
+  font-size: 12.5px;
+}
+
+.about-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .about-facts {
   margin: 16px 0 0;
   border-top: 1px solid var(--lynx-border);
@@ -603,8 +613,32 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
+.about-fact a {
+  text-decoration: none;
+}
+
+.about-fact a:hover {
+  text-decoration: underline;
+}
+
 .about-warning {
-  margin: 16px 0 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.about-warning p {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+}
+
+.about-warning-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
 }
 
 .trigger-fields {
