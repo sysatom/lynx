@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -64,6 +65,13 @@ func (c *client) fetchKind(ctx context.Context, repo, kind string, page int) ([]
 		Get("/api/v1/repos/" + repo + "/issues")
 	if err != nil {
 		return nil, fmt.Errorf("gitea issues: %w", err)
+	}
+	// Gitea returns 404 when the Issues or Pull Requests unit is
+	// disabled, when issues use an external tracker, or when a mirror
+	// has no local pulls. Skip that kind for this repo instead of
+	// failing the whole poll.
+	if resp.StatusCode() == http.StatusNotFound {
+		return nil, nil
 	}
 	if err := connector.CheckResponse(resp); err != nil {
 		return nil, err

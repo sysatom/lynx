@@ -15,9 +15,11 @@ import (
 )
 
 type fakeGitea struct {
-	mu     sync.Mutex
-	issues []map[string]any
-	pulls  []map[string]any
+	mu             sync.Mutex
+	issues         []map[string]any
+	pulls          []map[string]any
+	issuesDisabled bool
+	pullsDisabled  bool
 }
 
 func (f *fakeGitea) handler() http.HandlerFunc {
@@ -28,8 +30,18 @@ func (f *fakeGitea) handler() http.HandlerFunc {
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		kind := r.URL.Query().Get("type")
+		if kind == "pulls" {
+			if f.pullsDisabled {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+		} else if f.issuesDisabled {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		list := f.issues
-		if r.URL.Query().Get("type") == "pulls" {
+		if kind == "pulls" {
 			list = f.pulls
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -351,6 +363,50 @@ func TestConnector_Poll_OldLastIDCursorDoesNotReplayCreated(t *testing.T) {
 	require.Len(t, next.Items, 1)
 	require.Equal(t, TypeIssueClosed, next.Items[0].Type)
 	require.Equal(t, "issue:o/r:11:closed", next.Items[0].ExternalID)
+}
+
+func TestConnector_Poll_SkipsDisabledIssueAndPullUnits(t *testing.T) {
+	now := time.Now().UTC().Format(time.RFC3339)
+	fake := &fakeGitea{
+		issuesDisabled: true,
+		pulls: []map[string]any{
+			{"id": 30, "title": "Existing PR", "state": "open", "created_at": now, "pull_request": map[string]any{"merged": false}},
+		},
+	}
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+	c := newTestConnector(t, srv.URL)
+
+	baseline, err := c.Poll(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, baseline.Items)
+
+	fake.mu.Lock()
+	fake.pulls = append(fake.pulls, map[string]any{
+		"id": 31, "title": "New PR", "state": "open", "created_at": now,
+		"pull_request": map[string]any{"merged": false},
+	})
+	fake.mu.Unlock()
+
+	next, err := c.Poll(context.Background(), baseline.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, next.Items, 1)
+	require.Equal(t, TypePullRequestCreated, next.Items[0].Type)
+	require.Equal(t, "pull:o/r:31", next.Items[0].ExternalID)
+
+	fake.mu.Lock()
+	fake.pullsDisabled = true
+	fake.issuesDisabled = false
+	fake.issues = []map[string]any{
+		{"id": 40, "title": "Tracked issue", "state": "open", "created_at": now},
+	}
+	fake.mu.Unlock()
+
+	again, err := c.Poll(context.Background(), next.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, again.Items, 1)
+	require.Equal(t, TypeIssueCreated, again.Items[0].Type)
+	require.Equal(t, "issue:o/r:40", again.Items[0].ExternalID)
 }
 
 func TestApplyRecords_CreatesAllNewIDsRegardlessOfFetchOrder(t *testing.T) {
