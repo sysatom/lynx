@@ -443,18 +443,40 @@ a:hover {
 
 
 .site-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0 20px 24px;
+  margin-top: 32px;
+  padding-top: 16px;
+  padding-bottom: 24px;
+  border-top: 1px solid var(--lynx-border);
   color: var(--lynx-muted);
   font-size: 12px;
 }
 
+.site-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.site-footer-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
 .site-footer a {
-  color: var(--lynx-muted);
+  color: inherit;
+  text-decoration: none;
+}
+
+.site-footer a:hover,
+.site-footer a:focus-visible {
+  color: var(--lynx-ink);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 
 .settings-panel {
@@ -3005,6 +3027,13 @@ a.hbar-filter-link:hover {
   }
 
   .site-header-inner {
+    padding: 0 14px;
+  }
+
+  .site-footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
     padding: 0 14px;
   }
 

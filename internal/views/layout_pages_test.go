@@ -3,6 +3,7 @@ package views
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -42,6 +43,10 @@ func TestLayout_UsesLocalAssetsOnlyAndMarksCurrentNav(t *testing.T) {
 	// About stays reachable from the footer, not the primary nav.
 	require.Contains(t, html, `<a href="/app/about">About</a>`)
 	require.Contains(t, html, `<a href="/app/audit">Audit</a>`)
+	require.Contains(t, html, `class="site-footer-tagline"`)
+	require.Contains(t, html, `class="site-footer-links" aria-label="Footer"`)
+	require.Less(t, strings.Index(html, `class="site-footer-links"`), strings.Index(html, `<a href="/app/about">About</a>`))
+	require.Greater(t, strings.Index(html, `class="site-footer-links"`), strings.Index(html, `class="site-footer-tagline"`))
 }
 
 func TestLayout_RendersThemeToggleOnAnonymousAndAuthenticatedPages(t *testing.T) {

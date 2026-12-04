@@ -76,9 +76,13 @@ templ Layout(title string, csrfToken string, authenticated bool, active string) 
 			</main>
 			if authenticated {
 				<footer class="site-footer">
-					<span>Lynx · Homelab event hub</span>
-					<a href="/app/about">About</a>
-					<a href="/app/audit">Audit</a>
+					<div class="site-footer-inner">
+						<span class="site-footer-tagline">Lynx · Homelab event hub</span>
+						<nav class="site-footer-links" aria-label="Footer">
+							<a href="/app/about">About</a>
+							<a href="/app/audit">Audit</a>
+						</nav>
+					</div>
 				</footer>
 			}
 			<script src="/static/js/app.js"></script>
