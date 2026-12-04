@@ -6,11 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/pprof"
 	"strings"
 	"sync"
 	"time"
-
-	_ "net/http/pprof" // register pprof handlers on DefaultServeMux
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/recover"
@@ -207,7 +206,17 @@ func (a *App) startPprof() {
 	if addr == "" {
 		return
 	}
-	a.pprofSrv = &http.Server{Addr: addr, Handler: http.DefaultServeMux}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/debug/pprof/", pprof.Index)
+	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
+	a.pprofSrv = &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
 	go func() {
 		flog.Module("server").Info().Str("listen", addr).Msg("pprof endpoint enabled")
 		if err := a.pprofSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

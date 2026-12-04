@@ -2,9 +2,10 @@ package connector
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
-	"math/rand/v2"
+	"math/big"
 	"sync"
 	"time"
 
@@ -94,7 +95,11 @@ func firstPollJitter(interval time.Duration) time.Duration {
 	if capd <= 0 {
 		return 0
 	}
-	return time.Duration(rand.Int64N(int64(capd) + 1))
+	n, err := randInt63n(int64(capd) + 1)
+	if err != nil {
+		return 0
+	}
+	return time.Duration(n)
 }
 
 // withIntervalJitter applies +/- 10% jitter to a poll delay.
@@ -106,7 +111,23 @@ func withIntervalJitter(d time.Duration) time.Duration {
 	if delta <= 0 {
 		return d
 	}
-	return d - delta + time.Duration(rand.Int64N(int64(2*delta)+1))
+	n, err := randInt63n(int64(2*delta) + 1)
+	if err != nil {
+		return d
+	}
+	return d - delta + time.Duration(n)
+}
+
+// randInt63n returns a uniform value in [0, n) from crypto/rand.
+func randInt63n(n int64) (int64, error) {
+	if n <= 0 {
+		return 0, nil
+	}
+	v, err := rand.Int(rand.Reader, big.NewInt(n))
+	if err != nil {
+		return 0, err
+	}
+	return v.Int64(), nil
 }
 
 func backoffDelay(interval time.Duration, failures int) time.Duration {

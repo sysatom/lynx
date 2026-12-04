@@ -2,6 +2,7 @@ version: "3"
 
 vars:
   EXE: '{{if eq OS "windows"}}.exe{{end}}'
+  VERSION: '{{.VERSION | default ""}}'
 
 tasks:
   default:
@@ -12,9 +13,9 @@ tasks:
       - task: lint
 
   build:
-    desc: Build lynx server
+    desc: Build lynx server (VERSION=vX.Y.Z stamps pkg/version)
     cmds:
-      - go build -v -o bin/lynx{{.EXE}} ./cmd/lynx
+      - go build -v -ldflags=-X=github.com/sysatom/lynx/pkg/version.Version={{.VERSION}} -o bin/lynx{{.EXE}} ./cmd/lynx
 
   build:exporter:docker:
     desc: Build docker exporter
@@ -86,6 +87,16 @@ tasks:
     desc: Short tests
     cmds:
       - go tool gotestsum --format testname -- -short -count=1 ./...
+
+  test:race:
+    desc: Race detector tests (requires CGO and a C compiler)
+    vars:
+      COUNT: '{{.COUNT | default "1"}}'
+      TIMEOUT: '{{.TIMEOUT | default "20m"}}'
+    env:
+      CGO_ENABLED: "1"
+    cmds:
+      - go tool gotestsum --format testname -- -race -count={{.COUNT}} -timeout={{.TIMEOUT}} ./...
 
   test:specs:
     desc: Run Ginkgo BDD acceptance tests (requires Docker)

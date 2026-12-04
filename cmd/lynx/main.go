@@ -11,6 +11,7 @@ import (
 	"github.com/sysatom/lynx/internal/server"
 	"github.com/sysatom/lynx/pkg/config"
 	"github.com/sysatom/lynx/pkg/flog"
+	"github.com/sysatom/lynx/pkg/version"
 	_ "go.uber.org/automaxprocs"
 	"go.uber.org/fx"
 )
@@ -27,9 +28,10 @@ func main() {
 func newRootCmd() *cobra.Command {
 	var cfgPath string
 	root := &cobra.Command{
-		Use:   "lynx",
-		Short: "Lynx event hub for homelab and LAN",
-		Args:  cobra.NoArgs,
+		Use:     "lynx",
+		Short:   "Lynx event hub for homelab and LAN",
+		Version: version.String(),
+		Args:    cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			return runServe(cfgPath)
 		},

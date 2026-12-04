@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -505,14 +504,8 @@ func (s *Store) ClaimOutboxBatch(ctx context.Context, limit int) ([]OutboxRow, e
 		return nil, err
 	}
 	if len(ids) > 0 {
-		args := []any{now}
-		ph := make([]string, len(ids))
-		for i, id := range ids {
-			ph[i] = fmt.Sprintf("$%d", i+2)
-			args = append(args, id)
-		}
-		q := `UPDATE outbox_messages SET claimed_at = $1 WHERE id IN (` + strings.Join(ph, ",") + `)`
-		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		const q = `UPDATE outbox_messages SET claimed_at = $1 WHERE id = ANY($2)`
+		if _, err := tx.ExecContext(ctx, q, now, ids); err != nil {
 			return nil, err
 		}
 	}
