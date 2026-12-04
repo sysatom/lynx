@@ -197,13 +197,19 @@ func NewNetAlertX(token string) *NetAlertX {
 	return f
 }
 
-// SetStatus updates one device's devStatus by MAC.
+// SetStatus updates one device's devStatus by MAC. Coming online also
+// refreshes devLastConnection to now, matching NetAlertX: that field
+// is both OccurredAt and the ExternalID edge, so a stale value would
+// bury the reconnect under newer Events in the default list page.
 func (f *NetAlertX) SetStatus(mac, status string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, d := range f.devices {
 		if d["devMAC"] == mac {
 			d["devStatus"] = status
+			if status == "online" {
+				d["devLastConnection"] = time.Now().UTC().Format("2006-01-02 15:04:05")
+			}
 		}
 	}
 }

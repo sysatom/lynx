@@ -54,6 +54,9 @@ func (f *fakeNetAlertX) setStatus(mac string, status string) {
 	for _, d := range f.devices {
 		if d["devMAC"] == mac {
 			d["devStatus"] = status
+			if status == "online" {
+				d["devLastConnection"] = time.Now().UTC().Format("2006-01-02 15:04:05")
+			}
 		}
 	}
 }
@@ -84,6 +87,14 @@ func TestConnector_Poll_PresenceTransitions(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, disconnected.Items, 1)
 	require.Equal(t, TypeDeviceDisconnected, disconnected.Items[0].Type)
+
+	fake.setStatus("AA:BB:CC:DD:EE:01", "online")
+	reconnected, err := c.Poll(context.Background(), disconnected.NextCursor)
+	require.NoError(t, err)
+	require.Len(t, reconnected.Items, 1)
+	require.Equal(t, TypeDeviceConnected, reconnected.Items[0].Type)
+	require.NotNil(t, reconnected.Items[0].OccurredAt)
+	require.WithinDuration(t, time.Now().UTC(), *reconnected.Items[0].OccurredAt, 5*time.Second)
 }
 
 func TestConnector_Poll_BackfillReportsCurrentlyPresentDevice(t *testing.T) {
