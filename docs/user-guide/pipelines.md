@@ -53,8 +53,10 @@ then open the editor to set the trigger and steps.
 
 Save from the editor. If a step is missing a required field or fails
 validation, the editor highlights that step and scrolls to it, in
-addition to the error at the top of the page. The list can pause,
-resume, or delete a pipeline.
+addition to the error at the top of the page. The list can edit a pipeline or open its runs. Pause, resume, and
+delete are in the row's more menu (···). Last run shows a relative
+time, with the full local timestamp on hover. A pipeline that has not
+run yet shows Never.
 
 ### Try a run in the editor
 

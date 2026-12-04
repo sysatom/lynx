@@ -7,9 +7,9 @@ package views
 templ PipelinesPage(d PipelinesPageData) {
 	@Layout("Pipelines", d.CSRFToken, true, "pipelines") {
 		<div class="page-header-row">
-			@PageHeader("Pipelines", "Event-triggered step sequences. A pipeline runs when a matching RawEvent arrives.")
+			@PageHeader("Pipelines", "Run step sequences automatically when matching events arrive.")
 			<div class="button-row">
-				<a class="btn btn-ghost" href={ templ.URL(PipelineDLQURL()) }>
+				<a class="btn" href={ templ.URL(PipelineDLQURL()) }>
 					Dead letters
 					if d.DLQDepth > 0 {
 						<span class="badge badge-error">{ d.DLQDepth }</span>
@@ -18,7 +18,7 @@ templ PipelinesPage(d PipelinesPageData) {
 				<button class="btn btn-primary" type="button" onclick="lynxOpenCreatePipeline()">New pipeline</button>
 			</div>
 		</div>
-		<div class="stat-grid">
+		<div class="stat-grid pipelines-stats">
 			<div class="card stat-card">
 				<p class="stat-label">Total pipelines</p>
 				<p class="stat-value">{ d.TotalPipelines }</p>
@@ -85,22 +85,33 @@ templ PipelinesPage(d PipelinesPageData) {
 											<span class="badge badge-error">{ r.FailedRuns } failed</span>
 										}
 									</td>
-									<td class="event-time">
-										@OptionalLocalOccurred(r.LastRunAt, "Never")
-										if r.LastRunStatus != "" {
-											<span class={ PipelineRunStatusClass(r.LastRunStatus) }>{ PipelineRunStatusLabel(r.LastRunStatus) }</span>
-										}
+									<td>
+										<div class="last-run">
+											if r.LastRunAt == nil {
+												<span class="last-run-never">Never</span>
+											} else {
+												@LocalRelative(*r.LastRunAt)
+											}
+											if r.LastRunStatus != "" {
+												<span class={ PipelineRunStatusClass(r.LastRunStatus) }>{ PipelineRunStatusLabel(r.LastRunStatus) }</span>
+											}
+										</div>
 									</td>
 									<td class="actions-col">
 										<div class="row-actions">
-											<a class="btn btn-ghost btn-sm" href={ templ.URL(PipelineEditorURL(r.Name)) }>Edit</a>
-											<a class="btn btn-ghost btn-sm" href={ templ.URL(PipelineRunsURL(r.Name)) }>Runs</a>
-											if r.Enabled {
-												<button class="btn btn-ghost btn-sm btn-warning-text" type="button" data-pipeline-name={ r.Name } data-enabled="false" onclick="lynxTogglePipeline(this)">Pause</button>
-											} else {
-												<button class="btn btn-ghost btn-sm btn-success-text" type="button" data-pipeline-name={ r.Name } data-enabled="true" onclick="lynxTogglePipeline(this)">Resume</button>
-											}
-											<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-pipeline-name={ r.Name } onclick="lynxDeletePipeline(this)">Delete</button>
+											<a class="btn btn-ghost btn-sm row-action-text" href={ templ.URL(PipelineEditorURL(r.Name)) }>Edit</a>
+											<a class="btn btn-ghost btn-sm row-action-text" href={ templ.URL(PipelineRunsURL(r.Name)) }>Runs</a>
+											<details class="row-menu">
+												<summary class="btn btn-ghost btn-sm row-menu-toggle" aria-label={ "More actions for " + r.Name }>···</summary>
+												<div class="row-menu-panel">
+													if r.Enabled {
+														<button class="btn btn-ghost btn-sm btn-warning-text" type="button" data-pipeline-name={ r.Name } data-enabled="false" onclick="lynxTogglePipeline(this)">Pause</button>
+													} else {
+														<button class="btn btn-ghost btn-sm btn-success-text" type="button" data-pipeline-name={ r.Name } data-enabled="true" onclick="lynxTogglePipeline(this)">Resume</button>
+													}
+													<button class="btn btn-ghost btn-sm btn-danger-text" type="button" data-pipeline-name={ r.Name } onclick="lynxDeletePipeline(this)">Delete</button>
+												</div>
+											</details>
 										</div>
 									</td>
 								</tr>

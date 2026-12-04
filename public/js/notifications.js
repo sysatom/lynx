@@ -407,26 +407,42 @@ function lynxSyncNotifySettingsDirty() {
   submit.classList.toggle('btn-ghost', !dirty);
 }
 
-function lynxSyncNotifySettingsStatus() {
-  const el = document.querySelector('.settings-disclosure-status');
+function lynxSetStatusChip(id, on, onLabel, offLabel) {
+  const el = document.getElementById(id);
   if (!el) {
     return;
   }
-  const quiet = document.getElementById('notify-quiet-enabled')?.checked
-    ? 'Quiet hours on'
-    : 'Quiet hours off';
-  const storm = document.getElementById('notify-storm-enabled')?.checked
-    ? 'Storm on'
-    : 'Storm off';
-  let text = quiet + ' · ' + storm;
-  const held = document.querySelector('#notify-settings-form .muted.num');
-  if (held) {
-    const match = held.textContent.match(/^(\d+) held/);
+  el.textContent = on ? onLabel : offLabel;
+  el.classList.toggle('is-connected', on);
+  el.classList.toggle('is-muted', !on);
+}
+
+function lynxSyncNotifySettingsStatus() {
+  const quietOn = !!document.getElementById('notify-quiet-enabled')?.checked;
+  const stormOn = !!document.getElementById('notify-storm-enabled')?.checked;
+  lynxSetStatusChip(
+    'notify-status-quiet',
+    quietOn,
+    'Quiet hours: On',
+    'Quiet hours: Off',
+  );
+  lynxSetStatusChip(
+    'notify-status-storm',
+    stormOn,
+    'Storm suppression: On',
+    'Storm suppression: Off',
+  );
+  const heldChip = document.getElementById('notify-status-held');
+  const held = document.querySelector('#notify-settings-form p.muted.num');
+  if (heldChip) {
+    const match = held && held.textContent.match(/^(\d+) held/);
     if (match) {
-      text += ' · ' + match[1] + ' held';
+      heldChip.textContent = match[1] + ' held';
+      heldChip.hidden = false;
+    } else if (!heldChip.textContent.trim()) {
+      heldChip.hidden = true;
     }
   }
-  el.textContent = text;
 }
 
 function lynxInitNotifySettingsForm() {
@@ -480,10 +496,14 @@ async function lynxSaveNotifySettings(event) {
   return false;
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', lynxInitNotifySettingsForm);
-} else {
+function lynxInitNotificationsPage() {
   lynxInitNotifySettingsForm();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', lynxInitNotificationsPage);
+} else {
+  lynxInitNotificationsPage();
 }
 
 Object.assign(window, {

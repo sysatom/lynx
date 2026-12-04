@@ -7,12 +7,12 @@ settings group at the bottom of the page.
 
 ## Delivery rules
 
-**Delivery rules** sits below Channels and Notices and starts collapsed.
-The closed row shows a short status (for example `Quiet hours off ·
-Storm on`). Expanding it reveals the form (not a nested card). Quiet
-hours come first; storm suppression is under a divider. Subordinate
-fields stay collapsed while their switch is off. **Save** stays muted
-until you change something. Rules still apply when the section is
+**Delivery rules** sits below Channels and Notices and starts collapsed,
+in a white card like the sections above. The closed row shows compact status chips with
+on/off dots (for example `Quiet hours: Off` and `Storm suppression: On`).
+Expanding it reveals the form in the same card. Quiet hours come first;
+storm suppression is under a divider. Subordinate fields stay collapsed
+while their switch is off. **Save** stays muted until you change something. Rules still apply when the section is
 closed. Rules apply only to webhook, ntfy, and email. In-app notices
 and channel **Test** are never held.
 
@@ -54,8 +54,9 @@ in the form; the channel does not have to be saved first, and a blank
 email password keeps the stored password when editing. A disabled
 channel can still be tested. The list and the form show success, or
 the delivery error. An in-app test writes a notice on this page.
-**Delete** removes the channel. Pipelines that still point at a
-deleted channel will fail until you retarget them.
+**Delete** is in the row's more menu (···) and removes the channel.
+Pipelines that still point at a deleted channel will fail until you
+retarget them.
 
 A disabled channel is rejected at delivery time. Pipeline notify steps
 address a channel by name or id. Channel names are unique; creating or

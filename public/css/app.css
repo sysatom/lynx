@@ -422,11 +422,16 @@ a:hover {
   margin-top: 14px;
 }
 
+.card.settings-disclosure {
+  overflow: hidden;
+}
+
 .settings-disclosure-summary {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 8px 12px;
+  padding: 10px 14px;
   cursor: pointer;
   list-style: none;
 }
@@ -435,15 +440,25 @@ a:hover {
   display: none;
 }
 
-.settings-disclosure-summary::before {
-  content: "▸";
-  color: var(--lynx-muted);
-  font-size: 12px;
-  line-height: 1;
+.settings-disclosure-summary:hover {
+  background: color-mix(in srgb, var(--lynx-surface-2) 42%, transparent);
 }
 
-.settings-disclosure[open] > .settings-disclosure-summary::before {
-  content: "▾";
+.settings-disclosure[open] > .settings-disclosure-summary {
+  border-bottom: 1px solid var(--lynx-border);
+  border-radius: var(--lynx-radius) var(--lynx-radius) 0 0;
+}
+
+.settings-disclosure-chevron {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--lynx-muted);
+  transition: transform 0.1s ease;
+}
+
+.settings-disclosure[open] > .settings-disclosure-summary .settings-disclosure-chevron {
+  transform: rotate(90deg);
 }
 
 .settings-disclosure-summary h2 {
@@ -453,11 +468,18 @@ a:hover {
 }
 
 .settings-disclosure-status {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-left: auto;
+  min-width: 0;
+  font-size: 12.5px;
 }
 
 .settings-disclosure .notify-settings-form {
-  margin-top: 12px;
+  margin: 0;
+  padding: 14px 16px 16px;
 }
 
 .input-time {
@@ -985,6 +1007,28 @@ a.source-link:hover {
   white-space: nowrap;
 }
 
+.last-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--lynx-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.last-run .badge {
+  font-family: var(--lynx-font);
+}
+
+.last-run-never {
+  color: color-mix(in srgb, var(--lynx-muted) 58%, var(--lynx-bg));
+}
+
+.row-action-text {
+  color: var(--lynx-ink);
+}
+
 .event-link {
   color: var(--lynx-accent-strong);
   text-decoration: none;
@@ -1339,6 +1383,10 @@ a.hbar-filter-link:hover {
 
 .stat-card {
   padding: 18px 20px;
+}
+
+.pipelines-stats .stat-card {
+  padding: 12px 20px;
 }
 
 .stat-label {
@@ -1735,6 +1783,10 @@ a.hbar-filter-link:hover {
 
 .app-status.is-starting::before {
   background: var(--lynx-warning);
+}
+
+.app-status.is-muted::before {
+  background: var(--lynx-border-strong);
 }
 
 .apps-page-header {
@@ -2179,9 +2231,76 @@ a.hbar-filter-link:hover {
   margin-top: 16px;
 }
 
+.table th.actions-col,
+.table td.actions-col,
 .actions-col {
   text-align: right;
   white-space: nowrap;
+}
+
+.kind-badge {
+  gap: 5px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.kind-badge-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.row-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.row-menu > summary {
+  list-style: none;
+}
+
+.row-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.row-menu-toggle {
+  letter-spacing: 0.08em;
+}
+
+.row-menu-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 2px);
+  z-index: 8;
+  min-width: 7.5rem;
+  padding: 4px;
+  border: 1px solid var(--lynx-border-strong);
+  border-radius: var(--lynx-radius);
+  background: var(--lynx-surface);
+}
+
+.row-menu-panel .btn {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.notices-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 24px;
+  text-align: center;
+}
+
+.notices-empty-icon {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 10px;
+  color: color-mix(in srgb, var(--lynx-muted) 70%, var(--lynx-bg));
+}
+
+.notices-empty p {
+  max-width: 32rem;
 }
 
 .row-actions {

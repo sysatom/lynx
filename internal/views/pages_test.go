@@ -586,6 +586,7 @@ func TestPipelinesPage_ShowsEmptyStateWhenNoPipelines(t *testing.T) {
 	require.Contains(t, html, "/static/js/pipelines.js")
 	require.Contains(t, html, `href="/app/pipeline-dlq"`)
 	require.Contains(t, html, "Dead letters")
+	require.Contains(t, html, "Run step sequences automatically when matching events arrive.")
 }
 
 func TestPipelinesPage_RendersRunStatsActionsAndLastRun(t *testing.T) {
@@ -606,8 +607,29 @@ func TestPipelinesPage_RendersRunStatsActionsAndLastRun(t *testing.T) {
 	require.Contains(t, html, `href="/app/pipelines/disk-full/runs"`)
 	require.Contains(t, html, "Pause")
 	require.Contains(t, html, "Delete")
-	require.Contains(t, html, "1 failed")
+	require.Contains(t, html, `class="row-menu"`)
+	require.Contains(t, html, `aria-label="More actions for disk-full"`)
+	require.Contains(t, html, `class="last-run"`)
+	require.Contains(t, html, `data-local="relative"`)
 	require.Contains(t, html, `class="badge badge-error"`)
+	require.Contains(t, html, "1 failed")
+	require.Contains(t, html, `class="stat-grid pipelines-stats"`)
+	require.Contains(t, html, "Run step sequences automatically when matching events arrive.")
+	require.NotContains(t, html, `class="btn btn-ghost" href="/app/pipeline-dlq"`)
+	require.Contains(t, html, `class="btn" href="/app/pipeline-dlq"`)
+}
+
+func TestPipelinesPage_ShowsMutedNeverWhenNoLastRun(t *testing.T) {
+	var buf bytes.Buffer
+	page := PipelinesPage(PipelinesPageData{
+		TotalPipelines: 1,
+		Rows:           []PipelineRow{{Name: "new-pipe", Enabled: false}},
+	})
+	require.NoError(t, page.Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `class="last-run-never"`)
+	require.Contains(t, html, "Never")
+	require.Contains(t, html, "Resume")
 }
 
 func TestPipelineEditorPage_RendersTriggerStepsAndCodeView(t *testing.T) {
@@ -924,9 +946,13 @@ func TestNotificationsPage_ShowsChannelManagement(t *testing.T) {
 	require.Contains(t, emptyHTML, `id="notify-settings-form"`)
 	require.Contains(t, emptyHTML, `id="notify-quiet-enabled"`)
 	require.Contains(t, emptyHTML, `id="notify-storm-enabled"`)
-	require.Contains(t, emptyHTML, `class="settings-disclosure"`)
-	require.NotContains(t, emptyHTML, `<details class="settings-disclosure" open`)
-	require.Contains(t, emptyHTML, "Quiet hours off · Storm off")
+	require.Contains(t, emptyHTML, `class="card settings-disclosure"`)
+	require.NotContains(t, emptyHTML, `<details class="card settings-disclosure" open`)
+	require.Contains(t, emptyHTML, "settings-disclosure-chevron")
+	require.Contains(t, emptyHTML, "Quiet hours: Off")
+	require.Contains(t, emptyHTML, "Storm suppression: Off")
+	require.Contains(t, emptyHTML, `class="empty-state notices-empty"`)
+	require.NotContains(t, emptyHTML, "Notices from those runs will show up here.")
 	require.Less(t, strings.Index(emptyHTML, `id="channels-heading"`), strings.Index(emptyHTML, `id="notices-heading"`))
 	require.Less(t, strings.Index(emptyHTML, `id="notices-heading"`), strings.Index(emptyHTML, `id="delivery-rules-heading"`))
 	require.Contains(t, emptyHTML, `id="channel-dialog"`)
@@ -955,6 +981,9 @@ func TestNotificationsPage_ShowsChannelManagement(t *testing.T) {
 	require.Contains(t, html, `onclick="lynxEditChannel(this)"`)
 	require.Contains(t, html, `onclick="lynxTestSavedChannel(this)"`)
 	require.Contains(t, html, `onclick="lynxDeleteChannel(this)"`)
+	require.Contains(t, html, `class="row-menu"`)
+	require.Contains(t, html, `aria-label="More actions for alerts"`)
+	require.Contains(t, html, `class="badge badge-muted kind-badge"`)
 	require.Contains(t, html, `id="channel-list-status"`)
 	require.NotContains(t, html, "No channels yet")
 }

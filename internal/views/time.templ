@@ -34,3 +34,10 @@ templ OptionalLocalDateTime(t *time.Time, empty string) {
 		@LocalDateTime(*t)
 	}
 }
+
+// LocalRelative renders a list timestamp rewritten in the browser to a
+// relative phrase, with the full local time in the title for hover.
+// The visible fallback is the same UTC text as LocalOccurred.
+templ LocalRelative(t time.Time) {
+	<time datetime={ FormatDateTimeAttr(t) } data-local="relative" title={ FormatOccurred(t) }>{ FormatOccurred(t) }</time>
+}

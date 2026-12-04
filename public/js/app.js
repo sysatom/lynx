@@ -621,6 +621,32 @@ function lynxLocalTimeFormatter(withSeconds) {
   return new Intl.DateTimeFormat(undefined, options);
 }
 
+function lynxFormatRelative(iso) {
+  if (!iso) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const deltaSec = Math.round((date.getTime() - Date.now()) / 1000);
+  const abs = Math.abs(deltaSec);
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  if (abs < 60) {
+    return rtf.format(deltaSec, 'second');
+  }
+  if (abs < 3600) {
+    return rtf.format(Math.round(deltaSec / 60), 'minute');
+  }
+  if (abs < 86400) {
+    return rtf.format(Math.round(deltaSec / 3600), 'hour');
+  }
+  if (abs < 86400 * 7) {
+    return rtf.format(Math.round(deltaSec / 86400), 'day');
+  }
+  return lynxFormatInstant(iso, false);
+}
+
 function lynxFormatInstant(iso, withSeconds) {
   if (!iso) {
     return '';
@@ -657,7 +683,18 @@ function lynxLocalTimeNodes(scope, selector) {
 
 function lynxFormatLocalTimes(scope) {
   lynxLocalTimeNodes(scope, 'time[data-local]').forEach((el) => {
-    const text = lynxFormatInstant(el.getAttribute('datetime'), el.getAttribute('data-local') === 'datetime');
+    const iso = el.getAttribute('datetime');
+    const kind = el.getAttribute('data-local');
+    let text;
+    if (kind === 'relative') {
+      text = lynxFormatRelative(iso);
+      const full = lynxFormatInstant(iso, false);
+      if (full) {
+        el.setAttribute('title', full);
+      }
+    } else {
+      text = lynxFormatInstant(iso, kind === 'datetime');
+    }
     if (!text) {
       return;
     }
@@ -716,10 +753,33 @@ function lynxInitLocalTimes() {
   document.body.addEventListener('htmx:afterSettle', lynxOnLocalTimeSwap);
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', lynxInitLocalTimes);
-} else {
+function lynxInitRowMenus() {
+  document.addEventListener('click', (event) => {
+    document.querySelectorAll('details.row-menu[open]').forEach((menu) => {
+      if (!menu.contains(event.target)) {
+        menu.removeAttribute('open');
+      }
+    });
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') {
+      return;
+    }
+    document.querySelectorAll('details.row-menu[open]').forEach((menu) => {
+      menu.removeAttribute('open');
+    });
+  });
+}
+
+function lynxInitAppUI() {
   lynxInitLocalTimes();
+  lynxInitRowMenus();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', lynxInitAppUI);
+} else {
+  lynxInitAppUI();
 }
 
 // Inline on* handlers in the templ templates resolve these through window;
