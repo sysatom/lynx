@@ -1897,7 +1897,7 @@ func HealthPage(d HealthPageData) templ.Component {
 						return templ_7745c5c3_Err
 					}
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 192, "</div><p class=\"muted health-metrics-note\">Machine-readable probes: <code class=\"code-chip\">/healthz</code>, <code class=\"code-chip\">/readyz</code>, and <code class=\"code-chip\">/metrics</code> (Prometheus text). <code class=\"code-chip\">/metrics</code> is unauthenticated on the listen address unless <code class=\"code-chip\">metrics.token</code> is set in lynx.yaml.</p>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 192, "</div><p class=\"muted health-metrics-note\">Machine-readable probes: <code class=\"code-chip\">/healthz</code>, <code class=\"code-chip\">/readyz</code>, and <code class=\"code-chip\">/metrics</code> (Prometheus text, including <code class=\"code-chip\">go_goroutines</code> and Go heap gauges). <code class=\"code-chip\">/metrics</code> is unauthenticated on the listen address unless <code class=\"code-chip\">metrics.token</code> is set in lynx.yaml. Stream trim, the database pool, pipeline workers, and optional pprof are configured in lynx.yaml (<code class=\"code-chip\">retention.stream_maxlen</code>, <code class=\"code-chip\">postgres.max_open_conns</code>, <code class=\"code-chip\">pipelines.workers</code>, <code class=\"code-chip\">pprof.listen</code>).</p>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

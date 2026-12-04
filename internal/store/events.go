@@ -5,15 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
-	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
 	"github.com/sysatom/lynx/internal/store/ent/gen"
 	"github.com/sysatom/lynx/internal/store/ent/gen/event"
 	"github.com/sysatom/lynx/internal/store/ent/gen/eventrollup"
 	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
-	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/predicate"
 	"github.com/sysatom/lynx/internal/store/ent/gen/rawevent"
 	domevent "github.com/sysatom/lynx/pkg/event"
@@ -153,6 +152,7 @@ func (s *Store) InsertEvent(ctx context.Context, ev domevent.Event) error {
 		SetTitle(ev.Title).
 		SetSeverity(string(ev.Severity)).
 		SetStatus(string(ev.Status)).
+		SetUpstreamURL(ev.UpstreamURL).
 		SetOccurredAt(ev.OccurredAt).
 		SetCreatedAt(ev.CreatedAt).
 		SetUpdatedAt(ev.UpdatedAt).
@@ -168,7 +168,8 @@ func toDomainEvent(row *gen.Event) domevent.Event {
 		ID: row.ID, RawEventID: row.RawEventID, Type: row.Type, Source: row.Source,
 		Icon: domevent.IconForSource(row.Source), Title: row.Title,
 		Severity: domevent.Severity(row.Severity), Status: domevent.EventStatus(row.Status),
-		OccurredAt: row.OccurredAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		UpstreamURL: row.UpstreamURL,
+		OccurredAt:  row.OccurredAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 }
 
@@ -376,12 +377,6 @@ func (s *Store) UpdateEventStatus(ctx context.Context, id string, status domeven
 	return s.client.Event.UpdateOneID(id).SetStatus(string(status)).SetUpdatedAt(time.Now().UTC()).Exec(ctx)
 }
 
-// DeleteEventsOlderThan implements retention.
-func (s *Store) DeleteEventsOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	n, err := s.client.Event.Delete().Where(event.OccurredAtLT(cutoff)).Exec(ctx)
-	return int64(n), err
-}
-
 // CountEvents returns count.
 func (s *Store) CountEvents(ctx context.Context) (int64, error) {
 	n, err := s.client.Event.Query().Count(ctx)
@@ -463,26 +458,66 @@ type OutboxRow struct {
 	Payload    []byte
 }
 
-// ClaimOutboxBatch loads unpublished outbox rows (oldest first).
+// outboxClaimStaleAfter reclaims rows left mid-publish after a crash.
+const outboxClaimStaleAfter = time.Minute
+
+// ClaimOutboxBatch locks unpublished outbox rows with FOR UPDATE SKIP LOCKED,
+// marks them claimed, and returns them for Redis publish. Stale claims older
+// than outboxClaimStaleAfter are retried.
 func (s *Store) ClaimOutboxBatch(ctx context.Context, limit int) ([]OutboxRow, error) {
 	if limit <= 0 {
 		limit = 32
 	}
-	rows, err := s.client.OutboxMessage.Query().
-		Where(outboxmessage.PublishedAtIsNil()).
-		Order(outboxmessage.ByCreatedAt()).
-		Limit(limit).
-		All(ctx)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]OutboxRow, 0, len(rows))
-	for _, r := range rows {
-		raw, err := sonic.Marshal(r.Payload)
-		if err != nil {
+	defer func() { _ = tx.Rollback() }()
+
+	now := time.Now().UTC()
+	stale := now.Add(-outboxClaimStaleAfter)
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id, raw_event_id, payload
+		FROM outbox_messages
+		WHERE published_at IS NULL
+		  AND (claimed_at IS NULL OR claimed_at < $1)
+		ORDER BY created_at ASC
+		LIMIT $2
+		FOR UPDATE SKIP LOCKED
+	`, stale, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []OutboxRow
+	var ids []string
+	for rows.Next() {
+		var id, rawEventID string
+		var payload []byte
+		if err := rows.Scan(&id, &rawEventID, &payload); err != nil {
 			return nil, err
 		}
-		out = append(out, OutboxRow{ID: r.ID, RawEventID: r.RawEventID, Payload: raw})
+		ids = append(ids, id)
+		out = append(out, OutboxRow{ID: id, RawEventID: rawEventID, Payload: payload})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(ids) > 0 {
+		args := []any{now}
+		ph := make([]string, len(ids))
+		for i, id := range ids {
+			ph[i] = fmt.Sprintf("$%d", i+2)
+			args = append(args, id)
+		}
+		q := `UPDATE outbox_messages SET claimed_at = $1 WHERE id IN (` + strings.Join(ph, ",") + `)`
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

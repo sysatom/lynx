@@ -198,7 +198,7 @@ func startBDDEnv() (*bddEnv, error) {
 
 func (e *bddEnv) close() {
 	if e.app != nil {
-		e.app.Shutdown()
+		e.app.Shutdown(context.Background())
 	}
 	if e.miniflux != nil {
 		e.miniflux.Close()

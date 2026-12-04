@@ -63,6 +63,20 @@ func (_c *OutboxMessageCreate) SetNillablePublishedAt(v *time.Time) *OutboxMessa
 	return _c
 }
 
+// SetClaimedAt sets the "claimed_at" field.
+func (_c *OutboxMessageCreate) SetClaimedAt(v time.Time) *OutboxMessageCreate {
+	_c.mutation.SetClaimedAt(v)
+	return _c
+}
+
+// SetNillableClaimedAt sets the "claimed_at" field if the given value is not nil.
+func (_c *OutboxMessageCreate) SetNillableClaimedAt(v *time.Time) *OutboxMessageCreate {
+	if v != nil {
+		_c.SetClaimedAt(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *OutboxMessageCreate) SetID(v string) *OutboxMessageCreate {
 	_c.mutation.SetID(v)
@@ -187,6 +201,10 @@ func (_c *OutboxMessageCreate) createSpec() (*OutboxMessage, *sqlgraph.CreateSpe
 		_spec.SetField(outboxmessage.FieldPublishedAt, field.TypeTime, value)
 		_node.PublishedAt = &value
 	}
+	if value, ok := _c.mutation.ClaimedAt(); ok {
+		_spec.SetField(outboxmessage.FieldClaimedAt, field.TypeTime, value)
+		_node.ClaimedAt = &value
+	}
 	return _node, _spec
 }
 
@@ -278,6 +296,24 @@ func (u *OutboxMessageUpsert) UpdatePublishedAt() *OutboxMessageUpsert {
 // ClearPublishedAt clears the value of the "published_at" field.
 func (u *OutboxMessageUpsert) ClearPublishedAt() *OutboxMessageUpsert {
 	u.SetNull(outboxmessage.FieldPublishedAt)
+	return u
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (u *OutboxMessageUpsert) SetClaimedAt(v time.Time) *OutboxMessageUpsert {
+	u.Set(outboxmessage.FieldClaimedAt, v)
+	return u
+}
+
+// UpdateClaimedAt sets the "claimed_at" field to the value that was provided on create.
+func (u *OutboxMessageUpsert) UpdateClaimedAt() *OutboxMessageUpsert {
+	u.SetExcluded(outboxmessage.FieldClaimedAt)
+	return u
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (u *OutboxMessageUpsert) ClearClaimedAt() *OutboxMessageUpsert {
+	u.SetNull(outboxmessage.FieldClaimedAt)
 	return u
 }
 
@@ -378,6 +414,27 @@ func (u *OutboxMessageUpsertOne) UpdatePublishedAt() *OutboxMessageUpsertOne {
 func (u *OutboxMessageUpsertOne) ClearPublishedAt() *OutboxMessageUpsertOne {
 	return u.Update(func(s *OutboxMessageUpsert) {
 		s.ClearPublishedAt()
+	})
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (u *OutboxMessageUpsertOne) SetClaimedAt(v time.Time) *OutboxMessageUpsertOne {
+	return u.Update(func(s *OutboxMessageUpsert) {
+		s.SetClaimedAt(v)
+	})
+}
+
+// UpdateClaimedAt sets the "claimed_at" field to the value that was provided on create.
+func (u *OutboxMessageUpsertOne) UpdateClaimedAt() *OutboxMessageUpsertOne {
+	return u.Update(func(s *OutboxMessageUpsert) {
+		s.UpdateClaimedAt()
+	})
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (u *OutboxMessageUpsertOne) ClearClaimedAt() *OutboxMessageUpsertOne {
+	return u.Update(func(s *OutboxMessageUpsert) {
+		s.ClearClaimedAt()
 	})
 }
 
@@ -645,6 +702,27 @@ func (u *OutboxMessageUpsertBulk) UpdatePublishedAt() *OutboxMessageUpsertBulk {
 func (u *OutboxMessageUpsertBulk) ClearPublishedAt() *OutboxMessageUpsertBulk {
 	return u.Update(func(s *OutboxMessageUpsert) {
 		s.ClearPublishedAt()
+	})
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (u *OutboxMessageUpsertBulk) SetClaimedAt(v time.Time) *OutboxMessageUpsertBulk {
+	return u.Update(func(s *OutboxMessageUpsert) {
+		s.SetClaimedAt(v)
+	})
+}
+
+// UpdateClaimedAt sets the "claimed_at" field to the value that was provided on create.
+func (u *OutboxMessageUpsertBulk) UpdateClaimedAt() *OutboxMessageUpsertBulk {
+	return u.Update(func(s *OutboxMessageUpsert) {
+		s.UpdateClaimedAt()
+	})
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (u *OutboxMessageUpsertBulk) ClearClaimedAt() *OutboxMessageUpsertBulk {
+	return u.Update(func(s *OutboxMessageUpsert) {
+		s.ClearClaimedAt()
 	})
 }
 

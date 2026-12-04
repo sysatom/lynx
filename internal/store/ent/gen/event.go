@@ -29,6 +29,8 @@ type Event struct {
 	Severity string `json:"severity,omitempty"`
 	// Status holds the value of the "status" field.
 	Status string `json:"status,omitempty"`
+	// UpstreamURL holds the value of the "upstream_url" field.
+	UpstreamURL string `json:"upstream_url,omitempty"`
 	// OccurredAt holds the value of the "occurred_at" field.
 	OccurredAt time.Time `json:"occurred_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -43,7 +45,7 @@ func (*Event) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case event.FieldID, event.FieldRawEventID, event.FieldType, event.FieldSource, event.FieldTitle, event.FieldSeverity, event.FieldStatus:
+		case event.FieldID, event.FieldRawEventID, event.FieldType, event.FieldSource, event.FieldTitle, event.FieldSeverity, event.FieldStatus, event.FieldUpstreamURL:
 			values[i] = new(sql.NullString)
 		case event.FieldOccurredAt, event.FieldCreatedAt, event.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -103,6 +105,12 @@ func (_m *Event) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
 			} else if value.Valid {
 				_m.Status = value.String
+			}
+		case event.FieldUpstreamURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field upstream_url", values[i])
+			} else if value.Valid {
+				_m.UpstreamURL = value.String
 			}
 		case event.FieldOccurredAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -175,6 +183,9 @@ func (_m *Event) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(_m.Status)
+	builder.WriteString(", ")
+	builder.WriteString("upstream_url=")
+	builder.WriteString(_m.UpstreamURL)
 	builder.WriteString(", ")
 	builder.WriteString("occurred_at=")
 	builder.WriteString(_m.OccurredAt.Format(time.ANSIC))

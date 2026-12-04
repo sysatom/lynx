@@ -39,17 +39,18 @@ const (
 
 // Event is the 1:1 UI projection of a RawEvent.
 type Event struct {
-	ID         string      `json:"id"`
-	RawEventID string      `json:"raw_event_id"`
-	Type       string      `json:"type"`
-	Source     string      `json:"source"`
-	Icon       string      `json:"icon"` // resolved from Source; not stored
-	Title      string      `json:"title"`
-	Severity   Severity    `json:"severity"`
-	Status     EventStatus `json:"status"`
-	OccurredAt time.Time   `json:"occurred_at"`
-	CreatedAt  time.Time   `json:"created_at"`
-	UpdatedAt  time.Time   `json:"updated_at"`
+	ID          string      `json:"id"`
+	RawEventID  string      `json:"raw_event_id"`
+	Type        string      `json:"type"`
+	Source      string      `json:"source"`
+	Icon        string      `json:"icon"` // resolved from Source; not stored
+	Title       string      `json:"title"`
+	Severity    Severity    `json:"severity"`
+	Status      EventStatus `json:"status"`
+	UpstreamURL string      `json:"upstream_url,omitempty"`
+	OccurredAt  time.Time   `json:"occurred_at"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
 }
 
 // IngestItem is one record accepted by the ingest API.

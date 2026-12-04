@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"sync"
 	"time"
 
@@ -41,17 +42,25 @@ func (r *Runner) Run(ctx context.Context) {
 
 func (r *Runner) runLoop(ctx context.Context, c Connector) {
 	failures := 0
+	if err := sleepCtx(ctx, firstPollJitter(c.Interval())); err != nil {
+		return
+	}
 	for {
 		if err := r.PollConnector(ctx, c); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
 			failures++
-			flog.Module("connector." + c.Name()).Error().Err(err).Msg("poll failed")
+			log := flog.Module("connector." + c.Name())
+			if failures == 1 || failures%5 == 0 {
+				log.Error().Err(err).Int("failures", failures).Msg("poll failed")
+			} else {
+				log.Debug().Err(err).Int("failures", failures).Msg("poll failed")
+			}
 		} else {
 			failures = 0
 		}
-		timer := time.NewTimer(backoffDelay(c.Interval(), failures))
+		timer := time.NewTimer(withIntervalJitter(backoffDelay(c.Interval(), failures)))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -59,6 +68,45 @@ func (r *Runner) runLoop(ctx context.Context, c Connector) {
 		case <-timer.C:
 		}
 	}
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// firstPollJitter spreads the first poll of each connector across
+// 0..min(interval, 30s) so many tickers do not wake together at startup.
+func firstPollJitter(interval time.Duration) time.Duration {
+	capd := 30 * time.Second
+	if interval > 0 && interval < capd {
+		capd = interval
+	}
+	if capd <= 0 {
+		return 0
+	}
+	return time.Duration(rand.Int64N(int64(capd) + 1))
+}
+
+// withIntervalJitter applies +/- 10% jitter to a poll delay.
+func withIntervalJitter(d time.Duration) time.Duration {
+	if d <= 0 {
+		return d
+	}
+	delta := d / 10
+	if delta <= 0 {
+		return d
+	}
+	return d - delta + time.Duration(rand.Int64N(int64(2*delta)+1))
 }
 
 func backoffDelay(interval time.Duration, failures int) time.Duration {

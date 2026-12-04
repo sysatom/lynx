@@ -6,6 +6,11 @@ allowed_hosts: []
 
 postgres:
   dsn: "postgres://lynx:lynx@localhost:5432/lynx?sslmode=disable"
+  # Cap the database/sql pool so ingest, the panel, and workers cannot
+  # exhaust Postgres max_connections on a small host.
+  max_open_conns: 25
+  max_idle_conns: 10
+  conn_max_lifetime: 30m
 
 redis:
   addr: "localhost:6379"
@@ -17,12 +22,23 @@ security:
 
 retention:
   event_days: 60
-  # Pipeline DLQ Redis stream lynx.pipeline_dlq. 0 disables that limit.
+  # Raw events and pipeline run history now share the event TTL by default
+  # (previously raw_events had no TTL). First cleanup of a large table is
+  # batched (cleanup_batch rows, cleanup_sleep between batches).
+  raw_event_days: 60
+  pipeline_run_days: 60
+  # Published outbox rows already pushed to Redis.
+  outbox_days: 7
+  # Approximate Redis Stream cap (XTRIM MAXLEN ~ N) for lynx.raw_events.
+  # 0 (or omitted) uses 100000. A negative value disables trim.
+  stream_maxlen: 100000
+  # Pipeline DLQ Redis stream lynx.pipeline_dlq. 0 disables that length cap.
   pipeline_dlq_maxlen: 1000
   pipeline_dlq_ttl: 168h
   # Security audit log. 0 is treated as the default of 90.
   audit_days: 90
-  # raw_events: no TTL (partition later)
+  cleanup_batch: 1000
+  cleanup_sleep: 50ms
 
 ingest:
   max_body_bytes: 1048576
@@ -48,6 +64,17 @@ ingest:
     patterns: []
 
 pipelines:
+  # Fixed-size outbox consumer pool (capped at 16).
+  workers: 2
+  # Total budget for projecting one event and running matching pipelines.
+  run_timeout: 30s
+  # After this many Redis PEL deliveries, the message is ACK'd and moved
+  # to lynx.pipeline_dlq instead of staying pending forever.
+  max_deliveries: 5
+  # Idle time before Watermill reclaims a pending message (XCLAIM).
+  claim_idle: 60s
+  # Graceful shutdown wait for in-flight ingest and pipeline work.
+  shutdown_timeout: 20s
   retry:
     # Default true. Short in-process backoff for transient http_request
     # and external notify failures before a run is published to the DLQ.
@@ -56,11 +83,12 @@ pipelines:
     interval: 1s
 
 # Prometheus text exposition at GET /metrics. Default enabled.
-# /healthz and /readyz stay unauthenticated. /metrics is also
-# unauthenticated on the process listen address unless token is set.
-# Bind Lynx to a trusted LAN (or a reverse-proxy allowlist) and set a
-# token before exposing the port more widely. Do not port-forward Lynx
-# to the public Internet without TLS.
+# Includes lynx_* gauges and Go runtime gauges (go_goroutines,
+# go_memstats_heap_inuse_bytes, and related). /healthz and /readyz stay
+# unauthenticated. /metrics is also unauthenticated on the process
+# listen address unless token is set. Bind Lynx to a trusted LAN (or a
+# reverse-proxy allowlist) and set a token before exposing the port more
+# widely. Do not port-forward Lynx to the public Internet without TLS.
 metrics:
   enabled: true
   token: ""
@@ -73,6 +101,15 @@ action:
   http_allow_cidrs: []
   http_allow_hosts: []
   http_timeout: "10s"
+  # Cap on inbound HTTP response bodies (connectors, webhooks, http_request).
+  http_max_body: 2097152
+
+# Optional net/http/pprof. Empty listen (the default) leaves pprof off.
+# Bind to loopback only, for example 127.0.0.1:6060, then:
+#   curl -sO http://127.0.0.1:6060/debug/pprof/heap
+#   go tool pprof heap
+pprof:
+  listen: ""
 
 connectors:
   # GitHub is the webhook exception: OAuth + webhook, no polling.

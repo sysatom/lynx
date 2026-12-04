@@ -94,6 +94,11 @@ func Status(v string) predicate.Event {
 	return predicate.Event(sql.FieldEQ(FieldStatus, v))
 }
 
+// UpstreamURL applies equality check predicate on the "upstream_url" field. It's identical to UpstreamURLEQ.
+func UpstreamURL(v string) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldUpstreamURL, v))
+}
+
 // OccurredAt applies equality check predicate on the "occurred_at" field. It's identical to OccurredAtEQ.
 func OccurredAt(v time.Time) predicate.Event {
 	return predicate.Event(sql.FieldEQ(FieldOccurredAt, v))
@@ -497,6 +502,71 @@ func StatusEqualFold(v string) predicate.Event {
 // StatusContainsFold applies the ContainsFold predicate on the "status" field.
 func StatusContainsFold(v string) predicate.Event {
 	return predicate.Event(sql.FieldContainsFold(FieldStatus, v))
+}
+
+// UpstreamURLEQ applies the EQ predicate on the "upstream_url" field.
+func UpstreamURLEQ(v string) predicate.Event {
+	return predicate.Event(sql.FieldEQ(FieldUpstreamURL, v))
+}
+
+// UpstreamURLNEQ applies the NEQ predicate on the "upstream_url" field.
+func UpstreamURLNEQ(v string) predicate.Event {
+	return predicate.Event(sql.FieldNEQ(FieldUpstreamURL, v))
+}
+
+// UpstreamURLIn applies the In predicate on the "upstream_url" field.
+func UpstreamURLIn(vs ...string) predicate.Event {
+	return predicate.Event(sql.FieldIn(FieldUpstreamURL, vs...))
+}
+
+// UpstreamURLNotIn applies the NotIn predicate on the "upstream_url" field.
+func UpstreamURLNotIn(vs ...string) predicate.Event {
+	return predicate.Event(sql.FieldNotIn(FieldUpstreamURL, vs...))
+}
+
+// UpstreamURLGT applies the GT predicate on the "upstream_url" field.
+func UpstreamURLGT(v string) predicate.Event {
+	return predicate.Event(sql.FieldGT(FieldUpstreamURL, v))
+}
+
+// UpstreamURLGTE applies the GTE predicate on the "upstream_url" field.
+func UpstreamURLGTE(v string) predicate.Event {
+	return predicate.Event(sql.FieldGTE(FieldUpstreamURL, v))
+}
+
+// UpstreamURLLT applies the LT predicate on the "upstream_url" field.
+func UpstreamURLLT(v string) predicate.Event {
+	return predicate.Event(sql.FieldLT(FieldUpstreamURL, v))
+}
+
+// UpstreamURLLTE applies the LTE predicate on the "upstream_url" field.
+func UpstreamURLLTE(v string) predicate.Event {
+	return predicate.Event(sql.FieldLTE(FieldUpstreamURL, v))
+}
+
+// UpstreamURLContains applies the Contains predicate on the "upstream_url" field.
+func UpstreamURLContains(v string) predicate.Event {
+	return predicate.Event(sql.FieldContains(FieldUpstreamURL, v))
+}
+
+// UpstreamURLHasPrefix applies the HasPrefix predicate on the "upstream_url" field.
+func UpstreamURLHasPrefix(v string) predicate.Event {
+	return predicate.Event(sql.FieldHasPrefix(FieldUpstreamURL, v))
+}
+
+// UpstreamURLHasSuffix applies the HasSuffix predicate on the "upstream_url" field.
+func UpstreamURLHasSuffix(v string) predicate.Event {
+	return predicate.Event(sql.FieldHasSuffix(FieldUpstreamURL, v))
+}
+
+// UpstreamURLEqualFold applies the EqualFold predicate on the "upstream_url" field.
+func UpstreamURLEqualFold(v string) predicate.Event {
+	return predicate.Event(sql.FieldEqualFold(FieldUpstreamURL, v))
+}
+
+// UpstreamURLContainsFold applies the ContainsFold predicate on the "upstream_url" field.
+func UpstreamURLContainsFold(v string) predicate.Event {
+	return predicate.Event(sql.FieldContainsFold(FieldUpstreamURL, v))
 }
 
 // OccurredAtEQ applies the EQ predicate on the "occurred_at" field.

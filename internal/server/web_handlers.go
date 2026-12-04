@@ -30,29 +30,16 @@ func csrfFromLocals(c fiber.Ctx) string {
 	return ""
 }
 
-func toEventRows(items []event.Event, rawByID map[string]event.RawEvent) []views.EventRow {
+func toEventRows(items []event.Event) []views.EventRow {
 	rows := make([]views.EventRow, 0, len(items))
 	for _, e := range items {
-		row := views.EventRow{
+		rows = append(rows, views.EventRow{
 			ID: e.ID, Source: e.Source, Icon: event.IconForSource(e.Source), Title: e.Title, Type: e.Type,
 			Severity: string(e.Severity), Status: string(e.Status), OccurredAt: e.OccurredAt,
-		}
-		if raw, ok := rawByID[e.RawEventID]; ok {
-			row.UpstreamURL = event.UpstreamURL(e.Source, e.Type, raw.Payload)
-		}
-		rows = append(rows, row)
+			UpstreamURL: e.UpstreamURL,
+		})
 	}
 	return rows
-}
-
-func rawEventIDs(items []event.Event) []string {
-	ids := make([]string, 0, len(items))
-	for _, e := range items {
-		if e.RawEventID != "" {
-			ids = append(ids, e.RawEventID)
-		}
-	}
-	return ids
 }
 
 // parseEventFilter reads the events search and filter query parameters.
@@ -136,13 +123,9 @@ func (a *App) eventsPageData(c fiber.Ctx) (views.EventsPageData, error) {
 			return views.EventsPageData{}, err
 		}
 	}
-	rawByID, err := a.store.GetRawEvents(c.Context(), rawEventIDs(items))
-	if err != nil {
-		return views.EventsPageData{}, err
-	}
 	data := views.EventsPageData{
 		CSRFToken:   csrfFromLocals(c),
-		Rows:        toEventRows(items, rawByID),
+		Rows:        toEventRows(items),
 		Filter:      filter,
 		Types:       types,
 		Sources:     sources,

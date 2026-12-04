@@ -12,6 +12,7 @@ config templates, and local development live in the other documentation tiers.
 - [Ingest and tokens](./ingest.md) — Ingest API, inbound webhooks, exporters, the Tokens page, and MCP
 - [Audit](./audit.md) — Security audit log for sign-in, tokens, pipelines, and channels
 - [Connectors](./connectors.md) — Built-in pollers and the GitHub webhook exception
+- [Operations](./operations.md) — Retention, stream trim, pool caps, pprof, and graceful shutdown
 
 ## Related docs
 

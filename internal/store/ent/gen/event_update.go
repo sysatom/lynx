@@ -112,6 +112,20 @@ func (_u *EventUpdate) SetNillableStatus(v *string) *EventUpdate {
 	return _u
 }
 
+// SetUpstreamURL sets the "upstream_url" field.
+func (_u *EventUpdate) SetUpstreamURL(v string) *EventUpdate {
+	_u.mutation.SetUpstreamURL(v)
+	return _u
+}
+
+// SetNillableUpstreamURL sets the "upstream_url" field if the given value is not nil.
+func (_u *EventUpdate) SetNillableUpstreamURL(v *string) *EventUpdate {
+	if v != nil {
+		_u.SetUpstreamURL(*v)
+	}
+	return _u
+}
+
 // SetOccurredAt sets the "occurred_at" field.
 func (_u *EventUpdate) SetOccurredAt(v time.Time) *EventUpdate {
 	_u.mutation.SetOccurredAt(v)
@@ -252,6 +266,9 @@ func (_u *EventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(event.FieldStatus, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.UpstreamURL(); ok {
+		_spec.SetField(event.FieldUpstreamURL, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.OccurredAt(); ok {
 		_spec.SetField(event.FieldOccurredAt, field.TypeTime, value)
 	}
@@ -361,6 +378,20 @@ func (_u *EventUpdateOne) SetStatus(v string) *EventUpdateOne {
 func (_u *EventUpdateOne) SetNillableStatus(v *string) *EventUpdateOne {
 	if v != nil {
 		_u.SetStatus(*v)
+	}
+	return _u
+}
+
+// SetUpstreamURL sets the "upstream_url" field.
+func (_u *EventUpdateOne) SetUpstreamURL(v string) *EventUpdateOne {
+	_u.mutation.SetUpstreamURL(v)
+	return _u
+}
+
+// SetNillableUpstreamURL sets the "upstream_url" field if the given value is not nil.
+func (_u *EventUpdateOne) SetNillableUpstreamURL(v *string) *EventUpdateOne {
+	if v != nil {
+		_u.SetUpstreamURL(*v)
 	}
 	return _u
 }
@@ -534,6 +565,9 @@ func (_u *EventUpdateOne) sqlSave(ctx context.Context) (_node *Event, err error)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(event.FieldStatus, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.UpstreamURL(); ok {
+		_spec.SetField(event.FieldUpstreamURL, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.OccurredAt(); ok {
 		_spec.SetField(event.FieldOccurredAt, field.TypeTime, value)

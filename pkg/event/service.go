@@ -23,6 +23,7 @@ type Service struct {
 	catalog    *Catalog
 	maxPayload int
 	redact     redact.Config
+	afterWrite func()
 }
 
 // NewService constructs an event service.
@@ -48,6 +49,18 @@ func (s *Service) SetStats(stats StatsStore) {
 // SetRedaction installs payload redaction applied before persist.
 func (s *Service) SetRedaction(cfg redact.Config) {
 	s.redact = cfg
+}
+
+// SetAfterWrite registers a hook invoked after a batch that created at
+// least one RawEvent (used to wake the outbox drainer).
+func (s *Service) SetAfterWrite(fn func()) {
+	s.afterWrite = fn
+}
+
+func (s *Service) notifyAfterWrite(created bool) {
+	if created && s.afterWrite != nil {
+		s.afterWrite()
+	}
 }
 
 // WriteResult is the outcome of one ingest item.
@@ -119,6 +132,7 @@ func (s *Service) writeViaBatchStore(ctx context.Context, events []RawEvent) ([]
 		return nil, fmt.Errorf("insert raw event batch: %w", err)
 	}
 	out := make([]WriteResult, 0, len(batchResults))
+	anyCreated := false
 	for _, br := range batchResults {
 		if br.Created && s.outbox == nil {
 			if perr := s.ProjectEvent(ctx, br.RawEvent); perr != nil {
@@ -126,12 +140,17 @@ func (s *Service) writeViaBatchStore(ctx context.Context, events []RawEvent) ([]
 			}
 		}
 		out = append(out, WriteResult{RawEventID: br.RawEvent.ID, Created: br.Created})
+		if br.Created {
+			anyCreated = true
+		}
 	}
+	s.notifyAfterWrite(anyCreated)
 	return out, nil
 }
 
 func (s *Service) writeSequentially(ctx context.Context, events []RawEvent) ([]WriteResult, error) {
 	out := make([]WriteResult, 0, len(events))
+	anyCreated := false
 	for _, re := range events {
 		stored, created, err := s.raw.InsertRawEvent(ctx, re)
 		if err != nil {
@@ -147,7 +166,11 @@ func (s *Service) writeSequentially(ctx context.Context, events []RawEvent) ([]W
 			}
 		}
 		out = append(out, WriteResult{RawEventID: stored.ID, Created: created})
+		if created {
+			anyCreated = true
+		}
 	}
+	s.notifyAfterWrite(anyCreated)
 	return out, nil
 }
 
@@ -166,17 +189,18 @@ func (s *Service) ProjectEvent(ctx context.Context, re RawEvent) error {
 	title := s.catalog.RenderTitle(re.Type, re.Title, payloadMap)
 	now := time.Now().UTC()
 	ev := Event{
-		ID:         uuid.NewString(),
-		RawEventID: re.ID,
-		Type:       re.Type,
-		Source:     re.Source,
-		Icon:       IconForSource(re.Source),
-		Title:      title,
-		Severity:   entry.Severity,
-		Status:     EventStatusUnread,
-		OccurredAt: re.OccurredAt,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+		ID:          uuid.NewString(),
+		RawEventID:  re.ID,
+		Type:        re.Type,
+		Source:      re.Source,
+		Icon:        IconForSource(re.Source),
+		Title:       title,
+		Severity:    entry.Severity,
+		Status:      EventStatusUnread,
+		UpstreamURL: UpstreamURL(re.Source, re.Type, re.Payload),
+		OccurredAt:  re.OccurredAt,
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 	if err := s.events.InsertEvent(ctx, ev); err != nil {
 		return fmt.Errorf("insert event: %w", err)

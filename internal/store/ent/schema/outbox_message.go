@@ -23,13 +23,14 @@ func (OutboxMessage) Fields() []ent.Field {
 		field.JSON("payload", map[string]any{}).Default(map[string]any{}),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("published_at").Optional().Nillable(),
+		field.Time("claimed_at").Optional().Nillable(),
 	}
 }
 
 // Indexes of OutboxMessage.
 func (OutboxMessage) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("published_at", "created_at"),
+		index.Fields("published_at", "claimed_at", "created_at"),
 		index.Fields("raw_event_id"),
 	}
 }

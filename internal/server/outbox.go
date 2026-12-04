@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ThreeDotsLabs/watermill"
@@ -26,33 +27,65 @@ const (
 // RedisOutbox publishes RawEvents via Watermill Redis streams.
 // Direct PublishRawEvent is kept for tests without the PG outbox drain loop.
 type RedisOutbox struct {
-	publisher message.Publisher
-	rdb       *redis.Client
-	dlqMaxLen int64
-	dlqTTL    time.Duration
+	publisher    message.Publisher
+	pubClient    *redis.Client
+	rdb          *redis.Client
+	streamMaxLen int64
+	dlqMaxLen    int64
+	dlqTTL       time.Duration
 }
 
 // NewRedisOutbox constructs a Watermill Redis stream publisher.
 // dlqMaxLen and dlqTTL bound the pipeline DLQ stream; 0 disables that limit.
-func NewRedisOutbox(rdb *redis.Client, dlqMaxLen int64, dlqTTL time.Duration) (*RedisOutbox, error) {
+// A dedicated Redis client is used when opts is set so Publisher.Close
+// does not shut the process Redis client.
+func NewRedisOutbox(rdb *redis.Client, dlqMaxLen int64, dlqTTL time.Duration, opts ...*redis.Options) (*RedisOutbox, error) {
+	pubClient := rdb
+	if len(opts) > 0 && opts[0] != nil {
+		pubClient = redis.NewClient(opts[0])
+	}
 	pub, err := redisstream.NewPublisher(redisstream.PublisherConfig{
-		Client:     rdb,
+		Client:     pubClient,
 		Marshaller: redisstream.DefaultMarshallerUnmarshaller{},
 	}, flog.WatermillLogger)
 	if err != nil {
+		if pubClient != rdb {
+			_ = pubClient.Close()
+		}
 		return nil, err
 	}
-	return &RedisOutbox{publisher: pub, rdb: rdb, dlqMaxLen: dlqMaxLen, dlqTTL: dlqTTL}, nil
+	return &RedisOutbox{publisher: pub, pubClient: pubClient, rdb: rdb, dlqMaxLen: dlqMaxLen, dlqTTL: dlqTTL}, nil
+}
+
+// WithStreamMaxLen sets the approximate MAXLEN trim for lynx.raw_events. 0 disables it.
+func (o *RedisOutbox) WithStreamMaxLen(n int64) *RedisOutbox {
+	if o != nil {
+		o.streamMaxLen = n
+	}
+	return o
 }
 
 // PublishRawEvent implements event.OutboxPublisher.
-func (o *RedisOutbox) PublishRawEvent(_ context.Context, re event.RawEvent) error {
+func (o *RedisOutbox) PublishRawEvent(ctx context.Context, re event.RawEvent) error {
 	raw, err := sonic.Marshal(re)
 	if err != nil {
 		return err
 	}
 	msg := message.NewMessage(watermill.NewUUID(), raw)
-	return o.publisher.Publish(outboxTopic, msg)
+	if err := o.publisher.Publish(outboxTopic, msg); err != nil {
+		return err
+	}
+	return o.trimMainStream(ctx)
+}
+
+func (o *RedisOutbox) trimMainStream(ctx context.Context) error {
+	if o == nil || o.rdb == nil || o.streamMaxLen <= 0 {
+		return nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return o.rdb.XTrimMaxLenApprox(ctx, outboxTopic, o.streamMaxLen, 0).Err()
 }
 
 // PublishDLQ stores a failed pipeline run for later inspection.
@@ -284,16 +317,29 @@ func (o *RedisOutbox) Close() error {
 
 // OutboxDrainer moves PG transactional outbox rows onto the Watermill stream.
 type OutboxDrainer struct {
-	store  *store.Store
-	outbox *RedisOutbox
+	store    *store.Store
+	outbox   *RedisOutbox
+	wake     chan struct{}
+	inflight sync.WaitGroup
 }
 
 // NewOutboxDrainer constructs a PG→Redis outbox drainer.
 func NewOutboxDrainer(st *store.Store, outbox *RedisOutbox) *OutboxDrainer {
-	return &OutboxDrainer{store: st, outbox: outbox}
+	return &OutboxDrainer{store: st, outbox: outbox, wake: make(chan struct{}, 1)}
 }
 
-// Run polls unpublished outbox rows until ctx is done.
+// Wake asks the drainer to run immediately. Polling remains the fallback.
+func (d *OutboxDrainer) Wake() {
+	if d == nil {
+		return
+	}
+	select {
+	case d.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Run drains unpublished outbox rows until ctx is done.
 func (d *OutboxDrainer) Run(ctx context.Context) error {
 	t := time.NewTicker(500 * time.Millisecond)
 	defer t.Stop()
@@ -302,19 +348,32 @@ func (d *OutboxDrainer) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-t.C:
+		case <-d.wake:
+		}
+		for {
 			n, err := d.drainOnce(ctx)
-			if err != nil && ctx.Err() == nil {
-				// Sampled: a failing drain retries every tick and would flood the log.
-				flog.Sampled().Error().Err(err).Msg("outbox drain")
-			} else if n > 0 {
+			if err != nil {
+				if ctx.Err() == nil {
+					flog.Sampled().Error().Err(err).Msg("outbox drain")
+				}
+				break
+			}
+			if n > 0 {
 				flog.Module("outbox").Debug().Int("published", n).Msg("outbox drained")
+			}
+			if n < 32 {
+				break
 			}
 		}
 	}
 }
 
 func (d *OutboxDrainer) drainOnce(ctx context.Context) (int, error) {
-	rows, err := d.store.ClaimOutboxBatch(ctx, 32)
+	d.inflight.Add(1)
+	defer d.inflight.Done()
+	opCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	rows, err := d.store.ClaimOutboxBatch(opCtx, 32)
 	if err != nil {
 		return 0, err
 	}
@@ -323,67 +382,154 @@ func (d *OutboxDrainer) drainOnce(ctx context.Context) (int, error) {
 		if err := sonic.Unmarshal(row.Payload, &re); err != nil {
 			return 0, fmt.Errorf("outbox %s: %w", row.ID, err)
 		}
-		if err := d.outbox.PublishRawEvent(ctx, re); err != nil {
+		if err := d.outbox.PublishRawEvent(opCtx, re); err != nil {
 			return 0, err
 		}
-		if err := d.store.MarkOutboxPublished(ctx, row.ID); err != nil {
+		if err := d.store.MarkOutboxPublished(opCtx, row.ID); err != nil {
 			return 0, err
 		}
 	}
 	return len(rows), nil
 }
 
+// Wait inflight drain batches, bounded by ctx.
+func (d *OutboxDrainer) Wait(ctx context.Context) error {
+	if d == nil {
+		return nil
+	}
+	done := make(chan struct{})
+	go func() {
+		d.inflight.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // OutboxWorker consumes the Watermill stream and projects + runs pipelines.
 type OutboxWorker struct {
-	subscriber message.Subscriber
-	events     *event.Service
-	runner     *pipeline.Runner
-	outbox     *RedisOutbox
+	subscriber    message.Subscriber
+	subClient     *redis.Client
+	rdb           *redis.Client
+	events        *event.Service
+	runner        *pipeline.Runner
+	outbox        *RedisOutbox
+	workers       int
+	runTimeout    time.Duration
+	maxDeliveries int64
+	claimIdle     time.Duration
+	inflight      sync.WaitGroup
+}
+
+// OutboxWorkerConfig bounds consumer concurrency, run time, and PEL reclaim.
+type OutboxWorkerConfig struct {
+	Workers       int
+	RunTimeout    time.Duration
+	MaxDeliveries int
+	ClaimIdle     time.Duration
+	RedisOptions  *redis.Options
 }
 
 // NewOutboxWorker constructs a Watermill consumer.
-func NewOutboxWorker(rdb *redis.Client, events *event.Service, runner *pipeline.Runner, outbox *RedisOutbox) (*OutboxWorker, error) {
+// The subscriber uses a dedicated Redis client so Close does not shut
+// the shared process client used by the publisher and health checks.
+func NewOutboxWorker(rdb *redis.Client, events *event.Service, runner *pipeline.Runner, outbox *RedisOutbox, cfg OutboxWorkerConfig) (*OutboxWorker, error) {
+	workers := cfg.Workers
+	if workers <= 0 {
+		workers = 2
+	}
+	runTimeout := cfg.RunTimeout
+	if runTimeout <= 0 {
+		runTimeout = 30 * time.Second
+	}
+	maxDeliveries := int64(cfg.MaxDeliveries)
+	if maxDeliveries <= 0 {
+		maxDeliveries = 5
+	}
+	claimIdle := cfg.ClaimIdle
+	if claimIdle <= 0 {
+		claimIdle = 60 * time.Second
+	}
+	subClient := rdb
+	if cfg.RedisOptions != nil {
+		subClient = redis.NewClient(cfg.RedisOptions)
+	}
 	sub, err := redisstream.NewSubscriber(redisstream.SubscriberConfig{
-		Client:        rdb,
+		Client:        subClient,
 		Unmarshaller:  redisstream.DefaultMarshallerUnmarshaller{},
 		ConsumerGroup: "lynx",
 		Consumer:      "worker-1",
+		ClaimInterval: 5 * time.Second,
+		MaxIdleTime:   claimIdle,
 	}, flog.WatermillLogger)
 	if err != nil {
+		if cfg.RedisOptions != nil {
+			_ = subClient.Close()
+		}
 		return nil, err
 	}
-	return &OutboxWorker{subscriber: sub, events: events, runner: runner, outbox: outbox}, nil
+	return &OutboxWorker{
+		subscriber:    sub,
+		subClient:     subClient,
+		rdb:           rdb,
+		events:        events,
+		runner:        runner,
+		outbox:        outbox,
+		workers:       workers,
+		runTimeout:    runTimeout,
+		maxDeliveries: maxDeliveries,
+		claimIdle:     claimIdle,
+	}, nil
 }
 
-// Run starts the consumer loop until ctx is done.
+// Run starts the consumer pool until ctx is done.
 func (w *OutboxWorker) Run(ctx context.Context) error {
 	msgs, err := w.subscriber.Subscribe(ctx, outboxTopic)
 	if err != nil {
 		return err
 	}
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case msg, ok := <-msgs:
-			if !ok {
-				return nil
+	var wg sync.WaitGroup
+	for i := 0; i < w.workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case msg, ok := <-msgs:
+					if !ok {
+						return
+					}
+					w.inflight.Add(1)
+					err := w.handle(ctx, msg)
+					w.inflight.Done()
+					if err != nil {
+						flog.Module("outbox").Error().Err(err).Msg("outbox handle")
+						msg.Nack()
+						continue
+					}
+					msg.Ack()
+				}
 			}
-			if err := w.handle(ctx, msg); err != nil {
-				flog.Module("outbox").Error().Err(err).Msg("outbox handle")
-				msg.Nack()
-				continue
-			}
-			msg.Ack()
-		}
+		}()
 	}
+	go w.sweepOverdeliveredLoop(ctx)
+	wg.Wait()
+	return ctx.Err()
 }
 
-func (w *OutboxWorker) handle(ctx context.Context, msg *message.Message) error {
+func (w *OutboxWorker) handle(parent context.Context, msg *message.Message) error {
 	var re event.RawEvent
 	if err := sonic.Unmarshal(msg.Payload, &re); err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), w.runTimeout)
+	defer cancel()
 	if err := w.events.ProjectEvent(ctx, re); err != nil {
 		return err
 	}
@@ -403,15 +549,101 @@ func (w *OutboxWorker) handle(ctx context.Context, msg *message.Message) error {
 			if derr := w.outbox.PublishDLQ(ctx, f.PipelineName, f.RawEventID, errMsg); derr != nil {
 				return derr
 			}
-			// The failure detail lives in the DLQ payload; the log only
-			// points at it, since pipeline errors may echo vendor bodies.
 			flog.Module("outbox").Warn().Str("pipeline", f.PipelineName).Str("raw_event_id", f.RawEventID).Msg("pipeline run failed; sent to dlq")
 		}
 	}
 	return nil
 }
 
-// Close closes the subscriber.
+func (w *OutboxWorker) sweepOverdeliveredLoop(ctx context.Context) {
+	t := time.NewTicker(15 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := w.sweepOverdelivered(ctx); err != nil && ctx.Err() == nil {
+				flog.Sampled().Error().Err(err).Msg("outbox pel sweep")
+			}
+		}
+	}
+}
+
+func (w *OutboxWorker) sweepOverdelivered(ctx context.Context) error {
+	if w.rdb == nil || w.maxDeliveries <= 0 {
+		return nil
+	}
+	xps, err := w.rdb.XPendingExt(ctx, &redis.XPendingExtArgs{
+		Stream: outboxTopic,
+		Group:  "lynx",
+		Start:  "0",
+		End:    "+",
+		Count:  100,
+	}).Result()
+	if err != nil {
+		return err
+	}
+	for _, xp := range xps {
+		if xp.RetryCount < w.maxDeliveries {
+			continue
+		}
+		msgs, err := w.rdb.XRange(ctx, outboxTopic, xp.ID, xp.ID).Result()
+		if err != nil {
+			return err
+		}
+		errMsg := fmt.Sprintf("exceeded max deliveries (%d)", w.maxDeliveries)
+		rawEventID := ""
+		if len(msgs) > 0 {
+			msg, uerr := redisstream.DefaultMarshallerUnmarshaller{}.Unmarshal(streamValuesAsStrings(msgs[0].Values))
+			if uerr == nil && msg != nil {
+				var re event.RawEvent
+				if sonic.Unmarshal(msg.Payload, &re) == nil {
+					rawEventID = re.ID
+				}
+			}
+		}
+		if w.outbox != nil {
+			if derr := w.outbox.PublishDLQ(ctx, "", rawEventID, errMsg); derr != nil {
+				return derr
+			}
+		}
+		if err := w.rdb.XAck(ctx, outboxTopic, "lynx", xp.ID).Err(); err != nil {
+			return err
+		}
+		flog.Module("outbox").Warn().Str("xid", xp.ID).Str("raw_event_id", rawEventID).Msg("pending message exceeded max deliveries; sent to dlq")
+	}
+	return nil
+}
+
+// Wait inflight pipeline runs, bounded by ctx.
+func (w *OutboxWorker) Wait(ctx context.Context) error {
+	if w == nil {
+		return nil
+	}
+	done := make(chan struct{})
+	go func() {
+		w.inflight.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// Close closes the subscriber (and its dedicated Redis client, if any).
 func (w *OutboxWorker) Close() error {
-	return w.subscriber.Close()
+	if w == nil {
+		return nil
+	}
+	if w.subscriber != nil {
+		return w.subscriber.Close()
+	}
+	if w.subClient != nil && w.subClient != w.rdb {
+		return w.subClient.Close()
+	}
+	return nil
 }

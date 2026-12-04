@@ -13,6 +13,10 @@ services:
       POSTGRES_USER: lynx
       POSTGRES_PASSWORD: lynx
       POSTGRES_DB: lynx
+    # Optional: on a host Lynx fully manages, you may lower
+    # autovacuum_vacuum_scale_factor (for example 0.05) on high-delete
+    # tables so disk is reclaimed after batched retention. Do not apply
+    # this blindly to an unmanaged shared Postgres cluster.
     ports:
       - "5432:5432"
     volumes:
@@ -25,8 +29,11 @@ services:
 
   redis:
     image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     ports:
       - "6379:6379"
+    volumes:
+      - lynx_redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -45,8 +52,15 @@ services:
         condition: service_healthy
     ports:
       - "6123:6123"
+    # If you cap container memory (for example 512M), also set GOMEMLIMIT
+    # to about 75-80% of that limit so GC runs earlier and JSON bursts
+    # are less likely to OOM-kill the process. Example:
+    #   GOMEMLIMIT: 384MiB
+    # together with a memory limit of 512M. Leave both unset if you do
+    # not want a memory cap.
     environment:
       LYNX_MASTER_KEY: ${LYNX_MASTER_KEY:?set LYNX_MASTER_KEY to a 32+ byte secret}
+      # GOMEMLIMIT: 384MiB
     volumes:
       - ../docs/reference/config.compose.yaml:/opt/app/lynx.yaml:ro
     healthcheck:
@@ -58,3 +72,4 @@ services:
 
 volumes:
   lynx_pg:
+  lynx_redis:

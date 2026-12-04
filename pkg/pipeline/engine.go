@@ -12,19 +12,21 @@ import (
 	"github.com/bytedance/sonic"
 	"github.com/sysatom/lynx/pkg/action"
 	"github.com/sysatom/lynx/pkg/event"
+	"github.com/sysatom/lynx/pkg/httpx"
 	"resty.dev/v3"
 )
 
 // Runner executes matching pipelines for a RawEvent.
 type Runner struct {
-	defs      DefinitionStore
-	notify    Notifier
-	http      *resty.Client
-	policy    *action.HTTPPolicy
-	runs      RunStore
-	catalog   *event.Catalog
-	cooldowns CooldownStore
-	retry     RetryConfig
+	defs        DefinitionStore
+	notify      Notifier
+	http        *resty.Client
+	httpTimeout time.Duration
+	policy      *action.HTTPPolicy
+	runs        RunStore
+	catalog     *event.Catalog
+	cooldowns   CooldownStore
+	retry       RetryConfig
 }
 
 // DefinitionStore loads enabled pipelines.
@@ -52,16 +54,22 @@ type Notifier interface {
 // NewRunner constructs a pipeline runner.
 func NewRunner(defs DefinitionStore, notify Notifier, policy *action.HTTPPolicy, runs RunStore, timeout time.Duration) *Runner {
 	return &Runner{
-		defs:   defs,
-		notify: notify,
-		http:   resty.New().SetTimeout(timeout),
-		policy: policy,
-		runs:   runs,
+		defs:        defs,
+		notify:      notify,
+		http:        httpx.Resty(timeout, 0),
+		httpTimeout: timeout,
+		policy:      policy,
+		runs:        runs,
 	}
 }
 
 // WithCatalog uses the same type catalog as Event projection so trigger
 // severity matches the Event.Severity written for that RawEvent type.
+func (r *Runner) WithHTTPMaxBody(n int64) *Runner {
+	r.http = httpx.Resty(r.httpTimeout, n)
+	return r
+}
+
 func (r *Runner) WithCatalog(c *event.Catalog) *Runner {
 	r.catalog = c
 	return r

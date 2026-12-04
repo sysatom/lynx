@@ -98,7 +98,7 @@ func (a *App) writeHookBatch(c fiber.Ctx, preset string, items []event.IngestIte
 	}
 	results, err := a.events.WriteRawEventBatch(c.Context(), items)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return ingestStoreError(c, err)
 	}
 	created, dup := writeResultCounts(results)
 	observeIngest(len(items), created, dup)

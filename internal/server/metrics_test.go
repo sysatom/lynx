@@ -42,6 +42,8 @@ func TestHandleMetrics_DefaultOpenAndTokenAndDisabled(t *testing.T) {
 	require.Contains(t, text, `lynx_dependency_up{name="postgres"} 0`)
 	require.Contains(t, text, `lynx_dependency_up{name="redis_stream"} 0`)
 	require.Contains(t, text, `lynx_ingest_events_total{result="received"}`)
+	require.Contains(t, text, "go_goroutines")
+	require.Contains(t, text, "go_memstats_heap_inuse_bytes")
 
 	a.cfg.Metrics.Token = "s3cret"
 	resp, err = app.Test(httptest.NewRequest(http.MethodGet, "/metrics", http.NoBody))

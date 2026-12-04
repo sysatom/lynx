@@ -59,6 +59,20 @@ func (_c *EventCreate) SetStatus(v string) *EventCreate {
 	return _c
 }
 
+// SetUpstreamURL sets the "upstream_url" field.
+func (_c *EventCreate) SetUpstreamURL(v string) *EventCreate {
+	_c.mutation.SetUpstreamURL(v)
+	return _c
+}
+
+// SetNillableUpstreamURL sets the "upstream_url" field if the given value is not nil.
+func (_c *EventCreate) SetNillableUpstreamURL(v *string) *EventCreate {
+	if v != nil {
+		_c.SetUpstreamURL(*v)
+	}
+	return _c
+}
+
 // SetOccurredAt sets the "occurred_at" field.
 func (_c *EventCreate) SetOccurredAt(v time.Time) *EventCreate {
 	_c.mutation.SetOccurredAt(v)
@@ -134,6 +148,10 @@ func (_c *EventCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *EventCreate) defaults() {
+	if _, ok := _c.mutation.UpstreamURL(); !ok {
+		v := event.DefaultUpstreamURL
+		_c.mutation.SetUpstreamURL(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := event.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -193,6 +211,9 @@ func (_c *EventCreate) check() error {
 		if err := event.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`gen: validator failed for field "Event.status": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.UpstreamURL(); !ok {
+		return &ValidationError{Name: "upstream_url", err: errors.New(`gen: missing required field "Event.upstream_url"`)}
 	}
 	if _, ok := _c.mutation.OccurredAt(); !ok {
 		return &ValidationError{Name: "occurred_at", err: errors.New(`gen: missing required field "Event.occurred_at"`)}
@@ -267,6 +288,10 @@ func (_c *EventCreate) createSpec() (*Event, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(event.FieldStatus, field.TypeString, value)
 		_node.Status = value
+	}
+	if value, ok := _c.mutation.UpstreamURL(); ok {
+		_spec.SetField(event.FieldUpstreamURL, field.TypeString, value)
+		_node.UpstreamURL = value
 	}
 	if value, ok := _c.mutation.OccurredAt(); ok {
 		_spec.SetField(event.FieldOccurredAt, field.TypeTime, value)
@@ -401,6 +426,18 @@ func (u *EventUpsert) SetStatus(v string) *EventUpsert {
 // UpdateStatus sets the "status" field to the value that was provided on create.
 func (u *EventUpsert) UpdateStatus() *EventUpsert {
 	u.SetExcluded(event.FieldStatus)
+	return u
+}
+
+// SetUpstreamURL sets the "upstream_url" field.
+func (u *EventUpsert) SetUpstreamURL(v string) *EventUpsert {
+	u.Set(event.FieldUpstreamURL, v)
+	return u
+}
+
+// UpdateUpstreamURL sets the "upstream_url" field to the value that was provided on create.
+func (u *EventUpsert) UpdateUpstreamURL() *EventUpsert {
+	u.SetExcluded(event.FieldUpstreamURL)
 	return u
 }
 
@@ -569,6 +606,20 @@ func (u *EventUpsertOne) SetStatus(v string) *EventUpsertOne {
 func (u *EventUpsertOne) UpdateStatus() *EventUpsertOne {
 	return u.Update(func(s *EventUpsert) {
 		s.UpdateStatus()
+	})
+}
+
+// SetUpstreamURL sets the "upstream_url" field.
+func (u *EventUpsertOne) SetUpstreamURL(v string) *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.SetUpstreamURL(v)
+	})
+}
+
+// UpdateUpstreamURL sets the "upstream_url" field to the value that was provided on create.
+func (u *EventUpsertOne) UpdateUpstreamURL() *EventUpsertOne {
+	return u.Update(func(s *EventUpsert) {
+		s.UpdateUpstreamURL()
 	})
 }
 
@@ -910,6 +961,20 @@ func (u *EventUpsertBulk) SetStatus(v string) *EventUpsertBulk {
 func (u *EventUpsertBulk) UpdateStatus() *EventUpsertBulk {
 	return u.Update(func(s *EventUpsert) {
 		s.UpdateStatus()
+	})
+}
+
+// SetUpstreamURL sets the "upstream_url" field.
+func (u *EventUpsertBulk) SetUpstreamURL(v string) *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.SetUpstreamURL(v)
+	})
+}
+
+// UpdateUpstreamURL sets the "upstream_url" field to the value that was provided on create.
+func (u *EventUpsertBulk) UpdateUpstreamURL() *EventUpsertBulk {
+	return u.Update(func(s *EventUpsert) {
+		s.UpdateUpstreamURL()
 	})
 }
 

@@ -25,6 +25,8 @@ const (
 	FieldSeverity = "severity"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
+	// FieldUpstreamURL holds the string denoting the upstream_url field in the database.
+	FieldUpstreamURL = "upstream_url"
 	// FieldOccurredAt holds the string denoting the occurred_at field in the database.
 	FieldOccurredAt = "occurred_at"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -44,6 +46,7 @@ var Columns = []string{
 	FieldTitle,
 	FieldSeverity,
 	FieldStatus,
+	FieldUpstreamURL,
 	FieldOccurredAt,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -72,6 +75,8 @@ var (
 	SeverityValidator func(string) error
 	// StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	StatusValidator func(string) error
+	// DefaultUpstreamURL holds the default value on creation for the "upstream_url" field.
+	DefaultUpstreamURL string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -118,6 +123,11 @@ func BySeverity(opts ...sql.OrderTermOption) OrderOption {
 // ByStatus orders the results by the status field.
 func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStatus, opts...).ToFunc()
+}
+
+// ByUpstreamURL orders the results by the upstream_url field.
+func ByUpstreamURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpstreamURL, opts...).ToFunc()
 }
 
 // ByOccurredAt orders the results by the occurred_at field.

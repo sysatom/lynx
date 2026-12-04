@@ -156,12 +156,16 @@ func init() {
 	eventDescStatus := eventFields[6].Descriptor()
 	// event.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	event.StatusValidator = eventDescStatus.Validators[0].(func(string) error)
+	// eventDescUpstreamURL is the schema descriptor for upstream_url field.
+	eventDescUpstreamURL := eventFields[7].Descriptor()
+	// event.DefaultUpstreamURL holds the default value on creation for the upstream_url field.
+	event.DefaultUpstreamURL = eventDescUpstreamURL.Default.(string)
 	// eventDescCreatedAt is the schema descriptor for created_at field.
-	eventDescCreatedAt := eventFields[8].Descriptor()
+	eventDescCreatedAt := eventFields[9].Descriptor()
 	// event.DefaultCreatedAt holds the default value on creation for the created_at field.
 	event.DefaultCreatedAt = eventDescCreatedAt.Default.(func() time.Time)
 	// eventDescUpdatedAt is the schema descriptor for updated_at field.
-	eventDescUpdatedAt := eventFields[9].Descriptor()
+	eventDescUpdatedAt := eventFields[10].Descriptor()
 	// event.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	event.DefaultUpdatedAt = eventDescUpdatedAt.Default.(func() time.Time)
 	// event.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

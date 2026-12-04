@@ -88,6 +88,7 @@ var (
 		{Name: "title", Type: field.TypeString},
 		{Name: "severity", Type: field.TypeString},
 		{Name: "status", Type: field.TypeString},
+		{Name: "upstream_url", Type: field.TypeString, Default: ""},
 		{Name: "occurred_at", Type: field.TypeTime},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -99,19 +100,29 @@ var (
 		PrimaryKey: []*schema.Column{EventsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "event_occurred_at",
+				Name:    "event_occurred_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{EventsColumns[7]},
+				Columns: []*schema.Column{EventsColumns[8], EventsColumns[0]},
 			},
 			{
-				Name:    "event_type_occurred_at",
+				Name:    "event_type_occurred_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{EventsColumns[2], EventsColumns[7]},
+				Columns: []*schema.Column{EventsColumns[2], EventsColumns[8], EventsColumns[0]},
 			},
 			{
-				Name:    "event_status_occurred_at",
+				Name:    "event_source_occurred_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{EventsColumns[6], EventsColumns[7]},
+				Columns: []*schema.Column{EventsColumns[3], EventsColumns[8], EventsColumns[0]},
+			},
+			{
+				Name:    "event_status_occurred_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{EventsColumns[6], EventsColumns[8], EventsColumns[0]},
+			},
+			{
+				Name:    "event_severity_occurred_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{EventsColumns[5], EventsColumns[8], EventsColumns[0]},
 			},
 		},
 	}
@@ -309,6 +320,7 @@ var (
 		{Name: "payload", Type: field.TypeJSON},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "published_at", Type: field.TypeTime, Nullable: true},
+		{Name: "claimed_at", Type: field.TypeTime, Nullable: true},
 	}
 	// OutboxMessagesTable holds the schema information for the "outbox_messages" table.
 	OutboxMessagesTable = &schema.Table{
@@ -317,9 +329,9 @@ var (
 		PrimaryKey: []*schema.Column{OutboxMessagesColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "outboxmessage_published_at_created_at",
+				Name:    "outboxmessage_published_at_claimed_at_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{OutboxMessagesColumns[4], OutboxMessagesColumns[3]},
+				Columns: []*schema.Column{OutboxMessagesColumns[4], OutboxMessagesColumns[5], OutboxMessagesColumns[3]},
 			},
 			{
 				Name:    "outboxmessage_raw_event_id",
@@ -382,9 +394,19 @@ var (
 		PrimaryKey: []*schema.Column{PipelineRunsColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "pipelinerun_pipeline_id",
+				Name:    "pipelinerun_pipeline_id_created_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{PipelineRunsColumns[1]},
+				Columns: []*schema.Column{PipelineRunsColumns[1], PipelineRunsColumns[5], PipelineRunsColumns[0]},
+			},
+			{
+				Name:    "pipelinerun_status_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{PipelineRunsColumns[3], PipelineRunsColumns[5], PipelineRunsColumns[0]},
+			},
+			{
+				Name:    "pipelinerun_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{PipelineRunsColumns[5], PipelineRunsColumns[0]},
 			},
 			{
 				Name:    "pipelinerun_raw_event_id",

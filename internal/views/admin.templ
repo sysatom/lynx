@@ -562,7 +562,7 @@ templ HealthPage(d HealthPageData) {
 					</span>
 				}
 			</div>
-			<p class="muted health-metrics-note">Machine-readable probes: <code class="code-chip">/healthz</code>, <code class="code-chip">/readyz</code>, and <code class="code-chip">/metrics</code> (Prometheus text). <code class="code-chip">/metrics</code> is unauthenticated on the listen address unless <code class="code-chip">metrics.token</code> is set in lynx.yaml.</p>
+			<p class="muted health-metrics-note">Machine-readable probes: <code class="code-chip">/healthz</code>, <code class="code-chip">/readyz</code>, and <code class="code-chip">/metrics</code> (Prometheus text, including <code class="code-chip">go_goroutines</code> and Go heap gauges). <code class="code-chip">/metrics</code> is unauthenticated on the listen address unless <code class="code-chip">metrics.token</code> is set in lynx.yaml. Stream trim, the database pool, pipeline workers, and optional pprof are configured in lynx.yaml (<code class="code-chip">retention.stream_maxlen</code>, <code class="code-chip">postgres.max_open_conns</code>, <code class="code-chip">pipelines.workers</code>, <code class="code-chip">pprof.listen</code>).</p>
 		}
 		<div id="health-tls-hint" class="alert alert-warning health-alert" role="status">
 			<svg class="health-alert-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.4 14.2 13.4H1.8L8 2.4Z"></path><path d="M8 6.6v3.1"></path><path d="M8 11.6v.1"></path></svg>

@@ -182,26 +182,87 @@ func (s *Store) ListPipelineRuns(ctx context.Context, pipelineName string, statu
 	return out, nil
 }
 
-// PipelineRunSummaries aggregates all recorded runs per pipeline and in
-// total, so list and run-history pages can show flowbot-style counters and
-// last-run state without issuing a query per pipeline.
+// PipelineRunSummaries aggregates recorded runs per pipeline and in total
+// using grouped SQL, so the lists page does not load every run row.
 func (s *Store) PipelineRunSummaries(ctx context.Context) (map[string]PipelineRunSummary, PipelineRunSummary, error) {
-	rows, err := s.client.PipelineRun.Query().
-		Order(gen.Desc(entpipelinerun.FieldCreatedAt), gen.Desc(entpipelinerun.FieldID)).
-		All(ctx)
+	byPipeline := make(map[string]PipelineRunSummary)
+	var total PipelineRunSummary
+
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT pipeline_id, status, COUNT(*)
+		FROM pipeline_runs
+		GROUP BY pipeline_id, status
+	`)
 	if err != nil {
 		return nil, PipelineRunSummary{}, err
 	}
-	byPipeline := make(map[string]PipelineRunSummary)
-	var total PipelineRunSummary
-	for _, r := range rows {
-		status := pipeline.RunStatus(r.Status)
-		sum := byPipeline[r.PipelineID]
-		addRunToSummary(&sum, status, r.CreatedAt)
-		byPipeline[r.PipelineID] = sum
-		addRunToSummary(&total, status, r.CreatedAt)
+	defer rows.Close()
+	for rows.Next() {
+		var name, status string
+		var n int64
+		if err := rows.Scan(&name, &status, &n); err != nil {
+			return nil, PipelineRunSummary{}, err
+		}
+		sum := byPipeline[name]
+		addRunCounts(&sum, pipeline.RunStatus(status), n)
+		byPipeline[name] = sum
+		addRunCounts(&total, pipeline.RunStatus(status), n)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, PipelineRunSummary{}, err
+	}
+
+	lasts, err := s.db.QueryContext(ctx, `
+		SELECT DISTINCT ON (pipeline_id) pipeline_id, status, created_at
+		FROM pipeline_runs
+		ORDER BY pipeline_id, created_at DESC, id DESC
+	`)
+	if err != nil {
+		return nil, PipelineRunSummary{}, err
+	}
+	defer lasts.Close()
+	var latest *time.Time
+	var latestStatus pipeline.RunStatus
+	for lasts.Next() {
+		var name, status string
+		var at time.Time
+		if err := lasts.Scan(&name, &status, &at); err != nil {
+			return nil, PipelineRunSummary{}, err
+		}
+		sum := byPipeline[name]
+		t := at.UTC()
+		sum.LastRunAt = &t
+		sum.LastStatus = pipeline.RunStatus(status)
+		byPipeline[name] = sum
+		if latest == nil || t.After(*latest) {
+			tt := t
+			latest = &tt
+			latestStatus = pipeline.RunStatus(status)
+		}
+	}
+	if err := lasts.Err(); err != nil {
+		return nil, PipelineRunSummary{}, err
+	}
+	if latest != nil {
+		total.LastRunAt = latest
+		total.LastStatus = latestStatus
 	}
 	return byPipeline, total, nil
+}
+
+func addRunCounts(sum *PipelineRunSummary, status pipeline.RunStatus, n int64) {
+	inc := int(n)
+	sum.Total += inc
+	switch status {
+	case pipeline.RunStatusOK:
+		sum.Successful += inc
+	case pipeline.RunStatusStopped:
+		sum.Stopped += inc
+	case pipeline.RunStatusSuppressed:
+		sum.Suppressed += inc
+	default:
+		sum.Failed += inc
+	}
 }
 
 func addRunToSummary(sum *PipelineRunSummary, status pipeline.RunStatus, at time.Time) {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sysatom/lynx/pkg/httpx"
 	"resty.dev/v3"
 )
 
@@ -25,9 +26,8 @@ func (e *HTTPError) Error() string {
 // Auth headers and session handling stay with each vendor client;
 // retries stay with Runner backoff, so the client itself does not retry.
 func NewHTTPClient(baseURL string) *resty.Client {
-	return resty.New().
+	return httpx.Resty(15*time.Second, 0).
 		SetBaseURL(strings.TrimRight(baseURL, "/")).
-		SetTimeout(15*time.Second).
 		SetHeader("Accept", "application/json").
 		SetHeader("User-Agent", "Lynx-Connector/1.0")
 }

@@ -27,11 +27,28 @@ type Config struct {
 	Metrics        MetricsConfig    `json:"metrics" yaml:"metrics" mapstructure:"metrics"`
 	Pipelines      PipelinesConfig  `json:"pipelines" yaml:"pipelines" mapstructure:"pipelines"`
 	Log            LogConfig        `json:"log" yaml:"log" mapstructure:"log"`
+	Pprof          PprofConfig      `json:"pprof" yaml:"pprof" mapstructure:"pprof"`
 }
 
-// PostgresConfig holds database DSN settings.
+// PostgresConfig holds database DSN and pool settings.
 type PostgresConfig struct {
-	DSN string `json:"dsn" yaml:"dsn" mapstructure:"dsn"`
+	DSN             string `json:"dsn" yaml:"dsn" mapstructure:"dsn"`
+	MaxOpenConns    int    `json:"max_open_conns" yaml:"max_open_conns" mapstructure:"max_open_conns"`
+	MaxIdleConns    int    `json:"max_idle_conns" yaml:"max_idle_conns" mapstructure:"max_idle_conns"`
+	ConnMaxLifetime string `json:"conn_max_lifetime" yaml:"conn_max_lifetime" mapstructure:"conn_max_lifetime"`
+}
+
+// ConnMaxLifetimeDuration is the maximum age of a pooled connection.
+// An empty or invalid value uses 30 minutes.
+func (c PostgresConfig) ConnMaxLifetimeDuration() time.Duration {
+	if c.ConnMaxLifetime == "" {
+		return 30 * time.Minute
+	}
+	d, err := time.ParseDuration(c.ConnMaxLifetime)
+	if err != nil || d <= 0 {
+		return 30 * time.Minute
+	}
+	return d
 }
 
 // RedisConfig holds Redis connection settings.
@@ -46,13 +63,31 @@ type SecurityConfig struct {
 	MasterKeyEnv string `json:"master_key_env" yaml:"master_key_env" mapstructure:"master_key_env"`
 }
 
-// RetentionConfig holds Event TTL and pipeline DLQ stream limits.
-// RawEvent does not expire by default.
+// RetentionConfig holds Event TTL, RawEvent TTL, pipeline-run TTL,
+// Redis stream caps, and batched cleanup settings.
 type RetentionConfig struct {
 	EventDays         int    `json:"event_days" yaml:"event_days" mapstructure:"event_days"`
+	RawEventDays      int    `json:"raw_event_days" yaml:"raw_event_days" mapstructure:"raw_event_days"`
+	PipelineRunDays   int    `json:"pipeline_run_days" yaml:"pipeline_run_days" mapstructure:"pipeline_run_days"`
+	StreamMaxLen      int    `json:"stream_maxlen" yaml:"stream_maxlen" mapstructure:"stream_maxlen"`
 	PipelineDLQMaxLen int    `json:"pipeline_dlq_maxlen" yaml:"pipeline_dlq_maxlen" mapstructure:"pipeline_dlq_maxlen"`
 	PipelineDLQTTL    string `json:"pipeline_dlq_ttl" yaml:"pipeline_dlq_ttl" mapstructure:"pipeline_dlq_ttl"`
 	AuditDays         int    `json:"audit_days" yaml:"audit_days" mapstructure:"audit_days"`
+	OutboxDays        int    `json:"outbox_days" yaml:"outbox_days" mapstructure:"outbox_days"`
+	CleanupBatch      int    `json:"cleanup_batch" yaml:"cleanup_batch" mapstructure:"cleanup_batch"`
+	CleanupSleep      string `json:"cleanup_sleep" yaml:"cleanup_sleep" mapstructure:"cleanup_sleep"`
+}
+
+// CleanupSleepDuration is the pause between retention delete batches.
+func (c RetentionConfig) CleanupSleepDuration() time.Duration {
+	if c.CleanupSleep == "" {
+		return 50 * time.Millisecond
+	}
+	d, err := time.ParseDuration(c.CleanupSleep)
+	if err != nil || d < 0 {
+		return 50 * time.Millisecond
+	}
+	return d
 }
 
 // PipelineDLQTTLDuration parses the DLQ age cap. An empty value uses
@@ -116,7 +151,48 @@ func (c RedactionConfig) EnabledOrDefault() bool {
 
 // PipelinesConfig holds global pipeline execution defaults.
 type PipelinesConfig struct {
-	Retry PipelineRetryConfig `json:"retry" yaml:"retry" mapstructure:"retry"`
+	Retry           PipelineRetryConfig `json:"retry" yaml:"retry" mapstructure:"retry"`
+	Workers         int                 `json:"workers" yaml:"workers" mapstructure:"workers"`
+	RunTimeout      string              `json:"run_timeout" yaml:"run_timeout" mapstructure:"run_timeout"`
+	MaxDeliveries   int                 `json:"max_deliveries" yaml:"max_deliveries" mapstructure:"max_deliveries"`
+	ClaimIdle       string              `json:"claim_idle" yaml:"claim_idle" mapstructure:"claim_idle"`
+	ShutdownTimeout string              `json:"shutdown_timeout" yaml:"shutdown_timeout" mapstructure:"shutdown_timeout"`
+}
+
+// RunTimeoutDuration is the total budget for one pipeline run (project + execute).
+func (c PipelinesConfig) RunTimeoutDuration() time.Duration {
+	if c.RunTimeout == "" {
+		return 30 * time.Second
+	}
+	d, err := time.ParseDuration(c.RunTimeout)
+	if err != nil || d <= 0 {
+		return 30 * time.Second
+	}
+	return d
+}
+
+// ClaimIdleDuration is how long a Redis PEL message may sit idle before reclaim.
+func (c PipelinesConfig) ClaimIdleDuration() time.Duration {
+	if c.ClaimIdle == "" {
+		return 60 * time.Second
+	}
+	d, err := time.ParseDuration(c.ClaimIdle)
+	if err != nil || d <= 0 {
+		return 60 * time.Second
+	}
+	return d
+}
+
+// ShutdownTimeoutDuration is the fallback wait for in-flight work on SIGTERM.
+func (c PipelinesConfig) ShutdownTimeoutDuration() time.Duration {
+	if c.ShutdownTimeout == "" {
+		return 20 * time.Second
+	}
+	d, err := time.ParseDuration(c.ShutdownTimeout)
+	if err != nil || d <= 0 {
+		return 20 * time.Second
+	}
+	return d
 }
 
 // PipelineRetryConfig is the default transient backoff for http_request
@@ -194,6 +270,22 @@ type ActionConfig struct {
 	HTTPAllowCIDRs []string `json:"http_allow_cidrs" yaml:"http_allow_cidrs" mapstructure:"http_allow_cidrs"`
 	HTTPAllowHosts []string `json:"http_allow_hosts" yaml:"http_allow_hosts" mapstructure:"http_allow_hosts"`
 	HTTPTimeout    string   `json:"http_timeout" yaml:"http_timeout" mapstructure:"http_timeout"`
+	HTTPMaxBody    int64    `json:"http_max_body" yaml:"http_max_body" mapstructure:"http_max_body"`
+}
+
+// HTTPMaxBodyOrDefault is the cap on inbound HTTP response bodies.
+func (c ActionConfig) HTTPMaxBodyOrDefault() int64 {
+	if c.HTTPMaxBody <= 0 {
+		return 2 << 20
+	}
+	return c.HTTPMaxBody
+}
+
+// PprofConfig controls the optional net/http/pprof endpoint.
+// Listen empty (the default) leaves pprof disabled. Bind to a
+// loopback address such as "127.0.0.1:6060" when investigating leaks.
+type PprofConfig struct {
+	Listen string `json:"listen" yaml:"listen" mapstructure:"listen"`
 }
 
 // ConnectorsConfig holds every built-in connector's settings.
@@ -457,7 +549,10 @@ func Default() Config {
 	return Config{
 		Listen: "0.0.0.0:6123",
 		Postgres: PostgresConfig{
-			DSN: "postgres://lynx:lynx@localhost:5432/lynx?sslmode=disable",
+			DSN:             "postgres://lynx:lynx@localhost:5432/lynx?sslmode=disable",
+			MaxOpenConns:    25,
+			MaxIdleConns:    10,
+			ConnMaxLifetime: "30m",
 		},
 		Redis: RedisConfig{
 			Addr: "localhost:6379",
@@ -467,9 +562,15 @@ func Default() Config {
 		},
 		Retention: RetentionConfig{
 			EventDays:         60,
+			RawEventDays:      60,
+			PipelineRunDays:   60,
+			StreamMaxLen:      100000,
 			PipelineDLQMaxLen: 1000,
 			PipelineDLQTTL:    "168h",
 			AuditDays:         90,
+			OutboxDays:        7,
+			CleanupBatch:      1000,
+			CleanupSleep:      "50ms",
 		},
 		Ingest: IngestConfig{
 			MaxBodyBytes:   1 << 20,
@@ -483,12 +584,18 @@ func Default() Config {
 				Attempts: 3,
 				Interval: "1s",
 			},
+			Workers:         2,
+			RunTimeout:      "30s",
+			MaxDeliveries:   5,
+			ClaimIdle:       "60s",
+			ShutdownTimeout: "20s",
 		},
 		Panel: PanelConfig{
 			DefaultDays: 7,
 		},
 		Action: ActionConfig{
 			HTTPTimeout: "10s",
+			HTTPMaxBody: 2 << 20,
 		},
 		Log: LogConfig{
 			Level: "info",
@@ -531,20 +638,14 @@ func expandConfigFileEnv(v *viper.Viper, path string) error {
 }
 
 func (c Config) normalize() Config {
-	if c.Retention.EventDays <= 0 {
-		c.Retention.EventDays = 60
-	}
-	if c.Retention.AuditDays <= 0 {
-		c.Retention.AuditDays = 90
+	c.Retention = c.Retention.normalize(c.Retention.EventDays)
+	c.Postgres = c.Postgres.normalize()
+	c.Pipelines = c.Pipelines.normalize()
+	if c.Action.HTTPMaxBody <= 0 {
+		c.Action.HTTPMaxBody = 2 << 20
 	}
 	if c.Ingest.IdempotencyTTL == "" {
 		c.Ingest.IdempotencyTTL = "15m"
-	}
-	if c.Pipelines.Retry.Attempts <= 0 {
-		c.Pipelines.Retry.Attempts = 3
-	}
-	if c.Pipelines.Retry.Interval == "" {
-		c.Pipelines.Retry.Interval = "1s"
 	}
 	if c.Panel.DefaultDays <= 0 {
 		c.Panel.DefaultDays = 7
@@ -554,6 +655,80 @@ func (c Config) normalize() Config {
 	}
 	if c.Log.Level == "" {
 		c.Log.Level = "info"
+	}
+	return c
+}
+
+func (c RetentionConfig) normalize(eventDays int) RetentionConfig {
+	if eventDays <= 0 {
+		eventDays = 60
+	}
+	c.EventDays = eventDays
+	if c.RawEventDays <= 0 {
+		c.RawEventDays = c.EventDays
+	}
+	if c.PipelineRunDays <= 0 {
+		c.PipelineRunDays = c.EventDays
+	}
+	// 0 (omitted) uses the 100_000 default; a negative value disables trim.
+	if c.StreamMaxLen == 0 {
+		c.StreamMaxLen = 100000
+	}
+	if c.StreamMaxLen < 0 {
+		c.StreamMaxLen = 0
+	}
+	if c.AuditDays <= 0 {
+		c.AuditDays = 90
+	}
+	if c.OutboxDays <= 0 {
+		c.OutboxDays = 7
+	}
+	if c.CleanupBatch <= 0 {
+		c.CleanupBatch = 1000
+	}
+	if c.CleanupSleep == "" {
+		c.CleanupSleep = "50ms"
+	}
+	return c
+}
+
+func (c PostgresConfig) normalize() PostgresConfig {
+	if c.MaxOpenConns <= 0 {
+		c.MaxOpenConns = 25
+	}
+	if c.MaxIdleConns <= 0 {
+		c.MaxIdleConns = 10
+	}
+	if c.ConnMaxLifetime == "" {
+		c.ConnMaxLifetime = "30m"
+	}
+	return c
+}
+
+func (c PipelinesConfig) normalize() PipelinesConfig {
+	if c.Workers <= 0 {
+		c.Workers = 2
+	}
+	if c.Workers > 16 {
+		c.Workers = 16
+	}
+	if c.MaxDeliveries <= 0 {
+		c.MaxDeliveries = 5
+	}
+	if c.RunTimeout == "" {
+		c.RunTimeout = "30s"
+	}
+	if c.ClaimIdle == "" {
+		c.ClaimIdle = "60s"
+	}
+	if c.ShutdownTimeout == "" {
+		c.ShutdownTimeout = "20s"
+	}
+	if c.Retry.Attempts <= 0 {
+		c.Retry.Attempts = 3
+	}
+	if c.Retry.Interval == "" {
+		c.Retry.Interval = "1s"
 	}
 	return c
 }

@@ -58,12 +58,6 @@ func (s *Store) PutIdempotency(ctx context.Context, principal, keyHash string, r
 	return results, nil
 }
 
-// DeleteExpiredIdempotency removes keys whose window has ended.
-func (s *Store) DeleteExpiredIdempotency(ctx context.Context, now time.Time) (int64, error) {
-	n, err := s.client.IngestIdempotency.Delete().Where(ingestidempotency.ExpiresAtLTE(now)).Exec(ctx)
-	return int64(n), err
-}
-
 func writeResultsToMaps(results []domevent.WriteResult) []map[string]any {
 	out := make([]map[string]any, 0, len(results))
 	for _, r := range results {

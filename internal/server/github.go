@@ -21,13 +21,14 @@ import (
 	"github.com/sysatom/lynx/pkg/auth"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
+	"github.com/sysatom/lynx/pkg/httpx"
 	"golang.org/x/oauth2"
 	oauthgithub "golang.org/x/oauth2/github"
 )
 
 const githubUserAPIURL = "https://api.github.com/user"
 
-var githubHTTPClient = &http.Client{Timeout: 10 * time.Second}
+var githubHTTPClient = httpx.Client(10 * time.Second)
 
 func (a *App) githubOAuthConfig() *oauth2.Config {
 	return &oauth2.Config{
@@ -244,7 +245,7 @@ func (a *App) handleGitHubWebhook(c fiber.Ctx) error {
 		Title:      title,
 	})
 	if err != nil {
-		return err
+		return ingestStoreError(c, err)
 	}
 	dup := 0
 	if !res.Created {

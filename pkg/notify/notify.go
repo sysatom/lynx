@@ -3,9 +3,11 @@ package notify
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/smtp"
 	"strings"
 	"sync"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/bytedance/sonic"
 	"github.com/google/uuid"
+	"github.com/sysatom/lynx/pkg/httpx"
 	"resty.dev/v3"
 )
 
@@ -68,7 +71,7 @@ func NewService(inapp InAppStore, list ListChannelsFunc) *Service {
 	return &Service{
 		inapp:    inapp,
 		list:     list,
-		client:   resty.New().SetTimeout(10 * time.Second),
+		client:   httpx.Resty(10*time.Second, 0),
 		lastSent: map[string]time.Time{},
 		minGap:   2 * time.Second,
 		now:      time.Now,
@@ -172,7 +175,7 @@ func (s *Service) deliver(ctx context.Context, ch Channel, title, body string) e
 		}
 		msg := []byte("To: " + cfg.To + "\r\nSubject: " + title + "\r\n\r\n" + body)
 		auth := smtp.PlainAuth("", cfg.Username, cfg.Password, host)
-		return smtp.SendMail(cfg.SMTP, auth, cfg.From, []string{cfg.To}, msg)
+		return sendMail(ctx, cfg.SMTP, auth, cfg.From, []string{cfg.To}, msg)
 	default:
 		return fmt.Errorf("unknown channel kind %q", ch.Kind)
 	}
@@ -193,4 +196,90 @@ func (s *Service) post(ctx context.Context, kind, url string, headers map[string
 		return fmt.Errorf("%s status %d", kind, resp.StatusCode())
 	}
 	return nil
+}
+
+// sendMail delivers one message with a dial and I/O deadline so a stuck
+// SMTP server cannot hang the notify path indefinitely.
+func sendMail(ctx context.Context, addr string, auth smtp.Auth, from string, to []string, msg []byte) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	timeout, err := smtpTimeout(ctx)
+	if err != nil {
+		return err
+	}
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	d := net.Dialer{Timeout: timeout}
+	conn, err := d.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(timeout))
+	c, err := smtp.NewClient(conn, host)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = c.Close() }()
+	if err := smtpPrepare(c, host, auth); err != nil {
+		return err
+	}
+	return smtpTransmit(c, from, to, msg)
+}
+
+func smtpTimeout(ctx context.Context) (time.Duration, error) {
+	timeout := 15 * time.Second
+	if deadline, ok := ctx.Deadline(); ok {
+		remain := time.Until(deadline)
+		if remain <= 0 {
+			return 0, context.DeadlineExceeded
+		}
+		if remain < timeout {
+			return remain, nil
+		}
+	}
+	return timeout, nil
+}
+
+func smtpPrepare(c *smtp.Client, host string, auth smtp.Auth) error {
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return err
+		}
+	}
+	if auth == nil {
+		return nil
+	}
+	if ok, _ := c.Extension("AUTH"); ok {
+		return c.Auth(auth)
+	}
+	return nil
+}
+
+func smtpTransmit(c *smtp.Client, from string, to []string, msg []byte) error {
+	if err := c.Mail(from); err != nil {
+		return err
+	}
+	for _, rcpt := range to {
+		if err := c.Rcpt(rcpt); err != nil {
+			return err
+		}
+	}
+	w, err := c.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := w.Write(msg); err != nil {
+		return err
+	}
+	if err := w.Close(); err != nil {
+		return err
+	}
+	return c.Quit()
 }

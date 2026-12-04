@@ -31,7 +31,9 @@ func (PipelineRun) Fields() []ent.Field {
 // Indexes of PipelineRun.
 func (PipelineRun) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("pipeline_id"),
+		index.Fields("pipeline_id", "created_at", "id"),
+		index.Fields("status", "created_at", "id"),
+		index.Fields("created_at", "id"),
 		index.Fields("raw_event_id"),
 	}
 }

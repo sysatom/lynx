@@ -163,7 +163,7 @@ func (a *App) handleIngest(c fiber.Ctx) error {
 	}
 	results, err := a.events.WriteRawEventBatch(c.Context(), body.Events)
 	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		return ingestStoreError(c, err)
 	}
 	for _, item := range body.Events {
 		if err := a.store.TouchHeartbeat(c.Context(), item.Source, item.ExternalID); err != nil {

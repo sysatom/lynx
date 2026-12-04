@@ -68,6 +68,26 @@ func (_u *OutboxMessageUpdate) ClearPublishedAt() *OutboxMessageUpdate {
 	return _u
 }
 
+// SetClaimedAt sets the "claimed_at" field.
+func (_u *OutboxMessageUpdate) SetClaimedAt(v time.Time) *OutboxMessageUpdate {
+	_u.mutation.SetClaimedAt(v)
+	return _u
+}
+
+// SetNillableClaimedAt sets the "claimed_at" field if the given value is not nil.
+func (_u *OutboxMessageUpdate) SetNillableClaimedAt(v *time.Time) *OutboxMessageUpdate {
+	if v != nil {
+		_u.SetClaimedAt(*v)
+	}
+	return _u
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (_u *OutboxMessageUpdate) ClearClaimedAt() *OutboxMessageUpdate {
+	_u.mutation.ClearClaimedAt()
+	return _u
+}
+
 // Mutation returns the OutboxMessageMutation object of the builder.
 func (_u *OutboxMessageUpdate) Mutation() *OutboxMessageMutation {
 	return _u.mutation
@@ -134,6 +154,12 @@ func (_u *OutboxMessageUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if _u.mutation.PublishedAtCleared() {
 		_spec.ClearField(outboxmessage.FieldPublishedAt, field.TypeTime)
 	}
+	if value, ok := _u.mutation.ClaimedAt(); ok {
+		_spec.SetField(outboxmessage.FieldClaimedAt, field.TypeTime, value)
+	}
+	if _u.mutation.ClaimedAtCleared() {
+		_spec.ClearField(outboxmessage.FieldClaimedAt, field.TypeTime)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{outboxmessage.Label}
@@ -191,6 +217,26 @@ func (_u *OutboxMessageUpdateOne) SetNillablePublishedAt(v *time.Time) *OutboxMe
 // ClearPublishedAt clears the value of the "published_at" field.
 func (_u *OutboxMessageUpdateOne) ClearPublishedAt() *OutboxMessageUpdateOne {
 	_u.mutation.ClearPublishedAt()
+	return _u
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (_u *OutboxMessageUpdateOne) SetClaimedAt(v time.Time) *OutboxMessageUpdateOne {
+	_u.mutation.SetClaimedAt(v)
+	return _u
+}
+
+// SetNillableClaimedAt sets the "claimed_at" field if the given value is not nil.
+func (_u *OutboxMessageUpdateOne) SetNillableClaimedAt(v *time.Time) *OutboxMessageUpdateOne {
+	if v != nil {
+		_u.SetClaimedAt(*v)
+	}
+	return _u
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (_u *OutboxMessageUpdateOne) ClearClaimedAt() *OutboxMessageUpdateOne {
+	_u.mutation.ClearClaimedAt()
 	return _u
 }
 
@@ -289,6 +335,12 @@ func (_u *OutboxMessageUpdateOne) sqlSave(ctx context.Context) (_node *OutboxMes
 	}
 	if _u.mutation.PublishedAtCleared() {
 		_spec.ClearField(outboxmessage.FieldPublishedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.ClaimedAt(); ok {
+		_spec.SetField(outboxmessage.FieldClaimedAt, field.TypeTime, value)
+	}
+	if _u.mutation.ClaimedAtCleared() {
+		_spec.ClearField(outboxmessage.FieldClaimedAt, field.TypeTime)
 	}
 	_node = &OutboxMessage{config: _u.config}
 	_spec.Assign = _node.assignValues

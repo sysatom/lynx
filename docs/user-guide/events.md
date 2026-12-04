@@ -31,7 +31,7 @@ the current page or the other active filters. A value that is present
 in a shared URL but missing from that window still applies and stays
 visible in the control. Filters combine with the existing search box
 and are written to a shareable URL (`q`, `type`, `source`, `severity`,
-`status`, and `page`). Active filters also appear as chips beside the
+`status`, and `page`). Keyword search is constrained to the same panel time window, so the inbox does not scan the full event history. Active filters also appear as chips beside the
 form; dismissing a chip removes only that dimension. Clear removes every
 filter and returns to page 1, but keeps the current view.
 

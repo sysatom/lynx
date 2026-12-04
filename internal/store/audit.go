@@ -123,9 +123,3 @@ func NormalizeAuditResult(v string) string {
 	}
 	return ""
 }
-
-// DeleteAuditEventsOlderThan implements audit retention.
-func (s *Store) DeleteAuditEventsOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	n, err := s.client.AuditEvent.Delete().Where(auditevent.AtLT(cutoff)).Exec(ctx)
-	return int64(n), err
-}

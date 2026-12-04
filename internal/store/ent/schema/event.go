@@ -25,6 +25,7 @@ func (Event) Fields() []ent.Field {
 		field.String("title").NotEmpty(),
 		field.String("severity").NotEmpty(),
 		field.String("status").NotEmpty(),
+		field.String("upstream_url").Default(""),
 		field.Time("occurred_at"),
 		field.Time("created_at").Default(time.Now),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
@@ -34,9 +35,11 @@ func (Event) Fields() []ent.Field {
 // Indexes of Event.
 func (Event) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("occurred_at"),
-		index.Fields("type", "occurred_at"),
-		index.Fields("status", "occurred_at"),
+		index.Fields("occurred_at", "id"),
+		index.Fields("type", "occurred_at", "id"),
+		index.Fields("source", "occurred_at", "id"),
+		index.Fields("status", "occurred_at", "id"),
+		index.Fields("severity", "occurred_at", "id"),
 	}
 }
 

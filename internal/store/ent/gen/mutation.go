@@ -2287,6 +2287,7 @@ type EventMutation struct {
 	title         *string
 	severity      *string
 	status        *string
+	upstream_url  *string
 	occurred_at   *time.Time
 	created_at    *time.Time
 	updated_at    *time.Time
@@ -2616,6 +2617,42 @@ func (m *EventMutation) ResetStatus() {
 	m.status = nil
 }
 
+// SetUpstreamURL sets the "upstream_url" field.
+func (m *EventMutation) SetUpstreamURL(s string) {
+	m.upstream_url = &s
+}
+
+// UpstreamURL returns the value of the "upstream_url" field in the mutation.
+func (m *EventMutation) UpstreamURL() (r string, exists bool) {
+	v := m.upstream_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpstreamURL returns the old "upstream_url" field's value of the Event entity.
+// If the Event object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EventMutation) OldUpstreamURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpstreamURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpstreamURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpstreamURL: %w", err)
+	}
+	return oldValue.UpstreamURL, nil
+}
+
+// ResetUpstreamURL resets all changes to the "upstream_url" field.
+func (m *EventMutation) ResetUpstreamURL() {
+	m.upstream_url = nil
+}
+
 // SetOccurredAt sets the "occurred_at" field.
 func (m *EventMutation) SetOccurredAt(t time.Time) {
 	m.occurred_at = &t
@@ -2758,7 +2795,7 @@ func (m *EventMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EventMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.raw_event_id != nil {
 		fields = append(fields, event.FieldRawEventID)
 	}
@@ -2776,6 +2813,9 @@ func (m *EventMutation) Fields() []string {
 	}
 	if m.status != nil {
 		fields = append(fields, event.FieldStatus)
+	}
+	if m.upstream_url != nil {
+		fields = append(fields, event.FieldUpstreamURL)
 	}
 	if m.occurred_at != nil {
 		fields = append(fields, event.FieldOccurredAt)
@@ -2806,6 +2846,8 @@ func (m *EventMutation) Field(name string) (ent.Value, bool) {
 		return m.Severity()
 	case event.FieldStatus:
 		return m.Status()
+	case event.FieldUpstreamURL:
+		return m.UpstreamURL()
 	case event.FieldOccurredAt:
 		return m.OccurredAt()
 	case event.FieldCreatedAt:
@@ -2833,6 +2875,8 @@ func (m *EventMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldSeverity(ctx)
 	case event.FieldStatus:
 		return m.OldStatus(ctx)
+	case event.FieldUpstreamURL:
+		return m.OldUpstreamURL(ctx)
 	case event.FieldOccurredAt:
 		return m.OldOccurredAt(ctx)
 	case event.FieldCreatedAt:
@@ -2889,6 +2933,13 @@ func (m *EventMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetStatus(v)
+		return nil
+	case event.FieldUpstreamURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpstreamURL(v)
 		return nil
 	case event.FieldOccurredAt:
 		v, ok := value.(time.Time)
@@ -2977,6 +3028,9 @@ func (m *EventMutation) ResetField(name string) error {
 		return nil
 	case event.FieldStatus:
 		m.ResetStatus()
+		return nil
+	case event.FieldUpstreamURL:
+		m.ResetUpstreamURL()
 		return nil
 	case event.FieldOccurredAt:
 		m.ResetOccurredAt()
@@ -7940,6 +7994,7 @@ type OutboxMessageMutation struct {
 	payload       *map[string]interface{}
 	created_at    *time.Time
 	published_at  *time.Time
+	claimed_at    *time.Time
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*OutboxMessage, error)
@@ -8207,6 +8262,55 @@ func (m *OutboxMessageMutation) ResetPublishedAt() {
 	delete(m.clearedFields, outboxmessage.FieldPublishedAt)
 }
 
+// SetClaimedAt sets the "claimed_at" field.
+func (m *OutboxMessageMutation) SetClaimedAt(t time.Time) {
+	m.claimed_at = &t
+}
+
+// ClaimedAt returns the value of the "claimed_at" field in the mutation.
+func (m *OutboxMessageMutation) ClaimedAt() (r time.Time, exists bool) {
+	v := m.claimed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClaimedAt returns the old "claimed_at" field's value of the OutboxMessage entity.
+// If the OutboxMessage object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OutboxMessageMutation) OldClaimedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClaimedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClaimedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClaimedAt: %w", err)
+	}
+	return oldValue.ClaimedAt, nil
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (m *OutboxMessageMutation) ClearClaimedAt() {
+	m.claimed_at = nil
+	m.clearedFields[outboxmessage.FieldClaimedAt] = struct{}{}
+}
+
+// ClaimedAtCleared returns if the "claimed_at" field was cleared in this mutation.
+func (m *OutboxMessageMutation) ClaimedAtCleared() bool {
+	_, ok := m.clearedFields[outboxmessage.FieldClaimedAt]
+	return ok
+}
+
+// ResetClaimedAt resets all changes to the "claimed_at" field.
+func (m *OutboxMessageMutation) ResetClaimedAt() {
+	m.claimed_at = nil
+	delete(m.clearedFields, outboxmessage.FieldClaimedAt)
+}
+
 // Where appends a list predicates to the OutboxMessageMutation builder.
 func (m *OutboxMessageMutation) Where(ps ...predicate.OutboxMessage) {
 	m.predicates = append(m.predicates, ps...)
@@ -8241,7 +8345,7 @@ func (m *OutboxMessageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OutboxMessageMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.raw_event_id != nil {
 		fields = append(fields, outboxmessage.FieldRawEventID)
 	}
@@ -8253,6 +8357,9 @@ func (m *OutboxMessageMutation) Fields() []string {
 	}
 	if m.published_at != nil {
 		fields = append(fields, outboxmessage.FieldPublishedAt)
+	}
+	if m.claimed_at != nil {
+		fields = append(fields, outboxmessage.FieldClaimedAt)
 	}
 	return fields
 }
@@ -8270,6 +8377,8 @@ func (m *OutboxMessageMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedAt()
 	case outboxmessage.FieldPublishedAt:
 		return m.PublishedAt()
+	case outboxmessage.FieldClaimedAt:
+		return m.ClaimedAt()
 	}
 	return nil, false
 }
@@ -8287,6 +8396,8 @@ func (m *OutboxMessageMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldCreatedAt(ctx)
 	case outboxmessage.FieldPublishedAt:
 		return m.OldPublishedAt(ctx)
+	case outboxmessage.FieldClaimedAt:
+		return m.OldClaimedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown OutboxMessage field %s", name)
 }
@@ -8324,6 +8435,13 @@ func (m *OutboxMessageMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPublishedAt(v)
 		return nil
+	case outboxmessage.FieldClaimedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClaimedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown OutboxMessage field %s", name)
 }
@@ -8357,6 +8475,9 @@ func (m *OutboxMessageMutation) ClearedFields() []string {
 	if m.FieldCleared(outboxmessage.FieldPublishedAt) {
 		fields = append(fields, outboxmessage.FieldPublishedAt)
 	}
+	if m.FieldCleared(outboxmessage.FieldClaimedAt) {
+		fields = append(fields, outboxmessage.FieldClaimedAt)
+	}
 	return fields
 }
 
@@ -8373,6 +8494,9 @@ func (m *OutboxMessageMutation) ClearField(name string) error {
 	switch name {
 	case outboxmessage.FieldPublishedAt:
 		m.ClearPublishedAt()
+		return nil
+	case outboxmessage.FieldClaimedAt:
+		m.ClearClaimedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown OutboxMessage nullable field %s", name)
@@ -8393,6 +8517,9 @@ func (m *OutboxMessageMutation) ResetField(name string) error {
 		return nil
 	case outboxmessage.FieldPublishedAt:
 		m.ResetPublishedAt()
+		return nil
+	case outboxmessage.FieldClaimedAt:
+		m.ResetClaimedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown OutboxMessage field %s", name)

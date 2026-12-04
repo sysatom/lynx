@@ -9,6 +9,9 @@ allowed_hosts: []
 
 postgres:
   dsn: "postgres://lynx:lynx@postgres:5432/lynx?sslmode=disable"
+  max_open_conns: 25
+  max_idle_conns: 10
+  conn_max_lifetime: 30m
 
 redis:
   addr: "redis:6379"
@@ -20,12 +23,23 @@ security:
 
 retention:
   event_days: 60
-  # Pipeline DLQ Redis stream lynx.pipeline_dlq. 0 disables that limit.
+  # Raw events and pipeline run history now share the event TTL by default
+  # (previously raw_events had no TTL). First cleanup of a large table is
+  # batched (cleanup_batch rows, cleanup_sleep between batches).
+  raw_event_days: 60
+  pipeline_run_days: 60
+  # Published outbox rows already pushed to Redis.
+  outbox_days: 7
+  # Approximate Redis Stream cap (XTRIM MAXLEN ~ N) for lynx.raw_events.
+  # 0 (or omitted) uses 100000. A negative value disables trim.
+  stream_maxlen: 100000
+  # Pipeline DLQ Redis stream lynx.pipeline_dlq. 0 disables that length cap.
   pipeline_dlq_maxlen: 1000
   pipeline_dlq_ttl: 168h
   # Security audit log. 0 is treated as the default of 90.
   audit_days: 90
-  # raw_events: no TTL (partition later)
+  cleanup_batch: 1000
+  cleanup_sleep: 50ms
 
 ingest:
   max_body_bytes: 1048576
@@ -42,6 +56,11 @@ ingest:
     patterns: []
 
 pipelines:
+  workers: 2
+  run_timeout: 30s
+  max_deliveries: 5
+  claim_idle: 60s
+  shutdown_timeout: 20s
   retry:
     enabled: true
     attempts: 3
@@ -55,10 +74,13 @@ panel:
   default_days: 7
 
 action:
-  # http_request denies private/metadata IPs unless listed here.
   http_allow_cidrs: []
   http_allow_hosts: []
   http_timeout: "10s"
+  http_max_body: 2097152
+
+pprof:
+  listen: ""
 
 connectors:
   # GitHub is the webhook exception: OAuth + webhook, no polling.

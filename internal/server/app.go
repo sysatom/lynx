@@ -5,8 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
+	"sync"
 	"time"
+
+	_ "net/http/pprof" // register pprof handlers on DefaultServeMux
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/recover"
@@ -26,27 +30,34 @@ import (
 
 // App is the running server.
 type App struct {
-	cfg     config.Config
-	fiber   *fiber.App
-	rdb     *redis.Client
-	store   *store.Store
-	events  *event.Service
-	outbox  *RedisOutbox
-	drainer *OutboxDrainer
-	worker  *OutboxWorker
-	runner  *pipeline.Runner
-	notify  *notify.Service
-	master  []byte
-	cancel  context.CancelFunc
-	connRun *connector.Runner
+	cfg      config.Config
+	fiber    *fiber.App
+	rdb      *redis.Client
+	store    *store.Store
+	events   *event.Service
+	outbox   *RedisOutbox
+	drainer  *OutboxDrainer
+	worker   *OutboxWorker
+	runner   *pipeline.Runner
+	notify   *notify.Service
+	master   []byte
+	cancel   context.CancelFunc
+	connRun  *connector.Runner
+	bg       sync.WaitGroup
+	pprofSrv *http.Server
 }
 
 // New constructs the application.
 func New(cfg config.Config) (*App, error) {
-	st, err := store.Open(context.Background(), cfg.Postgres.DSN)
+	st, err := store.Open(context.Background(), cfg.Postgres.DSN, store.Pool{
+		MaxOpen:     cfg.Postgres.MaxOpenConns,
+		MaxIdle:     cfg.Postgres.MaxIdleConns,
+		MaxLifetime: cfg.Postgres.ConnMaxLifetimeDuration(),
+	})
 	if err != nil {
 		return nil, fmt.Errorf("store: %w", err)
 	}
+	st.SetCleanup(cfg.Retention.CleanupBatch, cfg.Retention.CleanupSleepDuration())
 	pollers, catalogEntries, err := buildConnectors(cfg)
 	if err != nil {
 		_ = st.Close()
@@ -62,12 +73,18 @@ func New(cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("redis: %w", err)
 	}
 
-	outbox, err := NewRedisOutbox(rdb, int64(cfg.Retention.PipelineDLQMaxLen), cfg.Retention.PipelineDLQTTLDuration())
+	redisOpts := &redis.Options{
+		Addr:     cfg.Redis.Addr,
+		Password: cfg.Redis.Password,
+		DB:       cfg.Redis.DB,
+	}
+	outbox, err := NewRedisOutbox(rdb, int64(cfg.Retention.PipelineDLQMaxLen), cfg.Retention.PipelineDLQTTLDuration(), redisOpts)
 	if err != nil {
 		_ = st.Close()
 		_ = rdb.Close()
 		return nil, fmt.Errorf("outbox: %w", err)
 	}
+	outbox = outbox.WithStreamMaxLen(int64(cfg.Retention.StreamMaxLen))
 	// Transactional PG outbox is the write-path durability; Redis publish is drained asynchronously.
 	// Webhook types are always registered so hook ingest stays in the
 	// catalog even when the matching poller is disabled. Enabled
@@ -101,12 +118,18 @@ func New(cfg config.Config) (*App, error) {
 		}
 		return out, nil
 	}).WithGovernance(st, st)
-	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration()).WithCatalog(catalog).WithCooldown(st).WithRetry(pipeline.RetryConfig{
+	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration()).WithHTTPMaxBody(cfg.Action.HTTPMaxBodyOrDefault()).WithCatalog(catalog).WithCooldown(st).WithRetry(pipeline.RetryConfig{
 		Enabled:  cfg.Pipelines.Retry.EnabledOrDefault(),
 		Attempts: cfg.Pipelines.Retry.Attempts,
 		Interval: cfg.Pipelines.Retry.IntervalDuration(),
 	})
-	worker, err := NewOutboxWorker(rdb, ev, runner, outbox)
+	worker, err := NewOutboxWorker(rdb, ev, runner, outbox, OutboxWorkerConfig{
+		Workers:       cfg.Pipelines.Workers,
+		RunTimeout:    cfg.Pipelines.RunTimeoutDuration(),
+		MaxDeliveries: cfg.Pipelines.MaxDeliveries,
+		ClaimIdle:     cfg.Pipelines.ClaimIdleDuration(),
+		RedisOptions: redisOpts,
+	})
 	if err != nil {
 		_ = outbox.Close()
 		_ = st.Close()
@@ -132,6 +155,7 @@ func New(cfg config.Config) (*App, error) {
 		master:  master,
 		connRun: connector.NewRunner(st, ev, pollers...),
 	}
+	ev.SetAfterWrite(a.drainer.Wake)
 	a.fiber = fiber.New(fiber.Config{
 		AppName:      "lynx",
 		BodyLimit:    int(cfg.Ingest.MaxBodyBytes),
@@ -149,21 +173,47 @@ func New(cfg config.Config) (*App, error) {
 func (a *App) Listen() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
-	go func() {
-		if err := a.drainer.Run(ctx); err != nil && ctx.Err() == nil {
-			flog.Module("outbox").Error().Err(err).Msg("outbox drainer")
-		}
-	}()
-	go func() {
-		if err := a.worker.Run(ctx); err != nil && ctx.Err() == nil {
-			flog.Module("outbox").Error().Err(err).Msg("outbox worker")
-		}
-	}()
-	go a.connRun.Run(ctx)
-	go a.retentionLoop(ctx)
-	go a.notifyFlushLoop(ctx)
+	a.startBackground(ctx, "outbox drainer", func() error { return a.drainer.Run(ctx) })
+	a.startBackground(ctx, "outbox worker", func() error { return a.worker.Run(ctx) })
+	a.startBackground(ctx, "connectors", func() error {
+		a.connRun.Run(ctx)
+		return nil
+	})
+	a.startBackground(ctx, "retention", func() error {
+		a.retentionLoop(ctx)
+		return nil
+	})
+	a.startBackground(ctx, "notify flush", func() error {
+		a.notifyFlushLoop(ctx)
+		return nil
+	})
+	a.startPprof()
 	flog.Module("server").Info().Msgf("lynx listening on %s (LAN; do not expose to the public Internet without a TLS reverse proxy)", a.cfg.Listen)
 	return a.fiber.Listen(a.cfg.Listen)
+}
+
+func (a *App) startBackground(ctx context.Context, name string, fn func() error) {
+	a.bg.Add(1)
+	go func() {
+		defer a.bg.Done()
+		if err := fn(); err != nil && ctx.Err() == nil {
+			flog.Module("server").Error().Err(err).Str("task", name).Msg("background task")
+		}
+	}()
+}
+
+func (a *App) startPprof() {
+	addr := strings.TrimSpace(a.cfg.Pprof.Listen)
+	if addr == "" {
+		return
+	}
+	a.pprofSrv = &http.Server{Addr: addr, Handler: http.DefaultServeMux}
+	go func() {
+		flog.Module("server").Info().Str("listen", addr).Msg("pprof endpoint enabled")
+		if err := a.pprofSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			flog.Module("server").Error().Err(err).Msg("pprof server")
+		}
+	}()
 }
 
 // PollConnectors runs one poll cycle of every enabled connector.
@@ -174,12 +224,65 @@ func (a *App) PollConnectors(ctx context.Context) error {
 	return a.connRun.PollAll(ctx)
 }
 
-// Shutdown stops background work and closes resources.
-func (a *App) Shutdown() {
+// Shutdown stops HTTP and schedulers first, waits for in-flight work, then
+// closes Redis and PostgreSQL. timeout bounds the wait if ctx is nil.
+func (a *App) Shutdown(ctx context.Context) {
 	flog.Module("server").Info().Msg("lynx shutting down")
+	timeout := a.cfg.Pipelines.ShutdownTimeoutDuration()
+	if timeout <= 0 {
+		timeout = 20 * time.Second
+	}
+	if ctx == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+	}
+
+	httpTimeout := timeout
+	if deadline, ok := ctx.Deadline(); ok {
+		if remain := time.Until(deadline); remain > 0 && remain < httpTimeout {
+			httpTimeout = remain
+		}
+	}
+	if err := a.fiber.ShutdownWithTimeout(httpTimeout); err != nil {
+		flog.Module("server").Error().Err(err).Msg("shutdown http server")
+	}
+	if a.pprofSrv != nil {
+		_ = a.pprofSrv.Shutdown(ctx)
+	}
 	if a.cancel != nil {
 		a.cancel()
 	}
+	waitCtx, waitCancel := context.WithTimeout(ctx, timeout)
+	defer waitCancel()
+	a.waitInflight(waitCtx)
+	a.closeDeps()
+}
+
+func (a *App) waitInflight(ctx context.Context) {
+	if a.worker != nil {
+		if err := a.worker.Wait(ctx); err != nil {
+			flog.Module("server").Warn().Err(err).Msg("wait outbox worker")
+		}
+	}
+	if a.drainer != nil {
+		if err := a.drainer.Wait(ctx); err != nil {
+			flog.Module("server").Warn().Err(err).Msg("wait outbox drainer")
+		}
+	}
+	done := make(chan struct{})
+	go func() {
+		a.bg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		flog.Module("server").Warn().Msg("background tasks did not exit before shutdown timeout")
+	}
+}
+
+func (a *App) closeDeps() {
 	if a.worker != nil {
 		if err := a.worker.Close(); err != nil {
 			flog.Module("server").Error().Err(err).Msg("close outbox worker")
@@ -190,14 +293,13 @@ func (a *App) Shutdown() {
 			flog.Module("server").Error().Err(err).Msg("close outbox")
 		}
 	}
-	if err := a.fiber.Shutdown(); err != nil {
-		flog.Module("server").Error().Err(err).Msg("shutdown http server")
-	}
 	if err := a.store.Close(); err != nil {
 		flog.Module("server").Error().Err(err).Msg("close store")
 	}
-	if err := a.rdb.Close(); err != nil {
-		flog.Module("server").Error().Err(err).Msg("close redis")
+	if a.rdb != nil {
+		if err := a.rdb.Close(); err != nil {
+			flog.Module("server").Error().Err(err).Msg("close redis")
+		}
 	}
 }
 
@@ -225,27 +327,28 @@ func (a *App) retentionLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			now := time.Now().UTC()
-			cutoff := now.AddDate(0, 0, -a.cfg.Retention.EventDays)
-			n, err := a.store.DeleteEventsOlderThan(ctx, cutoff)
-			if err != nil {
-				flog.Module("server").Error().Err(err).Msg("retention")
-				continue
-			}
-			if n > 0 {
-				flog.Module("server").Info().Msgf("retention: deleted %d events older than %s", n, cutoff.Format(time.RFC3339))
-			}
-			auditCutoff := now.AddDate(0, 0, -a.cfg.Retention.AuditDays)
-			if an, aerr := a.store.DeleteAuditEventsOlderThan(ctx, auditCutoff); aerr != nil {
-				flog.Module("server").Error().Err(aerr).Msg("audit retention")
-			} else if an > 0 {
-				flog.Module("server").Info().Msgf("retention: deleted %d audit events older than %s", an, auditCutoff.Format(time.RFC3339))
-			}
+			runRetention(ctx, "events", now.AddDate(0, 0, -a.cfg.Retention.EventDays), a.store.DeleteEventsOlderThan)
+			runRetention(ctx, "raw events", now.AddDate(0, 0, -a.cfg.Retention.RawEventDays), a.store.DeleteRawEventsOlderThan)
+			runRetention(ctx, "pipeline runs", now.AddDate(0, 0, -a.cfg.Retention.PipelineRunDays), a.store.DeletePipelineRunsOlderThan)
+			runRetention(ctx, "published outbox", now.AddDate(0, 0, -a.cfg.Retention.OutboxDays), a.store.DeletePublishedOutboxOlderThan)
+			runRetention(ctx, "audit events", now.AddDate(0, 0, -a.cfg.Retention.AuditDays), a.store.DeleteAuditEventsOlderThan)
 			if kn, kerr := a.store.DeleteExpiredIdempotency(ctx, now); kerr != nil {
 				flog.Module("server").Error().Err(kerr).Msg("idempotency retention")
 			} else if kn > 0 {
 				flog.Module("server").Info().Int64("n", kn).Msg("retention: deleted expired ingest idempotency keys")
 			}
 		}
+	}
+}
+
+func runRetention(ctx context.Context, name string, cutoff time.Time, fn func(context.Context, time.Time) (int64, error)) {
+	n, err := fn(ctx, cutoff)
+	if err != nil {
+		flog.Module("server").Error().Err(err).Str("table", name).Msg("retention")
+		return
+	}
+	if n > 0 {
+		flog.Module("server").Info().Msgf("retention: deleted %d %s older than %s", n, name, cutoff.Format(time.RFC3339))
 	}
 }
 

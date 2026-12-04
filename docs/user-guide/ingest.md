@@ -91,6 +91,10 @@ ingest with the same source and external_id does not write a second
 RawEvent. `type` should follow
 [`<source>.<entity>.<event>`](../architecture/naming.md). Batch size and
 body limits come from the `ingest:` section in `lynx.yaml`.
+Validation errors return HTTP 400. If PostgreSQL is unavailable or times
+out, ingest and inbound hooks return HTTP 503 with `Retry-After: 5` so
+exporter CLIs can buffer and back off. A Redis blip does not fail the
+ingest write: the outbox is drained after the transaction commits.
 
 ### Idempotency-Key
 

@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"fmt"
 	"net/http"
+	"runtime"
 	"strings"
 	"sync/atomic"
 
@@ -83,7 +84,21 @@ func (a *App) collectMetrics(c fiber.Ctx) (string, error) {
 			}
 		}
 	}
+	writeRuntimeMetrics(&b)
 	return b.String(), nil
+}
+
+func writeRuntimeMetrics(b *strings.Builder) {
+	var ms runtime.MemStats
+	runtime.ReadMemStats(&ms)
+	writePromHelp(b, "go_goroutines", "gauge", "Number of goroutines that currently exist")
+	appendMetric(b, fmt.Sprintf("go_goroutines %d\n", runtime.NumGoroutine()))
+	writePromHelp(b, "go_memstats_alloc_bytes", "gauge", "Number of bytes allocated and still in use")
+	appendMetric(b, fmt.Sprintf("go_memstats_alloc_bytes %d\n", ms.Alloc))
+	writePromHelp(b, "go_memstats_sys_bytes", "gauge", "Number of bytes obtained from the system")
+	appendMetric(b, fmt.Sprintf("go_memstats_sys_bytes %d\n", ms.Sys))
+	writePromHelp(b, "go_memstats_heap_inuse_bytes", "gauge", "Number of bytes in in-use spans")
+	appendMetric(b, fmt.Sprintf("go_memstats_heap_inuse_bytes %d\n", ms.HeapInuse))
 }
 
 func writePromHelp(b *strings.Builder, name, typ, help string) {

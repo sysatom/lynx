@@ -84,13 +84,16 @@ the Redis stream `lynx.raw_events` is unreachable, and is what the
 container health check uses. Both probes are unauthenticated.
 
 `GET /metrics` exposes Prometheus text (ingest counters, outbox depth,
-pipeline DLQ depth, and per-connector consecutive failures). It does
-not use the panel session cookie. The endpoint is enabled by default
-and is unauthenticated on the process listen address unless you set
-`metrics.token` in `lynx.yaml` (then send `Authorization: Bearer`).
+pipeline DLQ depth, per-connector consecutive failures, and Go runtime
+gauges such as `go_goroutines` and `go_memstats_heap_inuse_bytes`). It
+does not use the panel session cookie. The endpoint is enabled by
+default and is unauthenticated on the process listen address unless you
+set `metrics.token` in `lynx.yaml` (then send `Authorization: Bearer`).
 Set `metrics.enabled: false` to unbind it. Keep Lynx on a trusted LAN
 or behind a reverse-proxy allowlist; do not expose `/metrics` to the
-public Internet without a token and TLS.
+public Internet without a token and TLS. See
+[Operations](./operations.md) for retention, stream trim, pool caps,
+GOMEMLIMIT, and optional pprof (`pprof.listen`).
 
 The Light / Dark control in the top bar (and in the corner of the
 sign-in and setup pages) switches the panel theme immediately. Lynx

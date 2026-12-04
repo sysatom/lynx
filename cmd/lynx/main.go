@@ -87,9 +87,9 @@ func serve(lc fx.Lifecycle, app *server.App, shutdowner fx.Shutdowner, cfg confi
 			}()
 			return nil
 		},
-		OnStop: func(context.Context) error {
+		OnStop: func(ctx context.Context) error {
 			stopping.Store(true)
-			app.Shutdown()
+			app.Shutdown(ctx)
 			return nil
 		},
 	})
