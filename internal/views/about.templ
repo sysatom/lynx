@@ -3,7 +3,7 @@ package views
 // AboutPage is a short factual page about this Lynx instance. version is
 // the running build version reported by pkg/version.
 templ AboutPage(csrfToken string, version string) {
-	@Layout("About", csrfToken, true, "about") {
+	@Layout("About", csrfToken, true, "") {
 		@PageHeader("About", "Lynx is an event hub for homelab and LAN use.")
 		<div class="card about-card">
 			<div class="card-body">

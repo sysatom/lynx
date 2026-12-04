@@ -341,6 +341,45 @@ async function lynxSetup(event) {
   return false;
 }
 
+// lynxGoBack returns to the real previous page when it is a same-origin
+// page in this tab's history; otherwise it follows the link's href, which
+// stays the no-JS and direct-open fallback.
+function lynxGoBack(event) {
+  if (
+    event &&
+    (event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      (typeof event.button === 'number' && event.button !== 0))
+  ) {
+    return true;
+  }
+  if (event) {
+    event.preventDefault();
+  }
+  const fallback =
+    event && event.currentTarget && event.currentTarget.href
+      ? event.currentTarget.href
+      : '/app/';
+  if (window.history.length > 1 && document.referrer) {
+    try {
+      const referrer = new URL(document.referrer);
+      if (
+        referrer.origin === window.location.origin &&
+        referrer.href !== window.location.href
+      ) {
+        window.history.back();
+        return false;
+      }
+    } catch {
+      // Invalid referrer: use the link fallback below.
+    }
+  }
+  window.location.href = fallback;
+  return false;
+}
+
 async function lynxLogout() {
   try {
     await fetch('/api/v1/logout', {
@@ -686,6 +725,7 @@ if (document.readyState === 'loading') {
 // Inline on* handlers in the templ templates resolve these through window;
 // they have no caller inside this file.
 Object.assign(window, {
+  lynxGoBack,
   lynxLogin,
   lynxLogout,
   lynxSetup,

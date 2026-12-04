@@ -398,6 +398,7 @@ templ HealthPage(d HealthPageData) {
 // AuthPage renders the Tokens page for managing ingest API tokens.
 templ AuthPage(d AuthPageData) {
 	@Layout("Tokens", d.CSRFToken, true, "apps") {
+		<p class="back-link"><a href="/app/apps">&larr; Back to Apps</a></p>
 		<div class="page-header-row">
 			@PageHeader("Tokens", "Manage ingest API tokens for exporters and agents.")
 			<button class="btn btn-primary" type="button" onclick="lynxOpenCreateToken()">New token</button>

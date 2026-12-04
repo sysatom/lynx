@@ -91,8 +91,10 @@ func TestLayout_UsesLocalAssetsOnlyAndMarksCurrentNav(t *testing.T) {
 	require.Contains(t, html, `href="/app/apps">Apps</a>`)
 	require.NotContains(t, html, `href="/app/auth">Tokens</a>`)
 	require.NotContains(t, html, `href="/app/oauth">OAuth</a>`)
-	require.Contains(t, html, `href="/app/about"`)
-	require.Contains(t, html, "About")
+	require.NotContains(t, html, `class="nav-link" href="/app/about"`)
+	require.NotContains(t, html, `class="nav-link is-active" aria-current="page" href="/app/about"`)
+	// About stays reachable from the footer, not the primary nav.
+	require.Contains(t, html, `<a href="/app/about">About</a>`)
 }
 
 func TestLayout_RendersThemeToggleOnAnonymousAndAuthenticatedPages(t *testing.T) {
@@ -591,6 +593,8 @@ func TestPipelineEditorPage_RendersTriggerStepsAndCodeView(t *testing.T) {
 	require.Contains(t, html, `id="pipeline-trigger-severity"`)
 	require.Contains(t, html, `value="docker.health"`)
 	require.Contains(t, html, `id="pipeline-enabled"`)
+	require.Contains(t, html, `href="/app/pipelines" onclick="return lynxGoBack(event)"`)
+	require.Contains(t, html, "Back to pipelines")
 	require.Contains(t, html, "notify-me")
 	require.Contains(t, html, "call-hook")
 	require.Contains(t, html, `id="pipeline-code"`)
@@ -643,6 +647,7 @@ func TestPipelineRunsPage_RendersSummaryAndRunError(t *testing.T) {
 	})
 	require.NoError(t, page.Render(context.Background(), &buf))
 	html := buf.String()
+	require.Contains(t, html, `href="/app/pipelines" onclick="return lynxGoBack(event)"`)
 	require.Contains(t, html, "Run history")
 	require.Contains(t, html, "Total runs")
 	require.Contains(t, html, "step notify-me: boom")
@@ -826,6 +831,7 @@ func TestAuthPage_ShowsCreateControlsWhenEmpty(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, `<title>Tokens · Lynx</title>`)
 	require.Contains(t, html, `<h1>Tokens</h1>`)
+	require.Contains(t, html, `href="/app/apps">&larr; Back to Apps</a>`)
 	require.Contains(t, html, "Manage ingest API tokens for exporters and agents.")
 	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/apps">Apps</a>`)
 	require.Contains(t, html, "No API tokens yet")
@@ -926,7 +932,7 @@ func TestPipelineDLQPage_ShowsEmptyState(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, "No dead letters")
 	require.Contains(t, html, "lynx.pipeline_dlq")
-	require.Contains(t, html, `href="/app/pipelines"`)
+	require.Contains(t, html, `href="/app/pipelines" onclick="return lynxGoBack(event)"`)
 	require.Contains(t, html, "no message-count cap")
 }
 
@@ -1032,12 +1038,13 @@ func TestEventURL(t *testing.T) {
 	require.Equal(t, "/app/pipelines/disk-full/runs", PipelineRunsPageURL("disk-full", ""))
 }
 
-func TestAboutPage_RendersFactualCopyAndNav(t *testing.T) {
+func TestAboutPage_RendersFactualCopyWithoutNavLink(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, AboutPage("csrf-token", "v1.2.3").Render(context.Background(), &buf))
 	html := buf.String()
-	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/about"`)
-	require.Contains(t, html, `href="/app/about">About</a>`)
+	require.NotContains(t, html, `class="nav-link is-active" aria-current="page" href="/app/about"`)
+	require.NotContains(t, html, `class="nav-link" href="/app/about"`)
+	require.Contains(t, html, `<a href="/app/about">About</a>`)
 	require.Contains(t, html, "Lynx is an event hub for homelab and LAN use.")
 	require.Contains(t, html, "RawEvents")
 	require.Contains(t, html, "v1.2.3")

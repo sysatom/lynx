@@ -1506,7 +1506,7 @@ func PipelineEditorPage(d PipelineEditorData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 131, "<p class=\"back-link\"><a href=\"/app/pipelines\">&larr; Back to pipelines</a></p><div id=\"pipeline-editor\" data-pipeline-name=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 131, "<p class=\"back-link\"><a href=\"/app/pipelines\" onclick=\"return lynxGoBack(event)\">&larr; Back to pipelines</a></p><div id=\"pipeline-editor\" data-pipeline-name=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -2278,14 +2278,14 @@ func PipelineRunsPage(d PipelineRunsPageData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 197, "<p class=\"back-link\"><a href=\"/app/pipelines\">&larr; Back to pipelines</a> · <a href=\"")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 197, "<p class=\"back-link\"><a href=\"/app/pipelines\" onclick=\"return lynxGoBack(event)\">&larr; Back to pipelines</a> · <a href=\"")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var113 string
 			templ_7745c5c3_Var113, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.URL(PipelineEditorURL(d.Name))).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/pipelines.templ`, Line: 604, Col: 126}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/pipelines.templ`, Line: 604, Col: 161}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var113)
 			if templ_7745c5c3_Err != nil {
@@ -2298,7 +2298,7 @@ func PipelineRunsPage(d PipelineRunsPageData) templ.Component {
 			var templ_7745c5c3_Var114 string
 			templ_7745c5c3_Var114, templ_7745c5c3_Err = templ.JoinStringErrs(d.Name)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/pipelines.templ`, Line: 604, Col: 137}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/pipelines.templ`, Line: 604, Col: 172}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var114))
 			if templ_7745c5c3_Err != nil {
@@ -2777,7 +2777,7 @@ func PipelineDLQPage(d PipelineDLQPageData) templ.Component {
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 240, "<div class=\"page-header-row\"><div><p class=\"back-link\"><a href=\"/app/pipelines\">&larr; Back to pipelines</a></p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 240, "<div class=\"page-header-row\"><div><p class=\"back-link\"><a href=\"/app/pipelines\" onclick=\"return lynxGoBack(event)\">&larr; Back to pipelines</a></p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

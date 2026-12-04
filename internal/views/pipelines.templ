@@ -378,7 +378,7 @@ templ PipelineStopFields(s PipelineStepView) {
 // points, a JSON code view, and import/export of the definition JSON.
 templ PipelineEditorPage(d PipelineEditorData) {
 	@Layout("Pipeline "+d.Name, d.CSRFToken, true, "pipelines") {
-		<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a></p>
+		<p class="back-link"><a href="/app/pipelines" onclick="return lynxGoBack(event)">&larr; Back to pipelines</a></p>
 		<div id="pipeline-editor" data-pipeline-name={ d.Name }>
 			<div class="editor-header">
 				<h1>{ d.Name }</h1>
@@ -601,7 +601,7 @@ templ PipelineRunsLoadMore(nextURL string, hasMore bool, oob bool) {
 // summary counters plus recorded runs with their error detail.
 templ PipelineRunsPage(d PipelineRunsPageData) {
 	@Layout("Runs · "+d.Name, d.CSRFToken, true, "pipelines") {
-		<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a> · <a href={ templ.URL(PipelineEditorURL(d.Name)) }>{ d.Name }</a></p>
+		<p class="back-link"><a href="/app/pipelines" onclick="return lynxGoBack(event)">&larr; Back to pipelines</a> · <a href={ templ.URL(PipelineEditorURL(d.Name)) }>{ d.Name }</a></p>
 		@PageHeader("Run history", d.Name)
 		<form class="card events-filter" method="get" action={ templ.URL(PipelineRunsURL(d.Name)) }>
 			<div class="events-filter-grid pipeline-runs-filter">
@@ -756,7 +756,7 @@ templ PipelineDLQPage(d PipelineDLQPageData) {
 	@Layout("Dead letters", d.CSRFToken, true, "pipelines") {
 		<div class="page-header-row">
 			<div>
-				<p class="back-link"><a href="/app/pipelines">&larr; Back to pipelines</a></p>
+				<p class="back-link"><a href="/app/pipelines" onclick="return lynxGoBack(event)">&larr; Back to pipelines</a></p>
 				@PageHeader("Dead letters", "Failed pipeline runs published to the Redis stream lynx.pipeline_dlq. Retry runs the named pipeline against the stored RawEvent. A successful retry removes the message; a failed retry replaces it with the new error.")
 				<p class="muted">{ PipelineDLQRetentionLabel(d.MaxLen, d.TTL) }</p>
 			</div>
