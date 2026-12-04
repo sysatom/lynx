@@ -108,6 +108,14 @@ function lynxCopyField(id, btn) {
   lynxCopyText(document.getElementById(id).value, btn);
 }
 
+function lynxCopyAuditID(btn) {
+  const text = btn.getAttribute('data-copy') || '';
+  if (!text) {
+    return;
+  }
+  lynxCopyText(text, btn);
+}
+
 function lynxCopyOtpauth(btn) {
   if (lynxSetupResult && lynxSetupResult.otpauth_url) {
     lynxCopyText(lynxSetupResult.otpauth_url, btn);
@@ -811,6 +819,30 @@ function lynxFormatParts(date, withSeconds) {
   return value;
 }
 
+function lynxFormatInstantClock(iso) {
+  if (!iso) {
+    return '';
+  }
+  const date = iso instanceof Date ? iso : new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const value = lynxFormatParts(date, true);
+  return (
+    value('year') +
+    '-' +
+    value('month') +
+    '-' +
+    value('day') +
+    ' ' +
+    value('hour') +
+    ':' +
+    value('minute') +
+    ':' +
+    value('second')
+  );
+}
+
 function lynxFormatInstantMinutes(iso) {
   if (!iso) {
     return '';
@@ -897,6 +929,8 @@ function lynxFormatLocalTimes(scope) {
       }
     } else if (kind === 'minutes') {
       text = lynxFormatInstantMinutes(iso);
+    } else if (kind === 'clock') {
+      text = lynxFormatInstantClock(iso);
     } else if (kind === 'md') {
       text = lynxFormatMonthDay(iso);
     } else if (kind === 'mdhm') {
@@ -1032,4 +1066,5 @@ Object.assign(window, {
   lynxSaveToken,
   lynxRevokeToken,
   lynxUnlinkGitHub,
+  lynxCopyAuditID,
 });

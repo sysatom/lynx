@@ -35,6 +35,13 @@ func FormatDateTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02 15:04:05 UTC")
 }
 
+// FormatDateTimeClock formats a timestamp with seconds and no zone
+// suffix. The browser rewrites it to the local timezone; the zone
+// belongs in the column header instead.
+func FormatDateTimeClock(t time.Time) string {
+	return t.UTC().Format("2006-01-02 15:04:05")
+}
+
 // FormatDateTimeMinutes formats a timestamp as YYYY-MM-DD HH:mm in UTC.
 // The browser rewrites visible values to the local timezone and omits
 // the zone label; the zone belongs in the column header instead.

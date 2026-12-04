@@ -15,6 +15,12 @@ templ LocalDateTime(t time.Time) {
 	<time datetime={ FormatDateTimeAttr(t) } data-local="datetime">{ FormatDateTime(t) }</time>
 }
 
+// LocalDateTimeClock renders a timestamp with seconds and no zone label.
+// The column header should carry the zone via data-local-offset.
+templ LocalDateTimeClock(t time.Time) {
+	<time datetime={ FormatDateTimeAttr(t) } data-local="clock">{ FormatDateTimeClock(t) }</time>
+}
+
 // OptionalLocalOccurred renders empty when t is nil, otherwise a
 // list-precision localizable time.
 templ OptionalLocalOccurred(t *time.Time, empty string) {

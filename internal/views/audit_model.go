@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // AuditPageData is the Audit log page model.
@@ -69,12 +71,9 @@ func AuditResults() []string {
 	return []string{"success", "failure"}
 }
 
-// TargetLabel is a compact type/name or type/id for the table.
+// TargetLabel is a compact type/name or type/id for tests and plain-text use.
 func (r AuditRow) TargetLabel() string {
-	name := r.TargetName
-	if name == "" {
-		name = r.TargetID
-	}
+	name := r.TargetRef()
 	if r.TargetType == "" {
 		return name
 	}
@@ -82,6 +81,34 @@ func (r AuditRow) TargetLabel() string {
 		return r.TargetType
 	}
 	return r.TargetType + " " + name
+}
+
+// TargetRef is the specific target name, or the id when the name is empty.
+func (r AuditRow) TargetRef() string {
+	if r.TargetName != "" {
+		return r.TargetName
+	}
+	return r.TargetID
+}
+
+// AuditResultLabel is the table-facing result, with a leading capital.
+func AuditResultLabel(result string) string {
+	switch strings.ToLower(strings.TrimSpace(result)) {
+	case "failure":
+		return "Failure"
+	default:
+		return "Success"
+	}
+}
+
+// ShortUUID returns a compact form like "6d354a25…58fe" for a canonical
+// 36-character UUID. Other values are returned unchanged with ok=false.
+func ShortUUID(id string) (string, bool) {
+	id = strings.TrimSpace(id)
+	if _, err := uuid.Parse(id); err != nil || len(id) != 36 {
+		return id, false
+	}
+	return id[:8] + "…" + id[len(id)-4:], true
 }
 
 // ContextLabel is a short, non-secret summary of context.
