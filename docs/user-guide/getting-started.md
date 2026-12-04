@@ -64,7 +64,7 @@ and issues a bootstrap ingest token. Save all of those before you leave
 the page; the plaintext token is shown only once.
 
 Then sign in at `/app/login` with the password and a TOTP (or recovery)
-code. You can issue more ingest tokens later on the Auth page; see
+code. You can issue more ingest tokens later on the Tokens page; see
 [Ingest and tokens](./ingest.md).
 
 If TOTP and recovery codes are lost, follow
@@ -73,7 +73,7 @@ If TOTP and recovery codes are lost, follow
 ## The panel
 
 After sign-in the top navigation is Events, Stats, Pipelines,
-Notifications, Health, Auth, OAuth, and About. The footer also links
+Notifications, Health, Tokens, OAuth, and About. The footer also links
 to About. Health shows outbox and store counters. `/healthz` and
 `/readyz` are unauthenticated JSON probes; the container health check
 uses `/readyz`.

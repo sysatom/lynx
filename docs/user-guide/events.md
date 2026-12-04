@@ -21,7 +21,7 @@ itself. Stats By type, By source, and the Type and Source cells in the
 details table link to the Events list with that filter applied.
 
 An empty Events list explains the next step: create an ingest token on
-Auth and POST to `/api/v1/ingest/events`, or enable a connector in
+the Tokens page and POST to `/api/v1/ingest/events`, or enable a connector in
 `lynx.yaml`.
 
 Use the page filters to narrow by search text, type, source, severity, or
@@ -49,7 +49,7 @@ row (or on the event detail page) opens the Events list filtered to
 that type, keeping any other active filters.
 
 Timestamps in the panel (the Events When column, event detail, Runs,
-notifications, Health, Auth, and Stats) are shown in the browser's
+notifications, Health, Tokens, and Stats) are shown in the browser's
 timezone. Values are stored in UTC.
 
 The panel's default time window is `panel.default_days` in `lynx.yaml`

@@ -88,6 +88,7 @@ func TestLayout_UsesLocalAssetsOnlyAndMarksCurrentNav(t *testing.T) {
 	require.NotContains(t, html, "cdn.jsdelivr.net")
 	require.NotContains(t, html, "cdn.tailwindcss.com")
 	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/events"`)
+	require.Contains(t, html, `href="/app/auth">Tokens</a>`)
 	require.Contains(t, html, `href="/app/about"`)
 	require.Contains(t, html, "About")
 }
@@ -139,7 +140,7 @@ func TestEventsPage_ShowsEmptyStateWhenNoEvents(t *testing.T) {
 	require.NoError(t, EventsPage(EventsPageData{}).Render(context.Background(), &buf))
 	html := buf.String()
 	require.Contains(t, html, "No events yet")
-	require.Contains(t, html, "Create an ingest token on Auth")
+	require.Contains(t, html, "Create an ingest token on the Tokens page")
 	require.Contains(t, html, "/api/v1/ingest/events")
 	require.Contains(t, html, "lynx.yaml")
 	require.NotContains(t, html, `id="events-tbody"`)
@@ -502,7 +503,7 @@ func TestStatsPage_ShowsEmptyStateWithoutCharts(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, "No stats yet")
 	require.Contains(t, html, "Stats are built from Events")
-	require.Contains(t, html, "Auth token")
+	require.Contains(t, html, "token from the Tokens page")
 	require.NotContains(t, html, `class="chart-bars"`)
 	require.NotContains(t, html, "Total events")
 }
@@ -750,6 +751,10 @@ func TestAuthPage_ShowsCreateControlsWhenEmpty(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, AuthPage(AuthPageData{CSRFToken: "csrf-token"}).Render(context.Background(), &buf))
 	html := buf.String()
+	require.Contains(t, html, `<title>Tokens · Lynx</title>`)
+	require.Contains(t, html, `<h1>Tokens</h1>`)
+	require.Contains(t, html, "Manage ingest API tokens for exporters and agents.")
+	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/auth">Tokens</a>`)
 	require.Contains(t, html, "No API tokens yet")
 	require.Contains(t, html, `onclick="lynxOpenCreateToken()"`)
 	require.Contains(t, html, `id="create-token-dialog"`)

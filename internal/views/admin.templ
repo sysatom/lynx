@@ -9,7 +9,7 @@ templ StatsPage(d StatsPageData) {
 	@Layout("Stats", d.CSRFToken, true, "stats") {
 		@PageHeader("Stats", "Event volume by time, type, source, and severity.")
 		if len(d.Rows) == 0 {
-			@EmptyState("No stats yet", "Stats are built from Events. Ingest events first with an Auth token or a connector in lynx.yaml, and this page will fill in.")
+			@EmptyState("No stats yet", "Stats are built from Events. Ingest events first with a token from the Tokens page or a connector in lynx.yaml, and this page will fill in.")
 		} else {
 			<div class="stat-grid">
 				<div class="card stat-card">
@@ -395,11 +395,11 @@ templ HealthPage(d HealthPageData) {
 	}
 }
 
-// AuthPage renders the single-user auth summary and ingest tokens.
+// AuthPage renders the Tokens page for managing ingest API tokens.
 templ AuthPage(d AuthPageData) {
-	@Layout("Auth", d.CSRFToken, true, "auth") {
+	@Layout("Tokens", d.CSRFToken, true, "auth") {
 		<div class="page-header-row">
-			@PageHeader("Auth", "Single user · TOTP required · ingest API tokens.")
+			@PageHeader("Tokens", "Manage ingest API tokens for exporters and agents.")
 			<button class="btn btn-primary" type="button" onclick="lynxOpenCreateToken()">New token</button>
 		</div>
 		if len(d.Tokens) == 0 {

@@ -5,7 +5,7 @@ session is separate; exporters and agents use ingest API tokens.
 
 ## Issue and revoke tokens
 
-After setup, open **Auth** to list tokens, create a named token, and
+After setup, open **Tokens** to list tokens, create a named token, and
 revoke one. The plaintext secret is shown only at creation; copy it then.
 A revoked token immediately stops working for ingest and MCP.
 
