@@ -21,8 +21,9 @@ workflow (`flowbot` `.github/workflows/docker.yml`):
   extra registry secret).
 - After push, pull the semver tag (the `v` prefix stripped) and smoke
   test the binary, `public/` assets, `wget`, `lynx --help`, and
-  `lynx --version` (must contain the pushed tag; see
-  `2026-12-04-version-stamp-and-race-ci.md`).
+  `lynx --version` (build identity is stamped via `git describe` /
+  `date` in the Dockerfile; see
+  `2026-12-04-version-align-flowbot.md`).
 
 QEMU and Buildx are set up as in flowbot, without an explicit
 `platforms` list, so the published image is the runner's linux/amd64.

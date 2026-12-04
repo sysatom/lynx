@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/sysatom/lynx/pkg/version"
+	"github.com/sysatom/lynx/version"
 )
 
 func TestRootCmd_ReportsVersion(t *testing.T) {
-	original := version.Version
-	version.Version = "v9.9.9"
-	defer func() { version.Version = original }()
+	original := version.Buildtags
+	version.Buildtags = "v9.9.9"
+	defer func() { version.Buildtags = original }()
 
 	cmd := newRootCmd()
 	cmd.SetArgs([]string{"--version"})

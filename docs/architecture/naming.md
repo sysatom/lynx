@@ -33,6 +33,7 @@ Banned package names: `types`, `utils`, `util`, `common`, `misc`, `helpers`, `sh
 - SSR: `/app/...`
 - JSON API: `/api/v1/...` (ingest: `POST /api/v1/ingest/events`)
 - Health: `/healthz`, `/readyz`
+- Version: `/version` (public build identity: `version`, `buildstamp`)
 - Static: `/static/...`
 - MCP: `/mcp`
 

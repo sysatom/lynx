@@ -4,6 +4,7 @@ func (a *App) routes() {
 	a.fiber.Get("/", a.handleRoot)
 	a.fiber.Get("/healthz", a.handleHealthz)
 	a.fiber.Get("/readyz", a.handleReadyz)
+	a.fiber.Get("/version", handleVersion)
 	a.fiber.Get("/metrics", a.handleMetrics)
 	a.fiber.Get("/static/*", a.handleStatic)
 

@@ -82,6 +82,8 @@ JSON probe (existing keys are unchanged; a `checks` map is added).
 `/readyz` is the readiness probe: it returns HTTP 503 when Postgres or
 the Redis stream `lynx.raw_events` is unreachable, and is what the
 container health check uses. Both probes are unauthenticated.
+`GET /version` is also public and returns `version` (`Buildtags`) and
+`buildstamp` for the running binary.
 
 `GET /metrics` exposes Prometheus text (ingest counters, outbox depth,
 pipeline DLQ depth, per-connector consecutive failures, and Go runtime

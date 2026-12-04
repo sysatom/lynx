@@ -25,6 +25,7 @@ import (
 	"github.com/sysatom/lynx/pkg/pipeline"
 	"github.com/sysatom/lynx/pkg/redact"
 	"github.com/sysatom/lynx/pkg/webhook"
+	"github.com/sysatom/lynx/version"
 )
 
 // App is the running server.
@@ -187,7 +188,10 @@ func (a *App) Listen() error {
 		return nil
 	})
 	a.startPprof()
-	flog.Module("server").Info().Msgf("lynx listening on %s (LAN; do not expose to the public Internet without a TLS reverse proxy)", a.cfg.Listen)
+	flog.Module("server").Info().
+		Str("version", version.Buildtags).
+		Str("buildstamp", version.Buildstamp).
+		Msgf("lynx listening on %s (LAN; do not expose to the public Internet without a TLS reverse proxy)", a.cfg.Listen)
 	return a.fiber.Listen(a.cfg.Listen)
 }
 

@@ -2,7 +2,6 @@ version: "3"
 
 vars:
   EXE: '{{if eq OS "windows"}}.exe{{end}}'
-  VERSION: '{{.VERSION | default ""}}'
 
 tasks:
   default:
@@ -13,9 +12,9 @@ tasks:
       - task: lint
 
   build:
-    desc: Build lynx server (VERSION=vX.Y.Z stamps pkg/version)
+    desc: Build lynx server
     cmds:
-      - go build -v -ldflags=-X=github.com/sysatom/lynx/pkg/version.Version={{.VERSION}} -o bin/lynx{{.EXE}} ./cmd/lynx
+      - go build -v -o bin/lynx{{.EXE}} ./cmd/lynx
 
   build:exporter:docker:
     desc: Build docker exporter

@@ -12,17 +12,11 @@ hardcoding a string on the page.
 
 ## Decision
 
-- New `pkg/version` package. `Version` is a link-time variable set
-  with `-ldflags "-X github.com/sysatom/lynx/pkg/version.Version=..."`.
-  `String()` returns the injected release version when set; otherwise
-  it falls back to `dev+<short vcs.revision>` (`-dirty` when the
-  working tree was modified) from `runtime/debug.ReadBuildInfo`, and
-  plain `dev` when no VCS stamp exists. Nothing is hardcoded in the
-  templates.
-- `deployments/Dockerfile` passes its existing `VERSION` build arg
-  (the git tag, from the Docker workflow) into the builder-stage
-  `go build`, so published images report their tag on the About page;
-  local builds report the commit they were built from.
+- Build identity lives in the root `version` package (`Buildtags` /
+  `Buildstamp`), aligned with flowbot. About shows `Buildtags`. See
+  `../process/2026-12-04-version-align-flowbot.md` for the current
+  stamp path (this note originally introduced a `pkg/version` helper
+  that that process note replaced).
 - About layout: copy now sits in `.card-body`; Version, Listen
   address, Source repository, and Operator guides form a definition
   list with hairline-separated rows (muted label column, mono chips
@@ -31,14 +25,11 @@ hardcoding a string on the page.
   `alert-warning` bar with the same triangle icon as the Health TLS
   hint. The card uses the shared `.container` width (no 40rem cap).
 - `AboutPage` takes the version as a parameter; the handler passes
-  `version.String()`. The page test now asserts the passed version is
-  rendered instead of asserting that no version appears, because
-  showing the real build version is the intended behavior.
+  `version.Buildtags`. The page test asserts the passed version is
+  rendered.
 
 ## How we know
 
-`go test ./pkg/version ./internal/views ./internal/server`,
-`go tool task lint`, `go version -m` on a plain build (shows
-`vcs.revision`, so the page renders `dev+<revision>`) and on an
-`-ldflags -X ...Version=v0.2.0` build (shows the injected release),
-plus a rendered light-theme preview of the page in a browser.
+`go test ./version ./internal/views ./internal/server`,
+`go tool task lint`, plus a rendered light-theme preview of the page
+in a browser.

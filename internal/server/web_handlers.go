@@ -11,7 +11,7 @@ import (
 	"github.com/sysatom/lynx/internal/views"
 	"github.com/sysatom/lynx/pkg/event"
 	"github.com/sysatom/lynx/pkg/flog"
-	"github.com/sysatom/lynx/pkg/version"
+	"github.com/sysatom/lynx/version"
 )
 
 const eventsPageLimit = 50
@@ -175,7 +175,7 @@ func (*App) handleHome(c fiber.Ctx) error {
 }
 
 func (a *App) handleAboutPage(c fiber.Ctx) error {
-	return a.render(c, views.AboutPage(csrfFromLocals(c), version.String()))
+	return a.render(c, views.AboutPage(csrfFromLocals(c), version.Buildtags))
 }
 
 func (a *App) handleEventsPage(c fiber.Ctx) error {
