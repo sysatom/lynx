@@ -21,9 +21,24 @@ tasks:
     cmds:
       - go build -v -o bin/lynx-exporter-docker{{.EXE}} ./cmd/exporter/docker
 
+  build:exporter:systemd:
+    desc: Build systemd unit exporter
+    cmds:
+      - go build -v -o bin/lynx-exporter-systemd{{.EXE}} ./cmd/exporter/systemd
+
+  build:exporter:nut:
+    desc: Build NUT UPS exporter
+    cmds:
+      - go build -v -o bin/lynx-exporter-nut{{.EXE}} ./cmd/exporter/nut
+
+  build:exporter:smart:
+    desc: Build SMART disk exporter
+    cmds:
+      - go build -v -o bin/lynx-exporter-smart{{.EXE}} ./cmd/exporter/smart
+
   build:all:
     desc: Build server and exporters
-    deps: [build, build:exporter:docker]
+    deps: [build, build:exporter:docker, build:exporter:systemd, build:exporter:nut, build:exporter:smart]
 
   run:
     desc: Run lynx server

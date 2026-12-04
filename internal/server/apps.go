@@ -436,9 +436,19 @@ func githubAppCard(entry appCatalogEntry, github views.GitHubConnectionData) vie
 func exporterAppCard(hb store.IngestHeartbeatInfo, now time.Time) views.AppCard {
 	name := hb.Source
 	description := "Events reported through the ingest API."
-	if hb.Source == "docker" {
+	switch hb.Source {
+	case "docker":
 		name = "Docker exporter"
 		description = "Container events from the Docker exporter CLI."
+	case "systemd":
+		name = "systemd exporter"
+		description = "Unit status from the systemd exporter CLI."
+	case "nut":
+		name = "NUT exporter"
+		description = "UPS status from the NUT (upsc) exporter CLI."
+	case "smart":
+		name = "SMART exporter"
+		description = "Disk health from the SMART exporter CLI."
 	}
 	card := views.AppCard{
 		Key:         hb.Source,

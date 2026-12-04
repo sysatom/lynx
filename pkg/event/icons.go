@@ -28,7 +28,10 @@ const (
 	IconNetAlertX    = "netalertx"
 	IconNocoDB       = "nocodb"
 	IconPrometheus   = "prometheus"
+	IconNUT          = "nut"
+	IconSMART        = "smart"
 	IconShiori       = "shiori"
+	IconSystemd      = "systemd"
 	IconTransmission = "transmission"
 	IconTrilium      = "trilium"
 	IconUptimeKuma   = "uptimekuma"
@@ -53,11 +56,14 @@ var sourceIcons = map[string]string{
 	"metube":       IconMeTube,
 	"miniflux":     IconMiniflux,
 	"n8n":          IconN8n,
+	"nut":          IconNUT,
 	"navidrome":    IconNavidrome,
 	"netalertx":    IconNetAlertX,
 	"nocodb":       IconNocoDB,
 	"prometheus":   IconPrometheus,
 	"shiori":       IconShiori,
+	"smart":        IconSMART,
+	"systemd":      IconSystemd,
 	"transmission": IconTransmission,
 	"trilium":      IconTrilium,
 	"uptimekuma":   IconUptimeKuma,

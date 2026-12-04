@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <!-- Custom battery mark for Network UPS Tools. Not an official brand logo. -->
+  <path d="M9 4h6v2h3.5A1.5 1.5 0 0 1 20 7.5v11A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H9V4zm-3 6.5h12v8H6v-8z"/>
+</svg>

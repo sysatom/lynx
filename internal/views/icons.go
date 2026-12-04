@@ -24,11 +24,14 @@ var iconBrandColors = map[string]string{
 	"transmission": "#D70008", // Simple Icons 16.39.0
 	"trilium":      "#000000", // Simple Icons 16.39.0
 	"uptimekuma":   "#5CDD8B", // Simple Icons 16.39.0
+	"nut":          "#B45309", // Amber power field; custom battery mark
 	"navidrome":    "#0084FF", // Navidrome published brand blue; custom note mark
 	"komga":        "#1976D2", // Komga site/product blue; custom book mark
 	"miniflux":     "#33995E", // Miniflux product green; custom RSS mark
 	"memos":        "#0F766E", // Memos product teal; custom note mark
+	"smart":        "#334155", // Slate disk field; custom platter mark
 	"shiori":       "#B42318", // Shiori bookmark red; custom ribbon mark
+	"systemd":      "#3D5A80", // Steel service field; custom unit mark
 	"kanboard":     "#1D4F91", // Kanboard product blue; custom board mark
 	"nocodb":       "#2491FA", // NocoDB product blue; custom grid mark
 	"wakapi":       "#2A9D8F", // Wakapi product teal; custom heartbeat mark

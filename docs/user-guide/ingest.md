@@ -247,8 +247,9 @@ Exporters are separate CLIs under `cmd/exporter/<name>`. They POST to
 ingest and do not write the database. Configure them with `LYNX_URL` and
 `LYNX_TOKEN` (optional `LYNX_LOG_LEVEL`). They also POST process
 heartbeats to `/api/v1/ingest/heartbeat` so the Apps page can show
-Connected vs Offline. Writing and running exporters, including the
-Docker events exporter, is documented in
+Connected vs Offline. Writing and running exporters, including the Docker events exporter,
+the systemd unit exporter, and the UPS/SMART pair
+(`lynx-exporter-nut` and `lynx-exporter-smart`), is documented in
 [the developer guide](../developer-guide/exporters.md).
 
 ## MCP

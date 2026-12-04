@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <!-- Custom disk-platter mark for SMART health. Not an official brand logo. -->
+  <path d="M12 3c5.5 0 10 2.9 10 6.5S17.5 16 12 16 2 13.1 2 9.5 6.5 3 12 3zm0 2C8 5 5 6.8 5 9.5S8 14 12 14s7-1.8 7-4.5S16 5 12 5zm0 2.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zM4.2 16.2c.9 2.2 4 3.8 7.8 3.8s6.9-1.6 7.8-3.8c.4.5.7 1 .7 1.6 0 2.5-3.6 4.5-8.5 4.5S3.5 20.3 3.5 17.8c0-.6.3-1.1.7-1.6z"/>
+</svg>

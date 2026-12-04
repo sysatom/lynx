@@ -31,6 +31,9 @@ visible in dark mode.
 | `trilium.svg` | `trilium` | Trilium | Simple Icons 16.39.0, CC0-1.0 |
 | `uptimekuma.svg` | `uptimekuma` | Uptime Kuma | Simple Icons 16.39.0, CC0-1.0 |
 | `event.svg` | empty / unknown (fallback) | Three-bar activity pulse | Custom for Lynx |
+| `nut.svg` | `nut` | Battery | Custom for Lynx |
+| `smart.svg` | `smart` | Disk platter | Custom for Lynx |
+| `systemd.svg` | `systemd` | Service unit | Custom for Lynx |
 | `demo.svg` | `demo` | Play triangle | Custom for Lynx |
 | `flowbot.svg` | `flowbot` | Hub with three nodes | Custom monochrome of the Flowbot mark, no gradient tile |
 | `kanboard.svg` | `kanboard` | Two-column board | Custom for Lynx |
