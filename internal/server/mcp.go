@@ -19,7 +19,7 @@ import (
 // handleMCP serves the MCP surface via the official Go SDK's Streamable
 // HTTP transport (stateless), behind the ingest-token-or-session middleware.
 // The SDK handles initialize / tools/list / tools/call JSON-RPC; Lynx only
-// registers its three tools.
+// registers its tools.
 func (a *App) handleMCP(c fiber.Ctx) error {
 	switch c.Method() {
 	case http.MethodGet, http.MethodDelete:
@@ -36,7 +36,7 @@ func (a *App) newMCPServer() *mcpsdk.Server {
 		Name:    "lynx",
 		Version: "0.1.0",
 	}, &mcpsdk.ServerOptions{
-		Instructions: "Lynx event hub. Tools list projected Events and pipelines, and re-run one named pipeline for a stored RawEvent.",
+		Instructions: "Lynx event hub. Tools list Events, pipelines, pipeline runs, and pipeline dead letters; fetch one Event with its complete RawEvent payload; and re-run one named existing pipeline. Pipeline definitions, DLQ retry or delete, tokens, and settings are not available over MCP.",
 	})
 	srv.AddTool(&mcpsdk.Tool{
 		Name:        "list_events",
@@ -49,8 +49,45 @@ func (a *App) newMCPServer() *mcpsdk.Server {
 		InputSchema: mcpEmptyInputSchema(),
 	}, a.mcpListPipelines)
 	srv.AddTool(&mcpsdk.Tool{
+		Name:        "get_event",
+		Description: "Fetch one Event and its complete RawEvent payload (not a truncated preview). Pass the Event id, or raw_event_id from a run or DLQ entry.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"id":           map[string]any{"type": "string", "description": "Event id (also accepted as event_id)"},
+				"raw_event_id": map[string]any{"type": "string", "description": "RawEvent id, when the Event id is not known"},
+			},
+		},
+	}, a.mcpGetEvent)
+	srv.AddTool(&mcpsdk.Tool{
+		Name:        "list_pipeline_runs",
+		Description: "List recorded pipeline runs, newest first. Filter by pipeline name and status (ok, failed, stopped, suppressed). Read-only; does not change pipelines or rerun work.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"name":              map[string]any{"type": "string", "description": "Pipeline name (also accepted as pipeline or id). Omit to list runs for every pipeline."},
+				"status":            map[string]any{"type": "string", "description": "ok, failed, stopped, or suppressed"},
+				"limit":             map[string]any{"type": "integer", "description": "Page size (default 20, max 50)"},
+				"cursor_id":         map[string]any{"type": "string", "description": "ID of the last run from the previous page; pass with cursor_created_at"},
+				"cursor_created_at": map[string]any{"type": "string", "description": "RFC3339 created_at of the last run from the previous page; pass with cursor_id"},
+			},
+		},
+	}, a.mcpListPipelineRuns)
+	srv.AddTool(&mcpsdk.Tool{
+		Name:        "list_dlq_entries",
+		Description: "List pipeline dead-letter entries, newest first. Filter by pipeline name. Read-only; does not retry or delete entries.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"name":   map[string]any{"type": "string", "description": "Pipeline name (also accepted as pipeline or id). Omit to list every entry."},
+				"limit":  map[string]any{"type": "integer", "description": "Page size (default 20, max 50)"},
+				"cursor": map[string]any{"type": "string", "description": "Redis stream id of the last entry from the previous page (also accepted as before_id)"},
+			},
+		},
+	}, a.mcpListDLQEntries)
+	srv.AddTool(&mcpsdk.Tool{
 		Name:        "trigger_pipeline",
-		Description: "Load a RawEvent by id and run one named enabled pipeline. Natural ingest still runs every matching enabled pipeline.",
+		Description: "Load a RawEvent by id and run one named enabled pipeline. Natural ingest still runs every matching enabled pipeline. This is the only MCP tool that writes; it does not edit pipeline definitions.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

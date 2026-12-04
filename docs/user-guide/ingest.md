@@ -159,10 +159,39 @@ including the Docker events exporter, is documented in
 ## MCP
 
 If `mcp.enabled` is true in `lynx.yaml`, Streamable HTTP MCP is served
-at `POST /mcp`. Auth is an ingest token or a panel session. The server
-exposes three tools: `list_events`, `list_pipelines`, and
-`trigger_pipeline` (re-run one named enabled pipeline for a stored
-RawEvent id; pass `raw_event_id` and the pipeline `name`). An unknown
-or disabled pipeline, or a trigger type that does not match the
-RawEvent, is a tool error. Natural ingest still runs every matching
-enabled pipeline.
+at `POST /mcp`. Auth is an ingest token or a panel session. MCP tool
+calls do not update token last-used time; that still happens only after
+a successful ingest.
+
+The server exposes these tools:
+
+- `list_events` — recent projected Events (last `panel.default_days`,
+  limit 20).
+- `list_pipelines` — stored pipeline definitions.
+- `get_event` — one Event plus its complete RawEvent, including the
+  full payload (not a truncated preview). Pass the Event `id` (or
+  `event_id`), or `raw_event_id` from a run or DLQ entry. This does
+  not mark the Event as read.
+- `list_pipeline_runs` — recorded runs, newest first. Optional
+  `name` (also `pipeline` or `id`), `status` (`ok`, `failed`,
+  `stopped`, `suppressed`), `limit` (default 20, max 50), and a
+  cursor (`cursor_id` plus `cursor_created_at` from the previous
+  page). The store does not filter runs by a time window; use the
+  cursor to page backward. Each row includes `id`, `pipeline`,
+  `raw_event_id`, `event_id` when a projection exists, `status`,
+  `error` when present, `created_at`, and `finished_at`. `has_more`
+  and `next_cursor_*` indicate the next page.
+- `list_dlq_entries` — pipeline dead letters, newest first. Optional
+  `name` and `limit` (same defaults), and `cursor` (or `before_id`,
+  the Redis stream id from the previous page). Rows include `id`,
+  `pipeline`, `raw_event_id`, `error`, and `time`. This lists only;
+  it does not retry or delete entries.
+- `trigger_pipeline` — the only MCP tool that writes. Re-run one
+  named enabled pipeline for a stored RawEvent id; pass
+  `raw_event_id` and the pipeline `name`. An unknown or disabled
+  pipeline, or a trigger type that does not match the RawEvent, is a
+  tool error. Natural ingest still runs every matching enabled
+  pipeline. This does not create or edit pipeline definitions.
+
+Pipeline create/update/delete, pause, DLQ retry or delete, event
+mutation, tokens, and settings are not available over MCP.

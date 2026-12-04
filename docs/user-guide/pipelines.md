@@ -29,7 +29,9 @@ then open the editor to set the trigger and steps.
   Cooldown applies to normal ingest and to a named MCP
   `trigger_pipeline` call. It does not apply to a try-run, a Runs
   retry, a DLQ retry, or channel Test (the ~2s channel throttle and
-  delivery quiet hours / storm / digest are unchanged).
+  delivery quiet hours / storm / digest are unchanged). MCP can also
+  list runs and dead letters (`list_pipeline_runs`, `list_dlq_entries`)
+  without changing a pipeline; see [Ingest and tokens](./ingest.md).
 - A `notify` step renders title and body templates and delivers to a
   [notification channel](./notifications.md). Leave the channel blank to
   use the in-app inbox; otherwise use the channel name or id.

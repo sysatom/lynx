@@ -130,7 +130,9 @@ var _ = Describe("MCP: SDK surface with ingest-token auth", func() {
 		for _, tool := range env.Result.Tools {
 			names = append(names, tool.Name)
 		}
-		Expect(names).To(ContainElements("list_events", "list_pipelines", "trigger_pipeline"))
+		Expect(names).To(ContainElements("list_events", "list_pipelines", "get_event", "list_pipeline_runs", "list_dlq_entries", "trigger_pipeline"))
+		Expect(names).NotTo(ContainElement("retry_pipeline_dlq"))
+		Expect(names).NotTo(ContainElement("save_pipeline"))
 
 		// Unknown methods and tools are protocol errors, not HTTP 200 results.
 		_, env = e.mcpRPC(e.ingestToken, "tools/nope", map[string]any{})
@@ -189,6 +191,44 @@ var _ = Describe("MCP: SDK surface with ingest-token auth", func() {
 			return false
 		}).WithTimeout(15*time.Second).WithPolling(200*time.Millisecond).
 			Should(BeTrue(), "MCP list_events returns the projected Event")
+
+		// get_event returns the Event and the complete RawEvent payload.
+		_, env = e.mcpCallTool(e.ingestToken, "get_event", map[string]any{"raw_event_id": rawID})
+		Expect(env.Result).NotTo(BeNil())
+		Expect(env.Result.IsError).To(BeFalse(), "get_event: %s", env.Raw)
+		Expect(env.Result.StructuredContent).To(HaveKey("event"))
+		Expect(env.Result.StructuredContent).To(HaveKey("raw_event"))
+		rawEvent, ok := env.Result.StructuredContent["raw_event"].(map[string]any)
+		Expect(ok).To(BeTrue())
+		Expect(rawEvent).To(HaveKeyWithValue("id", rawID))
+		payload, ok := rawEvent["payload"].(map[string]any)
+		Expect(ok).To(BeTrue(), "payload is the complete JSON object, not a preview string")
+		Expect(payload).To(HaveKeyWithValue("marker", suffix))
+
+		_, env = e.mcpCallTool(e.ingestToken, "get_event", nil)
+		Expect(env.Result).NotTo(BeNil())
+		Expect(env.Result.IsError).To(BeTrue())
+		Expect(env.Result.Content[0].Text).To(ContainSubstring("id or raw_event_id required"))
+
+		_, env = e.mcpCallTool(e.ingestToken, "list_pipeline_runs", map[string]any{"name": "bdd-mcp-" + suffix, "limit": 20})
+		Expect(env.Result).NotTo(BeNil())
+		Expect(env.Result.IsError).To(BeFalse(), "list_pipeline_runs: %s", env.Raw)
+		Expect(env.Result.StructuredContent).To(HaveKey("runs"))
+		runs, ok := env.Result.StructuredContent["runs"].([]any)
+		Expect(ok).To(BeTrue())
+		Expect(runs).NotTo(BeEmpty(), "worker records a run for the ingested RawEvent")
+		firstRun, ok := runs[0].(map[string]any)
+		Expect(ok).To(BeTrue())
+		Expect(firstRun).To(HaveKeyWithValue("pipeline", "bdd-mcp-"+suffix))
+		Expect(firstRun).To(HaveKeyWithValue("raw_event_id", rawID))
+		Expect(firstRun).To(HaveKey("status"))
+		Expect(firstRun).To(HaveKey("created_at"))
+
+		_, env = e.mcpCallTool(e.ingestToken, "list_dlq_entries", map[string]any{"name": "bdd-mcp-" + suffix})
+		Expect(env.Result).NotTo(BeNil())
+		Expect(env.Result.IsError).To(BeFalse(), "list_dlq_entries: %s", env.Raw)
+		Expect(env.Result.StructuredContent).To(HaveKey("entries"))
+		Expect(env.Result.StructuredContent).To(HaveKey("has_more"))
 
 		// trigger_pipeline reports an unknown RawEvent id as a tool error,
 		// requires a pipeline name, and re-runs only that named pipeline.
