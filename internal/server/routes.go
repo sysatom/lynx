@@ -73,6 +73,7 @@ func (a *App) routes() {
 	app.Get("/health", a.requireSessionHTML, a.handleHealthPage)
 	app.Get("/auth", a.requireSessionHTML, a.handleAuthPage)
 	app.Get("/oauth", a.requireSessionHTML, a.handleOAuthPage)
+	app.Get("/about", a.requireSessionHTML, a.handleAboutPage)
 }
 
 func (a *App) handleHealthz(c fiber.Ctx) error {

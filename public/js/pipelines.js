@@ -276,6 +276,7 @@ function lynxCollectPipeline() {
     enabled: document.getElementById('pipeline-enabled').checked,
     trigger: {
       type: document.getElementById('pipeline-trigger-type').value.trim(),
+      severity: document.getElementById('pipeline-trigger-severity').value.trim(),
     },
     steps,
   };

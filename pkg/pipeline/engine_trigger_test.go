@@ -79,3 +79,36 @@ func TestRunner_TriggerDefinition_RejectsDisabledAndMismatched(t *testing.T) {
 	require.ErrorIs(t, err, ErrPipelineTriggerMismatch)
 	require.Empty(t, notifier.titles)
 }
+
+func TestRunner_HandleRawEvent_MatchesSeverityAndType(t *testing.T) {
+	notifier := &recordingNotifier{}
+	runs := &recordingRuns{}
+	runner := NewRunner(fakeDefinitionStore{defs: []Definition{
+		{Name: "errors", Enabled: true, Trigger: Trigger{Type: "docker.container.died", Severity: "error"}, Steps: notifyStep(t, "errors")},
+		{Name: "warnings", Enabled: true, Trigger: Trigger{Type: "docker.container.died", Severity: "warning"}, Steps: notifyStep(t, "warnings")},
+		{Name: "any-sev", Enabled: true, Trigger: Trigger{Type: "docker.container.died"}, Steps: notifyStep(t, "any-sev")},
+		{Name: "any-type-error", Enabled: true, Trigger: Trigger{Severity: "error"}, Steps: notifyStep(t, "any-type-error")},
+	}}, notifier, nil, runs, time.Second)
+
+	result, err := runner.HandleRawEvent(context.Background(), event.RawEvent{ID: "re1", Type: "docker.container.died", Title: "died"})
+	require.NoError(t, err)
+	require.Empty(t, result.Failed)
+	require.Equal(t, []string{"warnings", "any-sev"}, notifier.titles)
+	require.Equal(t, []string{"warnings", "any-sev"}, runs.pipelines)
+}
+
+func TestRunner_TriggerDefinition_RejectsSeverityMismatch(t *testing.T) {
+	notifier := &recordingNotifier{}
+	runner := NewRunner(fakeDefinitionStore{}, notifier, nil, nil, time.Second)
+	def := Definition{Name: "one", Enabled: true, Trigger: Trigger{Type: "docker.container.died", Severity: "error"}, Steps: notifyStep(t, "one")}
+
+	_, err := runner.TriggerDefinition(context.Background(), def, event.RawEvent{ID: "re1", Type: "docker.container.died"})
+	require.ErrorIs(t, err, ErrPipelineTriggerMismatch)
+	require.Empty(t, notifier.titles)
+
+	def.Trigger.Severity = "warning"
+	result, err := runner.TriggerDefinition(context.Background(), def, event.RawEvent{ID: "re1", Type: "docker.container.died"})
+	require.NoError(t, err)
+	require.Empty(t, result.Failed)
+	require.Equal(t, []string{"one"}, notifier.titles)
+}

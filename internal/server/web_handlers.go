@@ -147,10 +147,10 @@ func (a *App) eventsPageData(c fiber.Ctx) (views.EventsPageData, error) {
 		Sources:     sources,
 		GroupCounts: groupCounts,
 		Page:        page,
-		PageSize:   eventsPageLimit,
-		TotalPages: totalPages,
-		Total:      total,
-		Pages:      views.EventPageLinks(filter, page, totalPages),
+		PageSize:    eventsPageLimit,
+		TotalPages:  totalPages,
+		Total:       total,
+		Pages:       views.EventPageLinks(filter, page, totalPages),
 	}
 	if page > 1 {
 		data.PrevURL = views.EventsURL(filter, page-1)
@@ -188,6 +188,10 @@ func (*App) handleRoot(c fiber.Ctx) error {
 
 func (*App) handleHome(c fiber.Ctx) error {
 	return c.Redirect().To("/app/events")
+}
+
+func (a *App) handleAboutPage(c fiber.Ctx) error {
+	return a.render(c, views.AboutPage(csrfFromLocals(c)))
 }
 
 func (a *App) handleEventsPage(c fiber.Ctx) error {
@@ -273,7 +277,7 @@ func (a *App) handlePipelinesPage(c fiber.Ctx) error {
 	for _, p := range items {
 		summary := byPipeline[p.Name]
 		rows = append(rows, views.PipelineRow{
-			Name: p.Name, Enabled: p.Enabled, TriggerType: p.Trigger.Type, Steps: len(p.Steps),
+			Name: p.Name, Enabled: p.Enabled, TriggerType: p.Trigger.Type, TriggerSeverity: p.Trigger.Severity, Steps: len(p.Steps),
 			Runs: summary.Total, FailedRuns: summary.Failed, StoppedRuns: summary.Stopped,
 			LastRunAt: summary.LastRunAt, LastRunStatus: summary.LastStatus,
 		})

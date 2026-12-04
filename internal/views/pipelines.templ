@@ -74,6 +74,9 @@ templ PipelinesPage(d PipelinesPageData) {
 										} else {
 											<code class="code-chip">{ r.TriggerType }</code>
 										}
+										if r.TriggerSeverity != "" {
+											<span class={ SeverityClass(r.TriggerSeverity) }>{ r.TriggerSeverity }</span>
+										}
 									</td>
 									<td class="num">{ r.Steps }</td>
 									<td class="num">
@@ -83,7 +86,7 @@ templ PipelinesPage(d PipelinesPageData) {
 										}
 									</td>
 									<td class="event-time">
-										{ FormatLastRun(r.LastRunAt) }
+										@OptionalLocalOccurred(r.LastRunAt, "Never")
 										if r.LastRunStatus != "" {
 											<span class={ PipelineRunStatusClass(r.LastRunStatus) }>{ PipelineRunStatusLabel(r.LastRunStatus) }</span>
 										}
@@ -398,11 +401,31 @@ templ PipelineEditorPage(d PipelineEditorData) {
 			<div id="pipeline-visual">
 				<section class="trigger-zone" aria-label="Trigger">
 					<h2>Trigger</h2>
-					<label class="field">
-						<span class="field-label">RawEvent type</span>
-						<input id="pipeline-trigger-type" class="input mono" type="text" value={ d.TriggerType } placeholder="e.g. docker.health" autocomplete="off"/>
-						<p class="field-hint">The pipeline runs when an ingested RawEvent has this type. Leave empty to run for every event type.</p>
-					</label>
+					<div class="trigger-fields">
+						<label class="field">
+							<span class="field-label">RawEvent type</span>
+							<input id="pipeline-trigger-type" class="input mono" type="text" value={ d.TriggerType } placeholder="e.g. docker.health" autocomplete="off"/>
+							<p class="field-hint">Leave empty to run for every event type.</p>
+						</label>
+						<label class="field">
+							<span class="field-label">Severity</span>
+							<select id="pipeline-trigger-severity" class="input">
+								if d.TriggerSeverity == "" {
+									<option value="" selected>All severities</option>
+								} else {
+									<option value="">All severities</option>
+								}
+								for _, sev := range EventSeverities() {
+									if d.TriggerSeverity == sev {
+										<option value={ sev } selected>{ sev }</option>
+									} else {
+										<option value={ sev }>{ sev }</option>
+									}
+								}
+							</select>
+							<p class="field-hint">Leave empty to run for every severity. Type and severity both have to match when set. Severity comes from the event type catalog.</p>
+						</label>
+					</div>
 					<label class="check">
 						if d.Enabled {
 							<input id="pipeline-enabled" type="checkbox" checked/>
@@ -449,7 +472,7 @@ templ PipelineEditorPage(d PipelineEditorData) {
 							<select class="input" id="pipeline-try-event">
 								<option value="">Paste a payload instead</option>
 								for _, ev := range d.RecentEvents {
-									<option value={ ev.RawEventID }>{ FormatOccurred(ev.OccurredAt) } · { ev.Source } · { ev.Type } · { ev.Title }</option>
+									<option value={ ev.RawEventID } data-local-option={ FormatDateTimeAttr(ev.OccurredAt) }>{ FormatOccurred(ev.OccurredAt) } · { ev.Source } · { ev.Type } · { ev.Title }</option>
 								}
 							</select>
 							<p class="field-hint">Events from the current panel time window, newest first.</p>
@@ -523,7 +546,7 @@ templ PipelineRunTableRow(r PipelineRunRow) {
 		<td><code class="code-chip">{ r.ID }</code></td>
 		<td>@RawEventRef(r.RawEventID, r.EventID)</td>
 		<td><span class={ PipelineRunStatusClass(r.Status) }>{ PipelineRunStatusLabel(r.Status) }</span></td>
-		<td class="event-time"><time datetime={ FormatDateTimeAttr(r.CreatedAt) }>{ FormatDateTime(r.CreatedAt) }</time></td>
+		<td class="event-time">@LocalDateTime(r.CreatedAt)</td>
 		<td class="run-error">
 			if r.Error == "" {
 				<span class="muted">—</span>
@@ -668,7 +691,7 @@ templ PipelineDLQTableRow(r PipelineDLQRow) {
 			if r.Time.IsZero() {
 				<span class="muted">—</span>
 			} else {
-				<time datetime={ FormatDateTimeAttr(r.Time) }>{ FormatDateTime(r.Time) }</time>
+				@LocalDateTime(r.Time)
 			}
 		</td>
 		<td>

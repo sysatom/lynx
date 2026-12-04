@@ -88,6 +88,8 @@ func TestLayout_UsesLocalAssetsOnlyAndMarksCurrentNav(t *testing.T) {
 	require.NotContains(t, html, "cdn.jsdelivr.net")
 	require.NotContains(t, html, "cdn.tailwindcss.com")
 	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/events"`)
+	require.Contains(t, html, `href="/app/about"`)
+	require.Contains(t, html, "About")
 }
 
 func TestLayout_RendersThemeToggleOnAnonymousAndAuthenticatedPages(t *testing.T) {
@@ -154,6 +156,7 @@ func TestEventsPage_RendersSeverityBadgeAndTimestamp(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, `class="badge badge-critical"`)
 	require.Contains(t, html, `datetime="2026-12-02T03:04:05Z"`)
+	require.Contains(t, html, `data-local="occurred"`)
 	require.Contains(t, html, "2026-12-02 03:04 UTC")
 	require.Contains(t, html, "New")
 	require.Contains(t, html, `class="source-with-icon"`)
@@ -582,6 +585,7 @@ func TestPipelineEditorPage_RendersTriggerStepsAndCodeView(t *testing.T) {
 	html := buf.String()
 	require.Contains(t, html, `id="pipeline-editor"`)
 	require.Contains(t, html, `id="pipeline-trigger-type"`)
+	require.Contains(t, html, `id="pipeline-trigger-severity"`)
 	require.Contains(t, html, `value="docker.health"`)
 	require.Contains(t, html, `id="pipeline-enabled"`)
 	require.Contains(t, html, "notify-me")
@@ -631,7 +635,7 @@ func TestPipelineRunsPage_RendersSummaryAndRunError(t *testing.T) {
 		Rows: []PipelineRunRow{{
 			ID: "re1:disk-full", Pipeline: "disk-full", RawEventID: "re1", EventID: "ev-1",
 			Status: pipeline.RunStatusFailed,
-			Error: "step notify-me: boom", CreatedAt: finished.Add(-time.Second), FinishedAt: &finished,
+			Error:  "step notify-me: boom", CreatedAt: finished.Add(-time.Second), FinishedAt: &finished,
 		}},
 	})
 	require.NoError(t, page.Render(context.Background(), &buf))
@@ -948,4 +952,20 @@ func TestEventURL(t *testing.T) {
 	require.Empty(t, EventURL(""))
 	require.Equal(t, "/app/pipelines/disk-full/runs?status=failed", PipelineRunsPageURL("disk-full", pipeline.RunStatusFailed))
 	require.Equal(t, "/app/pipelines/disk-full/runs", PipelineRunsPageURL("disk-full", ""))
+}
+
+func TestAboutPage_RendersFactualCopyAndNav(t *testing.T) {
+	var buf bytes.Buffer
+	require.NoError(t, AboutPage("csrf-token").Render(context.Background(), &buf))
+	html := buf.String()
+	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/about"`)
+	require.Contains(t, html, `href="/app/about">About</a>`)
+	require.Contains(t, html, "Lynx is an event hub for homelab and LAN use.")
+	require.Contains(t, html, "RawEvents")
+	require.Contains(t, html, "0.0.0.0:6123")
+	require.Contains(t, html, `href="https://github.com/sysatom/lynx"`)
+	require.Contains(t, html, "docs/user-guide")
+	require.NotContains(t, html, "0.1.0")
+	require.NotContains(t, html, "MIT License")
+	require.NotContains(t, html, "Apache License")
 }

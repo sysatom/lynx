@@ -48,6 +48,10 @@ through `POST /api/v1/events/:id/read`. Clicking a type on an event
 row (or on the event detail page) opens the Events list filtered to
 that type, keeping any other active filters.
 
+Timestamps in the panel (the Events When column, event detail, Runs,
+notifications, Health, Auth, and Stats) are shown in the browser's
+timezone. Values are stored in UTC.
+
 The panel's default time window is `panel.default_days` in `lynx.yaml`
 (7 days in the template). Events older than `retention.event_days` (60
 in the template) are eligible for deletion. RawEvents have no TTL yet.

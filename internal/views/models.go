@@ -38,7 +38,6 @@ func SourceDisplayName(source string) string {
 	return event.IconForSource(source)
 }
 
-
 // EventFilter is the events list search, filter, and list-view state.
 // Empty filter fields match everything. Group and Hidden are presentation
 // only: they do not change which events are queried.
@@ -240,21 +239,21 @@ type EventPageLink struct {
 
 // EventsPageData is the full events list page model.
 type EventsPageData struct {
-	CSRFToken  string
-	Rows       []EventRow
-	Filter     EventFilter
-	Types      []string
-	Sources    []string
+	CSRFToken string
+	Rows      []EventRow
+	Filter    EventFilter
+	Types     []string
+	Sources   []string
 	// GroupCounts is the filtered-window count per group key when the
 	// list is grouped. Missing keys fall back to the current page count.
 	GroupCounts map[string]int64
 	Page        int
-	PageSize   int
-	TotalPages int
-	Total      int64
-	PrevURL    string // empty on the first page
-	NextURL    string // empty on the last page
-	Pages      []EventPageLink
+	PageSize    int
+	TotalPages  int
+	Total       int64
+	PrevURL     string // empty on the first page
+	NextURL     string // empty on the last page
+	Pages       []EventPageLink
 }
 
 // ShowingRange describes the visible slice within the filtered total.
@@ -515,6 +514,39 @@ func (d StatsPageData) Peak() StatPoint {
 	return peak
 }
 
+// TimelineStart is the first charted bucket, or the zero time.
+func (d StatsPageData) TimelineStart() time.Time {
+	points := d.Timeline()
+	if len(points) == 0 {
+		return time.Time{}
+	}
+	return points[0].Bucket
+}
+
+// TimelineEnd is the last charted bucket, or the zero time.
+func (d StatsPageData) TimelineEnd() time.Time {
+	points := d.Timeline()
+	if len(points) == 0 {
+		return time.Time{}
+	}
+	return points[len(points)-1].Bucket
+}
+
+// TimelineBucketCount is the number of charted buckets.
+func (d StatsPageData) TimelineBucketCount() int {
+	return len(d.Timeline())
+}
+
+// TimelineRangeIsSingle reports whether the first and last buckets
+// format as the same list-precision timestamp.
+func (d StatsPageData) TimelineRangeIsSingle() bool {
+	points := d.Timeline()
+	if len(points) == 0 {
+		return true
+	}
+	return FormatOccurred(points[0].Bucket) == FormatOccurred(points[len(points)-1].Bucket)
+}
+
 // TimelineRangeLabel describes the first and last charted buckets.
 func (d StatsPageData) TimelineRangeLabel() string {
 	points := d.Timeline()
@@ -763,15 +795,16 @@ type RunSummary struct {
 
 // PipelineRow is one pipeline summary row.
 type PipelineRow struct {
-	Name          string
-	Enabled       bool
-	TriggerType   string
-	Steps         int
-	Runs          int
-	FailedRuns    int
-	StoppedRuns   int
-	LastRunAt     *time.Time
-	LastRunStatus pipeline.RunStatus
+	Name            string
+	Enabled         bool
+	TriggerType     string
+	TriggerSeverity string
+	Steps           int
+	Runs            int
+	FailedRuns      int
+	StoppedRuns     int
+	LastRunAt       *time.Time
+	LastRunStatus   pipeline.RunStatus
 }
 
 // PipelinesPageData is the pipelines page model.
@@ -808,13 +841,14 @@ type PipelineStepView struct {
 
 // PipelineEditorData is the pipeline editor page model.
 type PipelineEditorData struct {
-	CSRFToken      string
-	Name           string
-	Enabled        bool
-	TriggerType    string
-	Steps          []PipelineStepView
-	DefinitionJSON string
-	RecentEvents   []PipelineTryEvent
+	CSRFToken       string
+	Name            string
+	Enabled         bool
+	TriggerType     string
+	TriggerSeverity string
+	Steps           []PipelineStepView
+	DefinitionJSON  string
+	RecentEvents    []PipelineTryEvent
 }
 
 // PipelineTryEvent is one recent RawEvent the editor can try against.

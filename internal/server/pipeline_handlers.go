@@ -48,13 +48,14 @@ func (a *App) handlePipelineEditorPage(c fiber.Ctx) error {
 		})
 	}
 	return a.render(c, views.PipelineEditorPage(views.PipelineEditorData{
-		CSRFToken:      csrfFromLocals(c),
-		Name:           def.Name,
-		Enabled:        def.Enabled,
-		TriggerType:    def.Trigger.Type,
-		Steps:          steps,
-		DefinitionJSON: string(defJSON),
-		RecentEvents:   tryEvents,
+		CSRFToken:       csrfFromLocals(c),
+		Name:            def.Name,
+		Enabled:         def.Enabled,
+		TriggerType:     def.Trigger.Type,
+		TriggerSeverity: def.Trigger.Severity,
+		Steps:           steps,
+		DefinitionJSON:  string(defJSON),
+		RecentEvents:    tryEvents,
 	}))
 }
 
@@ -248,6 +249,9 @@ func (a *App) handlePipelineRunsRows(c fiber.Ctx) error {
 }
 
 func validatePipelineSteps(def pipeline.Definition) error {
+	if err := pipeline.ValidateTrigger(def.Trigger); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
 	return pipeline.ValidateSteps(def.Steps)
 }
 
@@ -261,6 +265,7 @@ func (a *App) handleCreatePipelineAPI(c fiber.Ctx) error {
 	if def.Name == "" {
 		return fiber.NewError(fiber.StatusBadRequest, "name required")
 	}
+	def.Trigger.Normalize()
 	existing, err := a.store.GetPipelineByName(c.Context(), def.Name)
 	if err != nil {
 		return err

@@ -366,6 +366,40 @@ a:hover {
   color: var(--lynx-muted);
 }
 
+.about-card {
+  max-width: 40rem;
+}
+
+.about-card p {
+  margin: 0 0 12px;
+}
+
+.about-links {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.about-links li + li {
+  margin-top: 6px;
+}
+
+.trigger-fields {
+  display: grid;
+  gap: 12px;
+}
+
+@media (min-width: 40rem) {
+  .trigger-fields {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+/* Hide the UTC fallback until app.js writes the browser timezone. */
+html.js time[data-local]:not([data-ready]) {
+  visibility: hidden;
+}
+
 /* Page structure */
 
 .page-header {

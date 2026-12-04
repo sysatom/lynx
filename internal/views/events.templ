@@ -68,7 +68,7 @@ templ EventTableRow(r EventRow, f EventFilter) {
 			@EventTypeFilterLink(r.Type, EventsURL(f.WithType(r.Type), 1), true)
 		</td>
 		<td><span class={ SeverityClass(r.Severity) }>{ r.Severity }</span></td>
-		<td class="event-time"><time datetime={ FormatDateTimeAttr(r.OccurredAt) }>{ FormatOccurred(r.OccurredAt) }</time></td>
+		<td class="event-time">@LocalOccurred(r.OccurredAt)</td>
 	</tr>
 }
 
@@ -331,7 +331,7 @@ templ EventDetailPage(d EventDetailData) {
 					</div>
 					<div>
 						<dt>Occurred</dt>
-						<dd><time datetime={ FormatDateTimeAttr(d.OccurredAt) }>{ FormatDateTime(d.OccurredAt) }</time></dd>
+						<dd>@LocalDateTime(d.OccurredAt)</dd>
 					</div>
 					<div>
 						<dt>Source</dt>

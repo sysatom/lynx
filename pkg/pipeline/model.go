@@ -71,9 +71,10 @@ type Definition struct {
 	Steps   []Step  `json:"steps"`
 }
 
-// Trigger selects RawEvent types.
+// Trigger selects RawEvents by type and optional severity.
 type Trigger struct {
-	Type string `json:"type"` // RawEvent.type
+	Type     string `json:"type"`               // RawEvent.type; empty matches every type
+	Severity string `json:"severity,omitempty"` // Event severity from the type catalog; empty matches every severity
 }
 
 // Step is one lean action.

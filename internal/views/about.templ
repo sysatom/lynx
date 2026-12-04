@@ -1,0 +1,28 @@
+package views
+
+// AboutPage is a short factual page about this Lynx instance.
+templ AboutPage(csrfToken string) {
+	@Layout("About", csrfToken, true, "about") {
+		@PageHeader("About", "Lynx is an event hub for homelab and LAN use.")
+		<div class="card about-card">
+			<p>
+				Ingested facts are stored as immutable RawEvents. Each RawEvent is
+				projected 1:1 into an Event for the panel. Pipelines can run when a
+				RawEvent arrives; the closed step set is notify, http_request, set,
+				condition, and stop.
+			</p>
+			<p>
+				The default listen address is 0.0.0.0:6123. Do not port-forward it
+				to the public Internet without a TLS reverse proxy.
+			</p>
+			<ul class="about-links">
+				<li>
+					Source repository: <a href="https://github.com/sysatom/lynx" rel="noopener noreferrer">github.com/sysatom/lynx</a>
+				</li>
+				<li>
+					Operator guides live in <a href="https://github.com/sysatom/lynx/tree/master/docs/user-guide" rel="noopener noreferrer">docs/user-guide</a> in that repository.
+				</li>
+			</ul>
+		</div>
+	}
+}

@@ -11,8 +11,14 @@ draft/publish cycle, cron, or nested step graphs).
 On Pipelines, use **New pipeline** to create a uniquely named definition,
 then open the editor to set the trigger and steps.
 
-- An empty trigger type matches every event type. A specific type (for
-  example `demo.ping`) matches only that type.
+- Trigger type and trigger severity are optional and combine with AND.
+  An empty trigger type matches every event type. A specific type (for
+  example `demo.ping`) matches only that type. An empty trigger
+  severity matches every severity, which is also how existing
+  pipelines without a severity field behave. A specific severity
+  (`info`, `warning`, `error`, or `critical`) matches the Event
+  severity from the type catalog for that RawEvent type. Unknown
+  severity values are rejected on save.
 - A `notify` step renders title and body templates and delivers to a
   [notification channel](./notifications.md). Leave the channel blank to
   use the in-app inbox; otherwise use the channel name or id.

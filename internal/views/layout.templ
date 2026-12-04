@@ -2,7 +2,7 @@ package views
 
 // Layout is the shared HTML shell. csrfToken is emitted as a meta tag when
 // non-empty. active is the current navigation key (events, stats, pipelines,
-// notifications, health, auth, oauth); it marks the matching nav link.
+// notifications, health, auth, oauth, about); it marks the matching nav link.
 // The top navigation (including the Log out button) is rendered only when
 // authenticated; anonymous pages (login, setup) have no nav bar, but they
 // still get a theme toggle in the corner.
@@ -21,6 +21,7 @@ templ Layout(title string, csrfToken string, authenticated bool, active string) 
 			<title>{ title } · Lynx</title>
 			<script>
 				(function () {
+					document.documentElement.classList.add("js");
 					try {
 						var t = localStorage.getItem("lynx-theme");
 						if (t === "light" || t === "dark") {
@@ -51,6 +52,7 @@ templ Layout(title string, csrfToken string, authenticated bool, active string) 
 							@NavLink("/app/health", "health", active, "Health")
 							@NavLink("/app/auth", "auth", active, "Auth")
 							@NavLink("/app/oauth", "oauth", active, "OAuth")
+							@NavLink("/app/about", "about", active, "About")
 						</nav>
 						<div class="site-header-actions">
 							@ThemeToggle(false)
@@ -67,6 +69,7 @@ templ Layout(title string, csrfToken string, authenticated bool, active string) 
 			if authenticated {
 				<footer class="site-footer">
 					<span>Lynx · Homelab event hub</span>
+					<a href="/app/about">About</a>
 				</footer>
 			}
 			<script src="/static/js/app.js"></script>

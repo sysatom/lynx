@@ -1,0 +1,36 @@
+package views
+
+import "time"
+
+// LocalOccurred renders a list-precision timestamp. Visible text is a
+// UTC fallback for browsers without JavaScript; app.js rewrites it to
+// the browser's timezone from the datetime attribute.
+templ LocalOccurred(t time.Time) {
+	<time datetime={ FormatDateTimeAttr(t) } data-local="occurred">{ FormatOccurred(t) }</time>
+}
+
+// LocalDateTime renders a timestamp with seconds. Same timezone rules
+// as LocalOccurred.
+templ LocalDateTime(t time.Time) {
+	<time datetime={ FormatDateTimeAttr(t) } data-local="datetime">{ FormatDateTime(t) }</time>
+}
+
+// OptionalLocalOccurred renders empty when t is nil, otherwise a
+// list-precision localizable time.
+templ OptionalLocalOccurred(t *time.Time, empty string) {
+	if t == nil {
+		{ empty }
+	} else {
+		@LocalOccurred(*t)
+	}
+}
+
+// OptionalLocalDateTime renders empty when t is nil, otherwise a
+// seconds-precision localizable time.
+templ OptionalLocalDateTime(t *time.Time, empty string) {
+	if t == nil {
+		{ empty }
+	} else {
+		@LocalDateTime(*t)
+	}
+}

@@ -566,6 +566,123 @@ async function lynxUnlinkGitHub(btn) {
   window.location.reload();
 }
 
+function lynxLocalTimeFormatter(withSeconds) {
+  const options = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZoneName: 'short',
+  };
+  if (withSeconds) {
+    options.second = '2-digit';
+  }
+  return new Intl.DateTimeFormat(undefined, options);
+}
+
+function lynxFormatInstant(iso, withSeconds) {
+  if (!iso) {
+    return '';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const parts = lynxLocalTimeFormatter(withSeconds).formatToParts(date);
+  const value = (type) => {
+    const part = parts.find((item) => item.type === type);
+    return part ? part.value : '';
+  };
+  let time = value('hour') + ':' + value('minute');
+  if (withSeconds) {
+    time += ':' + value('second');
+  }
+  const formatted = value('year') + '-' + value('month') + '-' + value('day') + ' ' + time;
+  const zone = value('timeZoneName');
+  return zone ? formatted + ' ' + zone : formatted;
+}
+
+function lynxLocalTimeNodes(scope, selector) {
+  const root = scope && scope.querySelectorAll ? scope : document;
+  const nodes = [];
+  if (root.matches && root.matches(selector)) {
+    nodes.push(root);
+  }
+  if (root.querySelectorAll) {
+    nodes.push(...root.querySelectorAll(selector));
+  }
+  return nodes;
+}
+
+function lynxFormatLocalTimes(scope) {
+  lynxLocalTimeNodes(scope, 'time[data-local]').forEach((el) => {
+    const text = lynxFormatInstant(el.getAttribute('datetime'), el.getAttribute('data-local') === 'datetime');
+    if (!text) {
+      return;
+    }
+    el.textContent = text;
+    el.setAttribute('data-ready', '');
+  });
+  lynxLocalTimeNodes(scope, '[data-local-option]').forEach((el) => {
+    const iso = el.getAttribute('data-local-option');
+    const text = lynxFormatInstant(iso, false);
+    if (!text) {
+      return;
+    }
+    const rest = el.textContent.split(' · ').slice(1).join(' · ');
+    el.textContent = rest ? text + ' · ' + rest : text;
+  });
+  lynxLocalTimeNodes(scope, '[data-local-title]').forEach((el) => {
+    const text = lynxFormatInstant(el.getAttribute('data-local-title'), false);
+    if (!text) {
+      return;
+    }
+    const count = Number(el.getAttribute('data-count') || '0');
+    const noun = count === 1 ? 'event' : 'events';
+    el.setAttribute('title', text + ' · ' + count + ' ' + noun);
+  });
+  lynxLocalTimeNodes(scope, '[data-local-aria="timeline"]').forEach((el) => {
+    const text = lynxFormatInstant(el.getAttribute('data-peak'), false);
+    if (!text) {
+      return;
+    }
+    const total = el.getAttribute('data-total') || '0';
+    const buckets = el.getAttribute('data-buckets') || '0';
+    const peak = el.getAttribute('data-peak-count') || '0';
+    el.setAttribute(
+      'aria-label',
+      'Bar chart of events per bucket: ' +
+        total +
+        ' events across ' +
+        buckets +
+        ' buckets, peaking at ' +
+        peak +
+        ' events at ' +
+        text +
+        '.',
+    );
+  });
+}
+
+function lynxOnLocalTimeSwap(event) {
+  const elt = (event.detail && event.detail.elt) || event.target;
+  lynxFormatLocalTimes(elt);
+}
+
+function lynxInitLocalTimes() {
+  lynxFormatLocalTimes(document);
+  document.body.addEventListener('htmx:afterSwap', lynxOnLocalTimeSwap);
+  document.body.addEventListener('htmx:afterSettle', lynxOnLocalTimeSwap);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', lynxInitLocalTimes);
+} else {
+  lynxInitLocalTimes();
+}
+
 // Inline on* handlers in the templ templates resolve these through window;
 // they have no caller inside this file.
 Object.assign(window, {

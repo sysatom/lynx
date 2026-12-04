@@ -67,7 +67,8 @@ func New(cfg config.Config) (*App, error) {
 		return nil, fmt.Errorf("outbox: %w", err)
 	}
 	// Transactional PG outbox is the write-path durability; Redis publish is drained asynchronously.
-	ev := event.NewService(st, st, nil, event.NewCatalog(catalogEntries), cfg.Ingest.MaxPayloadJSON)
+	catalog := event.NewCatalog(catalogEntries)
+	ev := event.NewService(st, st, nil, catalog, cfg.Ingest.MaxPayloadJSON)
 	ev.SetStats(st)
 
 	policy, err := action.NewHTTPPolicy(cfg.Action.HTTPAllowCIDRs, cfg.Action.HTTPAllowHosts)
@@ -90,7 +91,7 @@ func New(cfg config.Config) (*App, error) {
 		}
 		return out, nil
 	})
-	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration())
+	runner := pipeline.NewRunner(st, n, policy, st, cfg.Action.HTTPTimeoutDuration()).WithCatalog(catalog)
 	worker, err := NewOutboxWorker(rdb, ev, runner, outbox)
 	if err != nil {
 		_ = outbox.Close()

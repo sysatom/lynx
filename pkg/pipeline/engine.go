@@ -17,11 +17,12 @@ import (
 
 // Runner executes matching pipelines for a RawEvent.
 type Runner struct {
-	defs   DefinitionStore
-	notify Notifier
-	http   *resty.Client
-	policy *action.HTTPPolicy
-	runs   RunStore
+	defs    DefinitionStore
+	notify  Notifier
+	http    *resty.Client
+	policy  *action.HTTPPolicy
+	runs    RunStore
+	catalog *event.Catalog
 }
 
 // DefinitionStore loads enabled pipelines.
@@ -48,6 +49,20 @@ func NewRunner(defs DefinitionStore, notify Notifier, policy *action.HTTPPolicy,
 		policy: policy,
 		runs:   runs,
 	}
+}
+
+// WithCatalog uses the same type catalog as Event projection so trigger
+// severity matches the Event.Severity written for that RawEvent type.
+func (r *Runner) WithCatalog(c *event.Catalog) *Runner {
+	r.catalog = c
+	return r
+}
+
+func (r *Runner) eventSeverity(typ string) event.Severity {
+	if r.catalog != nil {
+		return r.catalog.Lookup(typ).Severity
+	}
+	return event.DefaultCatalog().Lookup(typ).Severity
 }
 
 // HandleResult summarizes pipeline execution for outbox ACK/DLQ decisions.
@@ -115,8 +130,9 @@ func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleR
 		return HandleResult{}, err
 	}
 	var result HandleResult
+	sev := r.eventSeverity(re.Type)
 	for _, def := range defs {
-		if def.Trigger.Type != "" && def.Trigger.Type != re.Type {
+		if !def.Trigger.Matches(re.Type, sev) {
 			continue
 		}
 		// Each pipeline gets its own template data so set does not leak.
@@ -140,7 +156,8 @@ func (r *Runner) HandleRawEvent(ctx context.Context, re event.RawEvent) (HandleR
 var ErrPipelineNotEnabled = errors.New("pipeline not enabled")
 
 // ErrPipelineTriggerMismatch is returned when TriggerDefinition is
-// asked to run a pipeline whose trigger type does not match the event.
+// asked to run a pipeline whose trigger type or severity does not
+// match the event.
 var ErrPipelineTriggerMismatch = errors.New("pipeline trigger does not match raw event")
 
 // TriggerDefinition runs one enabled pipeline against a RawEvent.
@@ -151,7 +168,7 @@ func (r *Runner) TriggerDefinition(ctx context.Context, def Definition, re event
 	if !def.Enabled {
 		return HandleResult{}, ErrPipelineNotEnabled
 	}
-	if def.Trigger.Type != "" && def.Trigger.Type != re.Type {
+	if !def.Trigger.Matches(re.Type, r.eventSeverity(re.Type)) {
 		return HandleResult{}, ErrPipelineTriggerMismatch
 	}
 	var result HandleResult
