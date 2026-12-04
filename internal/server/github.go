@@ -80,18 +80,18 @@ func (a *App) handleGitHubCallback(c fiber.Ctx) error {
 		return err
 	}
 	if ident, err := fetchGitHubUser(c.Context(), githubHTTPClient, tok.AccessToken, githubUserAPIURL); err != nil {
-		// The token is stored; identity can be refreshed from the OAuth page.
+		// The token is stored; identity can be refreshed from the Apps page.
 		flog.Module("github").Warn().Msg("oauth linked; github identity could not be read")
 	} else if err := a.store.UpdateOAuthMeta(c.Context(), "github", ident.Meta()); err != nil {
 		flog.Module("github").Warn().Msg("oauth linked; failed to store github identity")
 	} else {
 		flog.Module("github").Info().Str("login", ident.Login).Msg("oauth account linked")
 	}
-	return c.Redirect().To("/app/oauth")
+	return c.Redirect().To("/app/apps")
 }
 
 func (a *App) handleGitHubOAuthStatus(c fiber.Ctx) error {
-	d, err := a.githubOAuthPageData(c.Context(), "")
+	d, err := a.githubConnectionData(c.Context())
 	if err != nil {
 		return err
 	}
@@ -150,8 +150,8 @@ func (a *App) revokeGitHubGrantBestEffort(ctx context.Context, conn *store.OAuth
 	}
 }
 
-func (a *App) githubOAuthPageData(ctx context.Context, csrf string) (views.OAuthPageData, error) {
-	d := views.OAuthPageData{CSRFToken: csrf, Enabled: a.cfg.Connectors.GitHub.Enabled}
+func (a *App) githubConnectionData(ctx context.Context) (views.GitHubConnectionData, error) {
+	d := views.GitHubConnectionData{Enabled: a.cfg.Connectors.GitHub.Enabled}
 	conn, err := a.store.GetOAuth(ctx, "github")
 	if err != nil {
 		return d, err

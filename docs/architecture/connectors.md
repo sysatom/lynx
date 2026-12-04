@@ -307,8 +307,17 @@ proves the rule: OAuth + webhook, no polling, assembled nowhere in
 `buildConnectors`. Its webhook keeps writing RawEvents directly, with
 the native ExternalIDs above so a future GitHub poll would dedupe
 against webhook deliveries. The sealed OAuth token is read back only
-to call GitHub's user API for the linked-account status on the OAuth
+to call GitHub's user API for the linked-account status on the Apps
 page; it is not used to poll repositories, issues, or releases.
+
+The Apps page (`/app/apps`) is a read-only catalog over this same
+configuration: one card per catalog entry, status from
+`connector_states`, and exporter cards only for sources present in
+`ingest_heartbeats`. Its static display catalog lives in
+`internal/server/apps.go`; a test reflects over `ConnectorsConfig`
+and fails when a connector has no catalog entry, so adding a
+connector above also means adding its Apps entry. The page never
+writes configuration.
 
 ## Second-wave vendor mappings
 

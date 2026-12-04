@@ -12,6 +12,7 @@ import (
 	"github.com/sysatom/lynx/internal/store/ent/gen"
 	"github.com/sysatom/lynx/internal/store/ent/gen/event"
 	"github.com/sysatom/lynx/internal/store/ent/gen/eventrollup"
+	"github.com/sysatom/lynx/internal/store/ent/gen/ingestheartbeat"
 	"github.com/sysatom/lynx/internal/store/ent/gen/outboxmessage"
 	"github.com/sysatom/lynx/internal/store/ent/gen/predicate"
 	"github.com/sysatom/lynx/internal/store/ent/gen/rawevent"
@@ -413,6 +414,27 @@ func (s *Store) ListRollups(ctx context.Context, since, until time.Time) ([]dome
 			Bucket: r.Bucket, Type: r.Type, Source: r.Source,
 			Severity: domevent.Severity(r.Severity), Count: r.Count,
 		})
+	}
+	return out, nil
+}
+
+// IngestHeartbeatInfo is the last ingest seen from one source.
+type IngestHeartbeatInfo struct {
+	Source         string
+	LastSeenAt     time.Time
+	LastExternalID string
+}
+
+// ListIngestHeartbeats returns the last ingest of every source that
+// has reported through the ingest API, ordered by source.
+func (s *Store) ListIngestHeartbeats(ctx context.Context) ([]IngestHeartbeatInfo, error) {
+	rows, err := s.client.IngestHeartbeat.Query().Order(ingestheartbeat.ByID()).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]IngestHeartbeatInfo, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, IngestHeartbeatInfo{Source: r.ID, LastSeenAt: r.LastSeenAt, LastExternalID: r.LastExternalID})
 	}
 	return out, nil
 }

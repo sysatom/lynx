@@ -1,0 +1,128 @@
+package server
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"github.com/sysatom/lynx/internal/store"
+	"github.com/sysatom/lynx/internal/views"
+	"github.com/sysatom/lynx/pkg/config"
+	"github.com/sysatom/lynx/pkg/connector"
+)
+
+func TestAppCatalog_CoversConnectorsConfig(t *testing.T) {
+	want := map[string]bool{}
+	typ := reflect.TypeOf(config.ConnectorsConfig{})
+	for i := range typ.NumField() {
+		key := typ.Field(i).Tag.Get("yaml")
+		require.NotEmpty(t, key)
+		want[key] = true
+	}
+
+	categories := map[string]bool{}
+	for _, cat := range appCategories {
+		categories[cat.Key] = true
+	}
+
+	got := map[string]bool{}
+	for _, entry := range appCatalog {
+		require.False(t, got[entry.key], "duplicate catalog key %q", entry.key)
+		got[entry.key] = true
+		require.NotEmpty(t, entry.name, "catalog %q needs a display name", entry.key)
+		require.NotEmpty(t, entry.description, "catalog %q needs a description", entry.key)
+		require.True(t, categories[entry.category], "catalog %q uses unknown category %q", entry.key, entry.category)
+		require.Contains(t, entry.setup, entry.key+":", "catalog %q setup must open its config block", entry.key)
+		require.Contains(t, entry.setup, "enabled: true", "catalog %q setup must enable the connector", entry.key)
+	}
+	require.Equal(t, want, got)
+}
+
+func findAppCard(cards []views.AppCard, key string) views.AppCard {
+	for _, c := range cards {
+		if c.Key == key {
+			return c
+		}
+	}
+	return views.AppCard{}
+}
+
+func TestBuildAppCards_ClassifiesStatusesAndExporters(t *testing.T) {
+	cfg := config.Config{Connectors: config.ConnectorsConfig{
+		GitHub:    config.GitHubConfig{Enabled: true},
+		Miniflux:  config.MinifluxConfig{ConnectorConfig: config.ConnectorConfig{Enabled: true}},
+		Duplicati: config.DuplicatiConfig{ConnectorConfig: config.ConnectorConfig{Enabled: true}},
+		Grafana:   config.GrafanaConfig{ConnectorConfig: config.ConnectorConfig{Enabled: true}},
+	}}
+	pollAt := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	successAt := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	states := []connector.State{
+		{Name: "miniflux", LastSuccessAt: successAt},
+		{Name: "duplicati", LastError: "dial failed [redacted]", LastPollAt: pollAt},
+	}
+	heartbeats := []store.IngestHeartbeatInfo{
+		{Source: "docker", LastSeenAt: pollAt},
+		{Source: "miniflux", LastSeenAt: pollAt},
+		{Source: "github", LastSeenAt: pollAt},
+		{Source: "custom-exporter", LastSeenAt: pollAt},
+	}
+	github := views.GitHubConnectionData{Enabled: true, Linked: true, Login: "octocat"}
+
+	connected, available, count := buildAppCards(cfg, states, heartbeats, github)
+
+	// Enabled connectors (any sub-status), linked GitHub, and the two
+	// registered exporters; Navidrome/Transmission stay Available
+	// because they are not enabled in this config.
+	require.Equal(t, 6, count)
+	require.Len(t, connected, 6)
+	require.Equal(t, "Connected", findAppCard(connected, "miniflux").StatusLabel)
+	require.Equal(t, successAt, findAppCard(connected, "miniflux").DetailAt)
+
+	duplicati := findAppCard(connected, "duplicati")
+	require.Equal(t, "Error", duplicati.StatusLabel)
+	require.Equal(t, "dial failed [redacted]", duplicati.Error)
+	require.Empty(t, duplicati.Setup)
+
+	require.Equal(t, "Starting", findAppCard(connected, "grafana").StatusLabel)
+	require.Equal(t, "Connected", findAppCard(connected, "github").StatusLabel)
+
+	// Heartbeats naming catalog apps fold into their connector/GitHub
+	// cards; only unknown sources become exporter cards.
+	require.Equal(t, "exporter", findAppCard(connected, "docker").Kind)
+	require.Equal(t, "Docker exporter", findAppCard(connected, "docker").Name)
+	require.Equal(t, "exporter", findAppCard(connected, "custom-exporter").Kind)
+	require.Equal(t, "connector", findAppCard(connected, "miniflux").Kind)
+	require.Equal(t, "github", findAppCard(connected, "github").Kind)
+
+	gitea := findAppCard(available, "gitea")
+	require.Equal(t, "Not configured", gitea.StatusLabel)
+	require.Contains(t, gitea.Setup, `repos: ["owner/repo"]`)
+	require.Equal(t, "Not configured", findAppCard(available, "navidrome").StatusLabel)
+
+	// Connected cards are ordered by display name.
+	names := make([]string, 0, len(connected))
+	for _, c := range connected {
+		names = append(names, strings.ToLower(c.Name))
+	}
+	require.True(t, slices.IsSorted(names), "connected cards not sorted: %v", names)
+}
+
+func TestBuildAppCards_GitHubUnavailableStates(t *testing.T) {
+	_, available, count := buildAppCards(config.Config{}, nil, nil, views.GitHubConnectionData{})
+	require.Zero(t, count)
+	github := findAppCard(available, "github")
+	require.Equal(t, "Disabled", github.StatusLabel)
+	require.Contains(t, github.Setup, "client_id")
+
+	_, available, count = buildAppCards(
+		config.Config{Connectors: config.ConnectorsConfig{GitHub: config.GitHubConfig{Enabled: true}}},
+		nil, nil, views.GitHubConnectionData{Enabled: true},
+	)
+	require.Zero(t, count)
+	github = findAppCard(available, "github")
+	require.Equal(t, "Not connected", github.StatusLabel)
+	require.Empty(t, github.Setup)
+}

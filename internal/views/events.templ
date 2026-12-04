@@ -230,7 +230,7 @@ templ EventsResults(d EventsPageData) {
 		if d.Filter.IsActive() {
 			@EmptyState("No events match your filters", "Try a different search, or clear the filters to see every event.")
 		} else {
-			@EmptyState("No events yet", "Create an ingest token on the Tokens page and POST to /api/v1/ingest/events, or enable a connector in lynx.yaml. GitHub arrives through webhooks on the OAuth page.")
+			@EmptyState("No events yet", "Create an ingest token on the Tokens page and POST to /api/v1/ingest/events, or enable a connector in lynx.yaml. GitHub arrives through webhooks; connect it on the Apps page.")
 		}
 	} else {
 		<div class="card">

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/sysatom/lynx/internal/store/ent/gen"
+	"github.com/sysatom/lynx/internal/store/ent/gen/connectorstate"
 	"github.com/sysatom/lynx/pkg/connector"
 )
 
@@ -34,6 +35,35 @@ func (s *Store) LoadConnectorState(ctx context.Context, name string) (connector.
 		state.LastSuccessAt = *row.LastSuccessAt
 	}
 	return state, nil
+}
+
+// ListConnectorStates returns the persisted state of every connector
+// that has polled at least once, ordered by connector name.
+func (s *Store) ListConnectorStates(ctx context.Context) ([]connector.State, error) {
+	rows, err := s.client.ConnectorState.Query().Order(connectorstate.ByID()).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]connector.State, 0, len(rows))
+	for _, row := range rows {
+		state := connector.State{
+			Name:                row.ID,
+			LastError:           row.LastError,
+			ConsecutiveFailures: row.ConsecutiveFailures,
+			UpdatedAt:           row.UpdatedAt,
+		}
+		if len(row.Cursor) > 0 {
+			state.Cursor = json.RawMessage(row.Cursor)
+		}
+		if row.LastPollAt != nil {
+			state.LastPollAt = *row.LastPollAt
+		}
+		if row.LastSuccessAt != nil {
+			state.LastSuccessAt = *row.LastSuccessAt
+		}
+		out = append(out, state)
+	}
+	return out, nil
 }
 
 // SaveConnectorCursor implements connector.StateStore.

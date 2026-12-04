@@ -73,7 +73,7 @@ If TOTP and recovery codes are lost, follow
 ## The panel
 
 After sign-in the top navigation is Events, Stats, Pipelines,
-Notifications, Health, Tokens, OAuth, and About. The footer also links
+Notifications, Health, Apps, and About. The footer also links
 to About. Health shows outbox and store counters. `/healthz` and
 `/readyz` are unauthenticated JSON probes; the container health check
 uses `/readyz`.

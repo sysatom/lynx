@@ -19,6 +19,17 @@ caveats (Uptime Kuma reads a published status page; NetAlertX must
 target its API port, not the web UI) are in
 [`docs/architecture/connectors.md`](../architecture/connectors.md).
 
+The Apps page is the catalog for all of these integrations. It lists
+every built-in connector and GitHub (enabled or not), shows each
+enabled connector's last poll outcome, and links to its filtered
+Events view. Connectors are not configured there: an app that is not
+enabled gets a Setup dialog with the `lynx.yaml` block to paste in,
+and Lynx must be restarted after editing the file. Exporters have no
+catalog entry of their own; an exporter appears on the Apps page only
+after its source first reports through the ingest API. Ingest tokens
+are managed from the API tokens banner on the Apps page, which leads
+to the Tokens page.
+
 
 
 ## Event types
@@ -60,12 +71,13 @@ polling. Enable `connectors.github` and, if the callback or webhook must
 leave the LAN, put a TLS reverse proxy in front of only the paths listed
 in [`docs/developer-guide/reverse-proxy.md`](../developer-guide/reverse-proxy.md).
 
-The OAuth page (and `GET /api/v1/oauth/github`) shows whether integration
-is enabled, whether an account is linked, and the GitHub login. After
+The GitHub card on the Apps page (and `GET /api/v1/oauth/github`) shows
+whether integration is enabled, whether an account is linked, and the
+GitHub login. After
 you connect, Lynx seals the access token and uses it only to call
 GitHub's user API (`read:user`) so the panel can show that identity.
 The token is never displayed or logged. Panel sign-in stays password
-and TOTP. Use Unlink on the OAuth page (or `DELETE /api/v1/oauth/github`,
+and TOTP. Use Unlink on the Apps page (or `DELETE /api/v1/oauth/github`,
 with the same session and CSRF as other Auth writes) to remove the
 sealed token and stored identity. If no account is linked, that API
 returns 404. Repository events still come from webhooks, not from

@@ -390,11 +390,3 @@ func (a *App) handleAuthPage(c fiber.Ctx) error {
 	}
 	return a.render(c, views.AuthPage(views.AuthPageData{CSRFToken: csrfFromLocals(c), Tokens: rows}))
 }
-
-func (a *App) handleOAuthPage(c fiber.Ctx) error {
-	d, err := a.githubOAuthPageData(c.Context(), csrfFromLocals(c))
-	if err != nil {
-		return err
-	}
-	return a.render(c, views.OAuthPage(d))
-}

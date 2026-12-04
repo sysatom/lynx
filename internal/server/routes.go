@@ -72,7 +72,7 @@ func (a *App) routes() {
 	app.Get("/notifications", a.requireSessionHTML, a.handleNotificationsPage)
 	app.Get("/health", a.requireSessionHTML, a.handleHealthPage)
 	app.Get("/auth", a.requireSessionHTML, a.handleAuthPage)
-	app.Get("/oauth", a.requireSessionHTML, a.handleOAuthPage)
+	app.Get("/apps", a.requireSessionHTML, a.handleAppsPage)
 	app.Get("/about", a.requireSessionHTML, a.handleAboutPage)
 }
 

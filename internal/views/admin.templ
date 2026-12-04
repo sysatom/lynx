@@ -397,7 +397,7 @@ templ HealthPage(d HealthPageData) {
 
 // AuthPage renders the Tokens page for managing ingest API tokens.
 templ AuthPage(d AuthPageData) {
-	@Layout("Tokens", d.CSRFToken, true, "auth") {
+	@Layout("Tokens", d.CSRFToken, true, "apps") {
 		<div class="page-header-row">
 			@PageHeader("Tokens", "Manage ingest API tokens for exporters and agents.")
 			<button class="btn btn-primary" type="button" onclick="lynxOpenCreateToken()">New token</button>
@@ -476,45 +476,5 @@ templ AuthPage(d AuthPageData) {
 				</div>
 			</div>
 		</dialog>
-	}
-}
-
-// OAuthPage renders the GitHub OAuth connection state.
-templ OAuthPage(d OAuthPageData) {
-	@Layout("OAuth", d.CSRFToken, true, "oauth") {
-		@PageHeader("GitHub OAuth", "Link a GitHub account so Lynx can read its public identity. Repository events still arrive through webhooks. Panel sign-in stays password and TOTP.")
-		<div class="card">
-			<div class="card-body">
-				if d.Enabled {
-					<p class="muted">Requires an HTTPS reverse proxy for the callback and webhook. Configuration comes from <code class="code-chip">connectors.github</code> in <code class="code-chip">lynx.yaml</code>. The sealed OAuth token is used only to call GitHub's user API; it is never shown here.</p>
-					if d.Linked {
-						<p>
-							<span class="badge badge-success">Connected</span>
-							if d.Login != "" {
-								<span> as <strong>{ "@" + d.Login }</strong></span>
-							}
-							if d.Name != "" {
-								<span class="muted"> ({ d.Name })</span>
-							}
-						</p>
-						if SafeGitHubProfileURL(d.ProfileURL) != "" {
-							<p><a class="event-link" href={ templ.URL(SafeGitHubProfileURL(d.ProfileURL)) } rel="noopener noreferrer">GitHub profile</a></p>
-						}
-						if d.IdentityError != "" {
-							<div class="alert">{ d.IdentityError }</div>
-						}
-						<p>
-							<a class="btn btn-primary" href="/api/v1/oauth/github/start">Reconnect GitHub</a>
-							<button class="btn btn-ghost btn-danger-text" type="button" data-github-login={ d.Login } onclick="lynxUnlinkGitHub(this)">Unlink GitHub</button>
-						</p>
-					} else {
-						<p class="muted">No GitHub account is linked yet.</p>
-						<p><a class="btn btn-primary" href="/api/v1/oauth/github/start">Connect GitHub</a></p>
-					}
-				} else {
-					<div class="alert">GitHub integration is disabled. Set <code>connectors.github.enabled</code> in <code class="code-chip">lynx.yaml</code> to enable it.</div>
-				}
-			</div>
-		</div>
 	}
 }
