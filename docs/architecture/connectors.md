@@ -164,10 +164,10 @@ this one:
 | `drone.build.declined` | known build becomes `declined` | `build:<owner/repo>:<id>:declined` | `finished` |
 | `trilium.note.created` | note newer than cursor | `note:<noteId>` | `utcDateCreated` |
 | `nocodb.record.created` | record newer than cursor in the configured table | `record:<table_id>:<Id>` | `CreatedAt` |
-| `uptimekuma.monitor.went_down` | known monitor enters status 0 | `monitor:<id>:went_down:<heartbeat unix>` | heartbeat `time` |
-| `uptimekuma.monitor.recovered` | down monitor returns to status 1 | `monitor:<id>:recovered:<heartbeat unix>` | heartbeat `time` |
-| `uptimekuma.monitor.entered_maintenance` | known monitor enters status 3 | `monitor:<id>:entered_maintenance:<heartbeat unix>` | heartbeat `time` |
-| `uptimekuma.monitor.left_maintenance` | monitor leaves status 3 for a non-down state | `monitor:<id>:left_maintenance:<heartbeat unix>` | heartbeat `time` |
+| `uptimekuma.monitor.went_down` | known monitor enters status 0 | `monitor:<id>:went_down:<poll unix>` | poll time |
+| `uptimekuma.monitor.recovered` | down monitor returns to status 1 | `monitor:<id>:recovered:<poll unix>` | poll time |
+| `uptimekuma.monitor.entered_maintenance` | known monitor enters status 3 | `monitor:<id>:entered_maintenance:<poll unix>` | poll time |
+| `uptimekuma.monitor.left_maintenance` | monitor leaves status 3 for a non-down state | `monitor:<id>:left_maintenance:<poll unix>` | poll time |
 | `netalertx.device.connected` | known device becomes present | `device:<mac>:connected:<edge unix>` | `devLastConnection` |
 | `netalertx.device.disconnected` | present device stops being present | `device:<mac>:disconnected:<edge unix>` | poll time |
 | `wakapi.day.summarized` | a finished day with coding time passes the cursor | `summary:<YYYY-MM-DD>` | day end (next midnight UTC) |
@@ -336,7 +336,7 @@ planning are settled here, in favor of explicit operator config.
 | drone | `GET /api/repos/{owner}/{repo}/builds?page=&per_page=50` for each `repos` entry | Bearer token | build `id` / `created`, `finished` (unix) | full list diffed against cursor state map |
 | trilium | `GET /etapi/notes?search=*&orderBy=dateCreated&orderDirection=desc` (`search` is mandatory; `*` is the match-all query ETAPI clients use) | ETAPI token in `Authorization` header | `noteId` / `utcDateCreated` (`2006-01-02 15:04:05.000Z`) | search window filtered by time watermark |
 | nocodb | `GET /api/v2/tables/{table_id}/records?limit=100&offset=&sort=-CreatedAt` (+ `viewId` when `view_id` set) | `xc-token` API token | record `Id` / `CreatedAt` | offset paging over the whole configured table, newest first, so the baseline covers every existing record |
-| uptimekuma | `GET /api/status-page/{slug}` (names) + `GET /api/status-page/heartbeat/{slug}` (latest heartbeats) | none; the status page must be published | monitor `id` / heartbeat `time` | latest heartbeat per monitor diffed against cursor state map |
+| uptimekuma | `GET /metrics` (`monitor_status` gauges) | metrics API key as HTTP Basic (empty username, key as password); optional when UK auth is disabled | `monitor_id` label (else name/type/url composite) / poll time | latest gauge per monitor diffed against cursor state map |
 | netalertx | `GET /devices` on the NetAlertX API server (the `GRAPHQL_PORT` service, not the web UI) | Bearer API token | device `devMAC` / `devLastConnection`; presence is `devStatus` (`online`/`offline`) | `{success, devices}` envelope diffed against cursor state map |
 | wakapi | `GET /api/compat/wakatime/v1/users/current/summaries?start=&end=` (one day per request) | Basic auth with base64 API key | day `range.date` / `grand_total.total_seconds` | cursor is the last summarized day; polls catch up day by day |
 
@@ -353,13 +353,15 @@ Homepage-wave vendor mappings (checked against each vendor's public API or, for 
 | prometheus | `GET /api/v1/alerts` | optional HTTP basic auth | sorted `labels` / `activeAt` | same firing/resolved state map; `pending` is not firing |
 | flowbot | `GET /service/automate/pipeline/list` and `.../pipeline/runs/:name`, plus `.../workflow/list` and `.../workflow/runs/:name` | `Authorization: Bearer` or `X-AccessToken` | pipeline and workflow run `id` (separate sequences) / `completed_at` | two last_id watermarks; in-progress statuses are ignored |
 
-Two mappings carry deployment caveats the operator must confirm:
-Uptime Kuma has no complete official API, so this connector reads
-the published status page feed and stops working if the page is
-unpublished; NetAlertX serves its Devices collection API from a
-separate API server (the `GRAPHQL_PORT` service), so its `endpoint`
-must point there, not at the web UI, whose older
+One mapping carries a deployment caveat the operator must confirm:
+NetAlertX serves its Devices collection API from a separate API
+server (the `GRAPHQL_PORT` service), so its `endpoint` must point
+there, not at the web UI, whose older
 `query_json.php?file=table_devices.json` JSON files are superseded.
+Uptime Kuma has no complete official REST monitor API, so this
+connector polls the Prometheus `/metrics` feed instead; once the
+first metrics API key exists, username/password Basic Auth for
+`/metrics` is permanently disabled upstream.
 
 Per-vendor `testdata/*.json` fixtures mirror the documented
 response structures above (full vendor objects and envelopes, not

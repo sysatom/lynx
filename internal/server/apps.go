@@ -100,10 +100,10 @@ var appCatalog = []appCatalogEntry{
 		setup: `  uptimekuma:
     enabled: true
     endpoint: "http://uptimekuma:3001"
-    slug: "default"
+    token: "${LYNX_UPTIMEKUMA_TOKEN}"
     interval: "1m"
     backfill: ""`,
-		setupNote: "Reads the published status page's heartbeat feed (no API token); the status page must be published.",
+		setupNote: "Polls GET /metrics with the metrics API key as Basic Auth (empty username, key as password).",
 	},
 	{
 		key: "grafana", name: "Grafana", category: appCategoryMonitoring,

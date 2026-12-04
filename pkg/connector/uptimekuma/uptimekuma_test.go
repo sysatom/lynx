@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/bytedance/sonic"
 	"github.com/stretchr/testify/require"
@@ -15,55 +15,78 @@ import (
 )
 
 type fakeKuma struct {
-	mu         sync.Mutex
-	statusPage map[string]any
-	heartbeats map[string]any
+	mu      sync.Mutex
+	body    []byte
+	wantTok string
 }
 
 func (f *fakeKuma) handler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		payload := f.heartbeats
-		if r.URL.Path == "/api/status-page/default" {
-			payload = f.statusPage
+		if f.wantTok != "" {
+			user, pass, ok := r.BasicAuth()
+			if !ok || user != "" || pass != f.wantTok {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
 		}
-		body, err := sonic.Marshal(payload)
-		if err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
+		if r.URL.Path != "/metrics" {
+			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		_, _ = w.Write(body)
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		_, _ = w.Write(f.body)
 	}
 }
 
-func loadJSON(t *testing.T, path string) map[string]any {
+func (f *fakeKuma) load(t *testing.T, path string) {
 	t.Helper()
-	raw, err := os.ReadFile(path)
-	require.NoError(t, err)
-	var decoded map[string]any
-	require.NoError(t, sonic.Unmarshal(raw, &decoded))
-	return decoded
-}
-
-func loadFixture(t *testing.T) *fakeKuma {
-	t.Helper()
-	return &fakeKuma{
-		statusPage: loadJSON(t, "testdata/status_page.json"),
-		heartbeats: loadJSON(t, "testdata/heartbeats.json"),
-	}
-}
-
-func (f *fakeKuma) setStatus(id string, status int, at string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	list := f.heartbeats["heartbeatList"].(map[string]any)
-	list[id] = []map[string]any{{"monitorID": 1, "status": status, "time": at, "msg": "", "ping": 10, "important": true, "duration": 60}}
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	f.body = raw
+}
+
+func (f *fakeKuma) setStatus(id string, status int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	monitors, err := parseMonitorStatus(f.body)
+	if err != nil {
+		panic(err)
+	}
+	found := false
+	for i := range monitors {
+		if monitors[i].ID == id {
+			monitors[i].Status = status
+			found = true
+			break
+		}
+	}
+	if !found {
+		monitors = append(monitors, monitor{ID: id, Name: "Monitor " + id, Status: status})
+	}
+	f.body = renderMetrics(monitors)
+}
+
+func renderMetrics(monitors []monitor) []byte {
+	var b []byte
+	b = append(b, []byte("# TYPE monitor_status gauge\n")...)
+	for _, m := range monitors {
+		name := m.Name
+		if name == "" {
+			name = "Monitor " + m.ID
+		}
+		line := `monitor_status{monitor_id="` + m.ID + `",monitor_name="` + name + `",monitor_type="http",monitor_url="https://example.com",monitor_hostname="null",monitor_port="null"} ` + strconv.Itoa(m.Status) + "\n"
+		b = append(b, []byte(line)...)
+	}
+	return b
 }
 
 func TestConnector_Poll_DownThenUpTransitions(t *testing.T) {
-	fake := loadFixture(t)
+	fake := &fakeKuma{}
+	fake.load(t, "testdata/metrics_up.txt")
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.UptimeKumaConfig{
@@ -75,7 +98,7 @@ func TestConnector_Poll_DownThenUpTransitions(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, baseline.Items, "first poll only establishes the baseline")
 
-	fake.setStatus("1", 0, "2026-12-01 12:00:00.000")
+	fake.setStatus("1", 0)
 	down, err := c.Poll(context.Background(), baseline.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, down.Items, 1)
@@ -87,7 +110,7 @@ func TestConnector_Poll_DownThenUpTransitions(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, steady.Items, "staying down emits nothing new")
 
-	fake.setStatus("1", 1, "2026-12-01 12:30:00.000")
+	fake.setStatus("1", 1)
 	up, err := c.Poll(context.Background(), steady.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, up.Items, 1)
@@ -95,7 +118,8 @@ func TestConnector_Poll_DownThenUpTransitions(t *testing.T) {
 }
 
 func TestConnector_Poll_BackfillReportsCurrentlyDownMonitor(t *testing.T) {
-	fake := loadFixture(t)
+	fake := &fakeKuma{}
+	fake.load(t, "testdata/metrics_down.txt")
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.UptimeKumaConfig{
@@ -103,11 +127,9 @@ func TestConnector_Poll_BackfillReportsCurrentlyDownMonitor(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	at := time.Now().UTC().Format("2006-01-02 15:04:05")
-	fake.setStatus("1", 0, at)
 	first, err := c.Poll(context.Background(), nil)
 	require.NoError(t, err)
-	require.Len(t, first.Items, 1, "backfill reports a monitor currently down inside the window")
+	require.Len(t, first.Items, 1, "backfill reports a monitor currently down")
 	require.Equal(t, TypeMonitorWentDown, first.Items[0].Type)
 
 	again, err := c.Poll(context.Background(), first.NextCursor)
@@ -116,7 +138,8 @@ func TestConnector_Poll_BackfillReportsCurrentlyDownMonitor(t *testing.T) {
 }
 
 func TestConnector_Poll_FirstSeenDownAfterBaselineEmitsNothing(t *testing.T) {
-	fake := loadFixture(t)
+	fake := &fakeKuma{}
+	fake.load(t, "testdata/metrics_up.txt")
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.UptimeKumaConfig{
@@ -128,9 +151,7 @@ func TestConnector_Poll_FirstSeenDownAfterBaselineEmitsNothing(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, baseline.Items)
 
-	// A monitor that appears already down was never observed going
-	// down, so no edge is fabricated for it.
-	fake.setStatus("3", 0, "2026-12-01 12:00:00")
+	fake.load(t, "testdata/metrics_first_seen_down.txt")
 	next, err := c.Poll(context.Background(), baseline.NextCursor)
 	require.NoError(t, err)
 	require.Empty(t, next.Items)
@@ -141,6 +162,30 @@ func TestNew_RequiresEndpoint_Behavior(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestConnector_Poll_UsesBasicAuthToken(t *testing.T) {
+	fake := &fakeKuma{wantTok: "uk-secret"}
+	fake.load(t, "testdata/metrics_up.txt")
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+
+	_, err := New(config.UptimeKumaConfig{
+		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+	})
+	require.NoError(t, err)
+	unauth := newClient(srv.URL, "")
+	_, err = unauth.fetchMonitors(context.Background())
+	require.Error(t, err)
+
+	c, err := New(config.UptimeKumaConfig{
+		ConnectorConfig: config.ConnectorConfig{Endpoint: srv.URL, Interval: "1m"},
+		Token:           "uk-secret",
+	})
+	require.NoError(t, err)
+	baseline, err := c.Poll(context.Background(), nil)
+	require.NoError(t, err)
+	require.Empty(t, baseline.Items)
+}
+
 func payloadMap(t *testing.T, raw []byte) map[string]any {
 	t.Helper()
 	var out map[string]any
@@ -148,19 +193,9 @@ func payloadMap(t *testing.T, raw []byte) map[string]any {
 	return out
 }
 
-func (f *fakeKuma) loadHeartbeats(t *testing.T, path string) {
-	t.Helper()
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.heartbeats = loadJSON(t, path)
-}
-
 func TestConnector_Poll_MaintenanceTransitionsFromFixtures(t *testing.T) {
-	// Each poll after the baseline serves a full status-page heartbeat
-	// envelope derived from testdata/heartbeats.json. Maintenance beats
-	// use documented status 3, msg "Monitor under maintenance", and a
-	// null ping (Uptime Kuma wiki heartbeat object / public heartbeat feed).
-	fake := loadFixture(t)
+	fake := &fakeKuma{}
+	fake.load(t, "testdata/metrics_up.txt")
 	srv := httptest.NewServer(fake.handler())
 	defer srv.Close()
 	c, err := New(config.UptimeKumaConfig{
@@ -172,7 +207,7 @@ func TestConnector_Poll_MaintenanceTransitionsFromFixtures(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, baseline.Items)
 
-	fake.loadHeartbeats(t, "testdata/heartbeats_maintenance.json")
+	fake.load(t, "testdata/metrics_maintenance.txt")
 	entered, err := c.Poll(context.Background(), baseline.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, entered.Items, 1)
@@ -180,35 +215,37 @@ func TestConnector_Poll_MaintenanceTransitionsFromFixtures(t *testing.T) {
 	require.Contains(t, entered.Items[0].ExternalID, "monitor:1:entered_maintenance:")
 	got := payloadMap(t, entered.Items[0].Payload)
 	require.Equal(t, 3, int(got["status"].(float64)))
-	require.Equal(t, "Monitor under maintenance", got["msg"])
-	require.Nil(t, got["ping"])
-	require.Equal(t, true, got["important"])
-	require.Equal(t, 1, int(got["monitorID"].(float64)))
-	require.Contains(t, got, "retries")
-	require.Contains(t, got, "downCount")
+	require.Equal(t, "1", got["monitor_id"])
+	require.Equal(t, "Web", got["monitor_name"])
 	require.Equal(t, "Web is in maintenance", entered.Items[0].Title)
 
-	fake.loadHeartbeats(t, "testdata/heartbeats_up_after_maintenance.json")
+	fake.load(t, "testdata/metrics_up_after_maintenance.txt")
 	left, err := c.Poll(context.Background(), entered.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, left.Items, 1)
 	require.Equal(t, TypeMonitorLeftMaintenance, left.Items[0].Type)
 	got = payloadMap(t, left.Items[0].Payload)
 	require.Equal(t, 1, int(got["status"].(float64)))
-	require.Equal(t, "200 - OK", got["msg"])
 
-	// maintenance -> down is the down edge only.
-	fake.loadHeartbeats(t, "testdata/heartbeats_maintenance_again.json")
+	fake.load(t, "testdata/metrics_maintenance_again.txt")
 	again, err := c.Poll(context.Background(), left.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, again.Items, 1)
 	require.Equal(t, TypeMonitorEnteredMaintenance, again.Items[0].Type)
-	fake.loadHeartbeats(t, "testdata/heartbeats_down_after_maintenance.json")
+	fake.load(t, "testdata/metrics_down_after_maintenance.txt")
 	down, err := c.Poll(context.Background(), again.NextCursor)
 	require.NoError(t, err)
 	require.Len(t, down.Items, 1)
 	require.Equal(t, TypeMonitorWentDown, down.Items[0].Type)
 	got = payloadMap(t, down.Items[0].Payload)
 	require.Equal(t, 0, int(got["status"].(float64)))
-	require.Nil(t, got["ping"])
+}
+
+func TestParseMonitorStatus_CompositeKeyWithoutMonitorID(t *testing.T) {
+	body := []byte(`monitor_status{monitor_name="Web",monitor_type="http",monitor_url="https://example.com",monitor_hostname="null",monitor_port="null"} 1
+`)
+	monitors, err := parseMonitorStatus(body)
+	require.NoError(t, err)
+	require.Len(t, monitors, 1)
+	require.Equal(t, "Web|http|https://example.com||", monitors[0].ID)
 }

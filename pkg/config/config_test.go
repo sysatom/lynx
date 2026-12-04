@@ -116,7 +116,7 @@ connectors:
   uptimekuma:
     enabled: true
     endpoint: "http://kuma:3001"
-    slug: "main"
+    token: "uk-token"
   netalertx:
     enabled: true
     endpoint: "http://netalertx:20211"
@@ -147,7 +147,7 @@ connectors:
 	require.Equal(t, "tr-token", cfg.Connectors.Trilium.Token)
 	require.Equal(t, "tbl1", cfg.Connectors.NocoDB.TableID)
 	require.Equal(t, "viw1", cfg.Connectors.NocoDB.ViewID)
-	require.Equal(t, "main", cfg.Connectors.UptimeKuma.Slug)
+	require.Equal(t, "uk-token", cfg.Connectors.UptimeKuma.Token)
 	require.Equal(t, "na-token", cfg.Connectors.NetAlertX.Token)
 	require.Equal(t, "wa-key", cfg.Connectors.Wakapi.APIKey)
 	// Intervals below the floor are clamped.

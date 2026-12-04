@@ -118,7 +118,7 @@ func (s *Stack) Apply(cfg *config.Config) {
 	cfg.Connectors.NocoDB.TableID = "bdd-table"
 
 	enable(&cfg.Connectors.UptimeKuma.ConnectorConfig, s.UptimeKuma.URL())
-	cfg.Connectors.UptimeKuma.Slug = "default"
+	cfg.Connectors.UptimeKuma.Token = SharedToken
 
 	enable(&cfg.Connectors.NetAlertX.ConnectorConfig, s.NetAlertX.URL())
 	cfg.Connectors.NetAlertX.Token = SharedToken

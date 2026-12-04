@@ -1,8 +1,6 @@
-// Package uptimekuma polls an Uptime Kuma status page's heartbeat
-// feed for monitor down/recovery and maintenance transitions. Uptime
-// Kuma has no complete official API; the public status page heartbeat
-// endpoint is the mechanism this connector is built on, so the status
-// page must be published for the configured slug.
+// Package uptimekuma polls Uptime Kuma's Prometheus /metrics feed for
+// monitor down/recovery and maintenance transitions. Auth uses the
+// metrics API key as HTTP Basic (empty username, key as password).
 package uptimekuma
 
 import (
@@ -27,10 +25,7 @@ const (
 // DefaultInterval is used when the config sets no interval.
 const DefaultInterval = time.Minute
 
-// DefaultSlug is used when the config sets no status page slug.
-const DefaultSlug = "default"
-
-// Connector polls monitor heartbeats and emits down/recovery and
+// Connector polls monitor_status gauges and emits down/recovery and
 // maintenance edges.
 type Connector struct {
 	client   *client
@@ -43,12 +38,8 @@ func New(cfg config.UptimeKumaConfig) (*Connector, error) {
 	if cfg.Endpoint == "" {
 		return nil, errors.New("uptimekuma: endpoint is required")
 	}
-	slug := cfg.Slug
-	if slug == "" {
-		slug = DefaultSlug
-	}
 	return &Connector{
-		client:   newClient(cfg.Endpoint, slug),
+		client:   newClient(cfg.Endpoint, cfg.Token),
 		interval: cfg.IntervalDuration(DefaultInterval),
 		backfill: cfg.BackfillDuration(),
 	}, nil
@@ -75,7 +66,8 @@ func (*Connector) CatalogEntries() []event.TypeCatalogEntry {
 // state; a monitor first seen in one of those states (at baseline
 // or later) is recorded silently, because its transition was never
 // observed. With backfill, the baseline instead reports monitors
-// currently down whose latest heartbeat is inside the window.
+// currently down (metrics carry no heartbeat timestamp, so the
+// edge is stamped at poll time and is always inside the window).
 // Pending is recorded but emits nothing.
 func (c *Connector) Poll(ctx context.Context, raw json.RawMessage) (connector.Result, error) {
 	now := time.Now().UTC()

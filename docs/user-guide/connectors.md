@@ -15,8 +15,8 @@ Polling connectors in the current tree: Miniflux, Transmission, Memos,
 Gitea, Shiori, Karakeep, Kanboard, Firefly III, Drone, Trilium, NocoDB,
 Uptime Kuma, NetAlertX, Wakapi, Komga, MeTube, Navidrome, Duplicati,
 n8n, Grafana, Prometheus, and Flowbot. Field-level mappings, auth, and
-caveats (Uptime Kuma reads a published status page; NetAlertX must
-target its API port, not the web UI) are in
+caveats (Uptime Kuma uses the metrics API key on `/metrics`;
+NetAlertX must target its API port, not the web UI) are in
 [`docs/architecture/connectors.md`](../architecture/connectors.md).
 
 The Apps page is the catalog for all of these integrations. It lists

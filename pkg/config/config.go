@@ -435,11 +435,11 @@ type NocoDBConfig struct {
 	ViewID          string `json:"view_id" yaml:"view_id" mapstructure:"view_id"`
 }
 
-// UptimeKumaConfig holds Uptime Kuma connector settings. Slug is
-// the published status page to read heartbeats from.
+// UptimeKumaConfig holds Uptime Kuma connector settings. Token is
+// the metrics API key (Basic Auth password with an empty username).
 type UptimeKumaConfig struct {
 	ConnectorConfig `mapstructure:",squash"`
-	Slug            string `json:"slug" yaml:"slug" mapstructure:"slug"`
+	Token           string `json:"token" yaml:"token" mapstructure:"token"`
 }
 
 // NetAlertXConfig holds NetAlertX connector settings.

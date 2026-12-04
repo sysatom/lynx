@@ -197,10 +197,10 @@ connectors:
     interval: "5m"
     backfill: ""
   uptimekuma:
-    # Reads the published status page's heartbeat feed (no API token).
+    # Polls GET /metrics; token is the metrics API key (Basic Auth).
     enabled: false
     endpoint: "http://uptimekuma:3001"
-    slug: "default"
+    token: "${LYNX_UPTIMEKUMA_TOKEN}"
     interval: "1m"
     backfill: ""
   netalertx:

@@ -1,0 +1,4 @@
+# HELP monitor_status Monitor Status (1 = UP, 0= DOWN, 2= PENDING, 3= MAINTENANCE)
+# TYPE monitor_status gauge
+monitor_status{monitor_id="1",monitor_name="Web",monitor_type="http",monitor_url="https://example.com",monitor_hostname="null",monitor_port="null"} 1
+monitor_status{monitor_id="2",monitor_name="API",monitor_type="http",monitor_url="https://api.example.com/health",monitor_hostname="null",monitor_port="null"} 1

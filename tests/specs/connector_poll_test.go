@@ -233,11 +233,11 @@ var _ = Describe("Connector: Uptime Kuma polling", func() {
 		sess := e.login()
 		e.pollConnectors()
 
-		e.fakes.UptimeKuma.SetStatus("1", 0, time.Now().UTC().Format("2006-01-02 15:04:05"))
+		e.fakes.UptimeKuma.SetStatus("1", 0)
 		e.pollConnectors()
 		e.waitForType(sess.client, "uptimekuma.monitor.went_down", "monitor down is projected")
 
-		e.fakes.UptimeKuma.SetStatus("1", 1, time.Now().UTC().Format("2006-01-02 15:04:05"))
+		e.fakes.UptimeKuma.SetStatus("1", 1)
 		e.pollConnectors()
 		e.waitForType(sess.client, "uptimekuma.monitor.recovered", "monitor recovery is projected")
 		before := e.health().Events

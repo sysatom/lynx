@@ -2,7 +2,7 @@ package fakes
 
 import (
 	"net/http"
-	"strings"
+	"strconv"
 	"time"
 )
 
@@ -226,57 +226,68 @@ func (f *NetAlertX) handler() http.HandlerFunc {
 	}
 }
 
-// UptimeKuma is a fake Uptime Kuma status-page + heartbeat server.
+// UptimeKuma is a fake Uptime Kuma /metrics server.
 type UptimeKuma struct {
 	server
-	statusPage map[string]any
-	heartbeats map[string]any
+	token    string
+	monitors []uptimeMonitor
 }
 
-// NewUptimeKuma starts a fake with two UP monitors on slug "default".
+type uptimeMonitor struct {
+	ID     string
+	Name   string
+	Status int
+}
+
+// NewUptimeKuma starts a fake with two UP monitors.
 func NewUptimeKuma() *UptimeKuma {
-	at := time.Now().UTC().Add(-time.Hour).Format("2006-01-02 15:04:05")
 	f := &UptimeKuma{
-		statusPage: map[string]any{
-			"config":   map[string]any{"slug": "default", "title": "Service Status", "published": true},
-			"incident": nil,
-			"publicGroupList": []map[string]any{{
-				"id": 1, "name": "Services", "weight": 1,
-				"monitorList": []map[string]any{
-					{"id": 1, "name": "Web", "type": "http"},
-					{"id": 2, "name": "API", "type": "http"},
-				},
-			}},
-			"maintenanceList": []any{},
-		},
-		heartbeats: map[string]any{
-			"heartbeatList": map[string]any{
-				"1": []map[string]any{{"monitorID": 1, "status": 1, "time": at, "msg": "200 - OK", "ping": 12, "important": true, "duration": 60}},
-				"2": []map[string]any{{"monitorID": 2, "status": 1, "time": at, "msg": "200 - OK", "ping": 30, "important": true, "duration": 60}},
-			},
+		token: SharedToken,
+		monitors: []uptimeMonitor{
+			{ID: "1", Name: "Web", Status: 1},
+			{ID: "2", Name: "API", Status: 1},
 		},
 	}
 	f.start(f.handler())
 	return f
 }
 
-// SetStatus updates one monitor's latest heartbeat (0 down, 1 up, 3 maintenance).
-func (f *UptimeKuma) SetStatus(id string, status int, at string) {
+// SetStatus updates one monitor's status (0 down, 1 up, 3 maintenance).
+func (f *UptimeKuma) SetStatus(id string, status int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	list := f.heartbeats["heartbeatList"].(map[string]any)
-	list[id] = []map[string]any{{"monitorID": 1, "status": status, "time": at, "msg": "", "ping": 10, "important": true, "duration": 60}}
+	for i := range f.monitors {
+		if f.monitors[i].ID == id {
+			f.monitors[i].Status = status
+			return
+		}
+	}
+	f.monitors = append(f.monitors, uptimeMonitor{ID: id, Name: "Monitor " + id, Status: status})
 }
 
 func (f *UptimeKuma) handler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		payload := f.heartbeats
-		if strings.HasPrefix(r.URL.Path, "/api/status-page/") && !strings.Contains(r.URL.Path, "/heartbeat/") {
-			payload = f.statusPage
+		if f.token != "" {
+			user, pass, ok := r.BasicAuth()
+			if !ok || user != "" || pass != f.token {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
 		}
-		writeJSON(w, payload)
+		if r.URL.Path != "/metrics" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		_, _ = w.Write([]byte("# TYPE monitor_status gauge\n"))
+		for _, m := range f.monitors {
+			line := `monitor_status{monitor_id="` + m.ID + `",monitor_name="` + m.Name +
+				`",monitor_type="http",monitor_url="https://example.com",monitor_hostname="null",monitor_port="null"} ` +
+				strconv.Itoa(m.Status) + "\n"
+			_, _ = w.Write([]byte(line))
+		}
 	}
 }
 

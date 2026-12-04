@@ -28,9 +28,9 @@ func monitorItem(m monitor, eventType string, occurred time.Time) event.IngestIt
 	title := name + " is " + state
 	return event.IngestItem{
 		Source: "uptimekuma",
-		// The heartbeat time keeps repeated down/recovery cycles
-		// distinct: one monitor edges many times, unlike a one-shot
-		// transition.
+		// Poll time keeps repeated down/recovery cycles distinct:
+		// one monitor edges many times, unlike a one-shot transition.
+		// Metrics have no heartbeat timestamp.
 		ExternalID: fmt.Sprintf("monitor:%s:%s:%d", m.ID, action, occurred.Unix()),
 		Type:       eventType,
 		Payload:    m.Raw,
