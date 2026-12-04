@@ -33,6 +33,21 @@ function lynxApplyTheme(theme, persist) {
       }
     }
   }
+  lynxSyncThemeToggleTips();
+}
+
+function lynxThemeToggleTip() {
+  return lynxEffectiveTheme() === 'dark'
+    ? 'Switch to light appearance'
+    : 'Switch to dark appearance';
+}
+
+function lynxSyncThemeToggleTips() {
+  const tip = lynxThemeToggleTip();
+  document.querySelectorAll('[data-theme-toggle]').forEach((el) => {
+    el.setAttribute('aria-label', tip);
+    el.setAttribute('data-tip', tip);
+  });
 }
 
 function lynxToggleTheme() {
@@ -1030,9 +1045,50 @@ function lynxInitRowMenus() {
   });
 }
 
+function lynxSetSiteNavOpen(open) {
+  const nav = document.getElementById('site-primary-nav');
+  const btn = document.querySelector('.site-nav-toggle');
+  if (!nav || !btn) {
+    return;
+  }
+  nav.classList.toggle('is-open', open);
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+}
+
+function lynxInitSiteNav() {
+  const nav = document.getElementById('site-primary-nav');
+  const btn = document.querySelector('.site-nav-toggle');
+  if (!nav || !btn) {
+    return;
+  }
+  btn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    lynxSetSiteNavOpen(!nav.classList.contains('is-open'));
+  });
+  document.addEventListener('click', (event) => {
+    if (!nav.classList.contains('is-open')) {
+      return;
+    }
+    if (nav.contains(event.target) || btn.contains(event.target)) {
+      return;
+    }
+    lynxSetSiteNavOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !nav.classList.contains('is-open')) {
+      return;
+    }
+    lynxSetSiteNavOpen(false);
+    btn.focus();
+  });
+}
+
 function lynxInitAppUI() {
   lynxInitLocalTimes();
   lynxInitRowMenus();
+  lynxInitSiteNav();
+  lynxSyncThemeToggleTips();
 }
 
 if (document.readyState === 'loading') {

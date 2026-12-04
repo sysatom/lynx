@@ -188,11 +188,24 @@ a:hover {
 .site-header-inner {
   display: flex;
   align-items: stretch;
-  gap: 16px;
+  gap: 0;
   max-width: 72rem;
   margin: 0 auto;
   padding: 0 20px;
   min-height: 48px;
+}
+
+.site-header-rule {
+  width: 1px;
+  height: 18px;
+  margin: 0 18px;
+  align-self: center;
+  flex-shrink: 0;
+  background: var(--lynx-border);
+}
+
+.site-header-actions .site-header-rule {
+  margin: 0 6px;
 }
 
 .brand {
@@ -242,7 +255,7 @@ a:hover {
   display: flex;
   align-items: stretch;
   gap: 0;
-  margin-left: 4px;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -270,11 +283,19 @@ a:hover {
 .nav-link.is-active {
   color: var(--lynx-ink);
   border-bottom-color: var(--lynx-accent);
-  font-weight: 600;
 }
 
 .site-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: center;
+  flex-shrink: 0;
+}
+
+.site-logout-icon {
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
 }
 
@@ -287,20 +308,59 @@ a:hover {
   flex-shrink: 0;
 }
 
+.site-nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--lynx-radius-sm);
+  background: transparent;
+  color: var(--lynx-muted);
+  cursor: pointer;
+}
+
+.site-nav-toggle:hover {
+  background: var(--lynx-surface-2);
+  color: var(--lynx-ink);
+}
+
+.site-nav-toggle:focus-visible {
+  outline: 2px solid var(--lynx-accent);
+  outline-offset: 2px;
+}
+
+.site-nav-toggle-bars,
+.site-nav-toggle-close {
+  width: 16px;
+  height: 16px;
+}
+
+.site-nav-toggle-close,
+.site-nav-toggle[aria-expanded="true"] .site-nav-toggle-bars {
+  display: none;
+}
+
+.site-nav-toggle[aria-expanded="true"] .site-nav-toggle-close {
+  display: block;
+}
+
 .theme-toggle {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 28px;
+  height: 28px;
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0;
   border: 1px solid transparent;
   border-radius: var(--lynx-radius-sm);
   background: transparent;
   color: var(--lynx-muted);
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
   cursor: pointer;
 }
 
@@ -348,6 +408,37 @@ a:hover {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+}
+
+.theme-toggle[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(16rem, calc(100vw - 32px));
+  padding: 6px 8px;
+  border: 1px solid var(--lynx-border-strong);
+  border-radius: var(--lynx-radius);
+  background: var(--lynx-surface);
+  color: var(--lynx-ink);
+  box-shadow: var(--lynx-shadow-dialog);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.1s ease;
+}
+
+.theme-toggle[data-tip]:hover::after,
+.theme-toggle[data-tip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
 }
 
 
@@ -2914,19 +3005,7 @@ a.hbar-filter-link:hover {
   }
 
   .site-header-inner {
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    padding: 8px 14px 10px;
-  }
-
-  .site-nav {
-    order: 3;
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .site-header-actions {
-    margin-left: auto;
+    padding: 0 14px;
   }
 
   .card-body {
@@ -3057,5 +3136,45 @@ button.audit-id:hover {
 
   .audit-filter .events-filter-actions {
     grid-column: 1 / -1;
+  }
+}
+
+/* Collapse the primary nav before the seven items collide with the tools. */
+@media (max-width: 56rem) {
+  .site-header-brand-rule {
+    display: none;
+  }
+
+  .site-nav-toggle {
+    display: inline-flex;
+  }
+
+  .site-nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 12;
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+    background: var(--lynx-surface);
+    border-bottom: 1px solid var(--lynx-border);
+    padding: 6px 0 10px;
+  }
+
+  .site-nav.is-open {
+    display: flex;
+  }
+
+  .site-nav .nav-link {
+    padding: 10px 20px;
+    border-bottom: 0;
+    border-left: 2px solid transparent;
+  }
+
+  .site-nav .nav-link.is-active {
+    border-left-color: var(--lynx-accent);
   }
 }
