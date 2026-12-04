@@ -466,52 +466,59 @@ templ PipelineEditorPage(d PipelineEditorData) {
 				<div class="card-body">
 					<h2>Try a run</h2>
 					<p class="muted">Run the current unsaved definition against a sample event. By default, notify is not delivered and HTTP requests are not sent. Results are shown here only; they are not written to run history or the DLQ.</p>
-					<div class="pipeline-try-grid">
-						<div class="field">
-							<label class="field-label" for="pipeline-try-event">Existing RawEvent</label>
-							<select class="input" id="pipeline-try-event">
-								<option value="">Paste a payload instead</option>
-								for _, ev := range d.RecentEvents {
-									<option value={ ev.RawEventID } data-local-option={ FormatDateTimeAttr(ev.OccurredAt) }>{ FormatOccurred(ev.OccurredAt) } · { ev.Source } · { ev.Type } · { ev.Title }</option>
-								}
-							</select>
-							<p class="field-hint">Events from the current panel time window, newest first.</p>
-						</div>
-						<div class="field">
-							<label class="field-label" for="pipeline-try-payload">Payload JSON</label>
-							<textarea class="input mono" id="pipeline-try-payload" rows="6" spellcheck="false" placeholder={ `{"status":"down"}` }></textarea>
-						</div>
-						<div class="field">
-							<label class="field-label" for="pipeline-try-type">Type (pasted payload)</label>
-							<input class="input mono" id="pipeline-try-type" type="text" value={ d.TriggerType } autocomplete="off"/>
-						</div>
-						<div class="field">
-							<label class="field-label" for="pipeline-try-source">Source (pasted payload)</label>
-							<input class="input mono" id="pipeline-try-source" type="text" autocomplete="off"/>
-						</div>
-						<div class="field">
-							<label class="field-label" for="pipeline-try-title">Title (pasted payload)</label>
-							<input class="input" id="pipeline-try-title" type="text" autocomplete="off"/>
-						</div>
-						<div class="field">
-							<label class="field-label" for="pipeline-try-mode">Run</label>
-							<select class="input" id="pipeline-try-mode">
-								<option value="through" selected>From the start through a step</option>
-								<option value="only">This step only (earlier steps still run to set variables)</option>
-							</select>
-						</div>
-						<div class="field">
-							<label class="field-label" for="pipeline-try-step">Step</label>
-							<select class="input" id="pipeline-try-step"></select>
-						</div>
+				<h3 class="pipeline-try-heading">Sample event</h3>
+				<div class="pipeline-try-sample">
+					<div class="field">
+						<label class="field-label" for="pipeline-try-event">Existing RawEvent</label>
+						<select class="input" id="pipeline-try-event">
+							<option value="">Paste a payload instead</option>
+							for _, ev := range d.RecentEvents {
+								<option value={ ev.RawEventID } data-local-option={ FormatDateTimeAttr(ev.OccurredAt) }>{ FormatOccurred(ev.OccurredAt) } · { ev.Source } · { ev.Type } · { ev.Title }</option>
+							}
+						</select>
+						<p class="field-hint">Events from the current panel time window, newest first.</p>
 					</div>
-					<label class="check">
-						<input id="pipeline-try-deliver" type="checkbox"/>
-						<span>Live delivery: actually send notify and HTTP requests. Private URL rules still apply. Leave this off unless you intend the side effects.</span>
-					</label>
-					<div class="pipeline-try-actions">
-						<button class="btn btn-outline" type="button" id="pipeline-try-run" onclick="lynxTryPipeline()">Try run</button>
+					<div class="field">
+						<label class="field-label" for="pipeline-try-payload">Payload JSON</label>
+						<textarea class="input mono" id="pipeline-try-payload" rows="5" spellcheck="false" placeholder={ `{"status":"down"}` }></textarea>
 					</div>
+				</div>
+				<p class="pipeline-try-subhead">Pasted payload details — ignored when a RawEvent is selected</p>
+				<div class="pipeline-try-meta">
+					<div class="field">
+						<label class="field-label" for="pipeline-try-type">Type</label>
+						<input class="input mono" id="pipeline-try-type" type="text" value={ d.TriggerType } autocomplete="off"/>
+					</div>
+					<div class="field">
+						<label class="field-label" for="pipeline-try-source">Source</label>
+						<input class="input mono" id="pipeline-try-source" type="text" autocomplete="off"/>
+					</div>
+					<div class="field">
+						<label class="field-label" for="pipeline-try-title">Title</label>
+						<input class="input" id="pipeline-try-title" type="text" autocomplete="off"/>
+					</div>
+				</div>
+				<h3 class="pipeline-try-heading">Run options</h3>
+				<div class="pipeline-try-options">
+					<div class="field">
+						<label class="field-label" for="pipeline-try-mode">Run</label>
+						<select class="input" id="pipeline-try-mode">
+							<option value="through" selected>From the start through a step</option>
+							<option value="only">This step only (earlier steps still run to set variables)</option>
+						</select>
+					</div>
+					<div class="field">
+						<label class="field-label" for="pipeline-try-step">Step</label>
+						<select class="input" id="pipeline-try-step"></select>
+					</div>
+				</div>
+				<label class="check">
+					<input id="pipeline-try-deliver" type="checkbox"/>
+					<span>Live delivery: actually send notify and HTTP requests. Private URL rules still apply. Leave this off unless you intend the side effects.</span>
+				</label>
+				<div class="pipeline-try-actions">
+					<button class="btn btn-primary" type="button" id="pipeline-try-run" onclick="lynxTryPipeline()">Try run</button>
+				</div>
 					<div id="pipeline-try-result" class="pipeline-try-result" hidden></div>
 				</div>
 			</section>

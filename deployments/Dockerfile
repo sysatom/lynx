@@ -4,8 +4,10 @@ WORKDIR /opt/app
 
 COPY . .
 
+ARG VERSION=dev
+
 RUN go mod download
-RUN CGO_ENABLED=0 GOOS=linux go build -o lynx github.com/sysatom/lynx/cmd/lynx
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags "-X github.com/sysatom/lynx/pkg/version.Version=${VERSION}" -o lynx github.com/sysatom/lynx/cmd/lynx
 
 FROM alpine:latest
 

@@ -956,16 +956,16 @@ func TestEventURL(t *testing.T) {
 
 func TestAboutPage_RendersFactualCopyAndNav(t *testing.T) {
 	var buf bytes.Buffer
-	require.NoError(t, AboutPage("csrf-token").Render(context.Background(), &buf))
+	require.NoError(t, AboutPage("csrf-token", "v1.2.3").Render(context.Background(), &buf))
 	html := buf.String()
 	require.Contains(t, html, `class="nav-link is-active" aria-current="page" href="/app/about"`)
 	require.Contains(t, html, `href="/app/about">About</a>`)
 	require.Contains(t, html, "Lynx is an event hub for homelab and LAN use.")
 	require.Contains(t, html, "RawEvents")
+	require.Contains(t, html, "v1.2.3")
 	require.Contains(t, html, "0.0.0.0:6123")
 	require.Contains(t, html, `href="https://github.com/sysatom/lynx"`)
 	require.Contains(t, html, "docs/user-guide")
-	require.NotContains(t, html, "0.1.0")
 	require.NotContains(t, html, "MIT License")
 	require.NotContains(t, html, "Apache License")
 }

@@ -9,8 +9,9 @@ package views
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-// AboutPage is a short factual page about this Lynx instance.
-func AboutPage(csrfToken string) templ.Component {
+// AboutPage is a short factual page about this Lynx instance. version is
+// the running build version reported by pkg/version.
+func AboutPage(csrfToken string, version string) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -43,7 +44,20 @@ func AboutPage(csrfToken string) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"card about-card\"><p>Ingested facts are stored as immutable RawEvents. Each RawEvent is projected 1:1 into an Event for the panel. Pipelines can run when a RawEvent arrives; the closed step set is notify, http_request, set, condition, and stop.</p><p>The default listen address is 0.0.0.0:6123. Do not port-forward it to the public Internet without a TLS reverse proxy.</p><ul class=\"about-links\"><li>Source repository: <a href=\"https://github.com/sysatom/lynx\" rel=\"noopener noreferrer\">github.com/sysatom/lynx</a></li><li>Operator guides live in <a href=\"https://github.com/sysatom/lynx/tree/master/docs/user-guide\" rel=\"noopener noreferrer\">docs/user-guide</a> in that repository.</li></ul></div>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<div class=\"card about-card\"><div class=\"card-body\"><p>Ingested facts are stored as immutable RawEvents. Each RawEvent is projected 1:1 into an Event for the panel. Pipelines can run when a RawEvent arrives; the closed step set is notify, http_request, set, condition, and stop.</p><dl class=\"about-facts\"><div class=\"about-fact\"><dt>Version</dt><dd><code class=\"code-chip\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var3 string
+			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(version)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `internal/views/about.templ`, Line: 19, Col: 43}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</code></dd></div><div class=\"about-fact\"><dt>Listen address</dt><dd><code class=\"code-chip\">0.0.0.0:6123</code> <span class=\"muted\">(default; set in lynx.yaml)</span></dd></div><div class=\"about-fact\"><dt>Source repository</dt><dd><a href=\"https://github.com/sysatom/lynx\" rel=\"noopener noreferrer\">github.com/sysatom/lynx</a></dd></div><div class=\"about-fact\"><dt>Operator guides</dt><dd><a href=\"https://github.com/sysatom/lynx/tree/master/docs/user-guide\" rel=\"noopener noreferrer\">docs/user-guide</a> <span class=\"muted\">in the source repository</span></dd></div></dl><p class=\"alert alert-warning about-warning\">Do not port-forward Lynx to the public Internet without a TLS reverse proxy.</p></div></div>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
