@@ -47,7 +47,7 @@ jobs:
           args: release --clean --skip=publish --config .goreleaser-exporters.yaml
 
       - name: Upload exporter artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lynx-exporters
           path: dist/*
