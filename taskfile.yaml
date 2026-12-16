@@ -139,12 +139,12 @@ tasks:
   templ:
     desc: Generate templ Go from .templ sources (version must match go.mod)
     cmds:
-      - go run github.com/a-h/templ/cmd/templ generate
+      - go tool templ generate
 
   check:generate:
     desc: Assert templ and Ent outputs match sources (ignores unrelated dirty files)
     cmds:
-      - go run github.com/a-h/templ/cmd/templ generate -check
+      - go tool templ generate -check
       - task: ent
       - git diff --exit-code -- internal/store/ent/gen
 
