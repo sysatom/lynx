@@ -22,7 +22,7 @@ Miniflux row.
   and an idempotent re-poll). Fixtures are invented public-API records,
   not operator data or real credentials.
 - GitHub stays a webhook. The spec posts official samples from
-  `internal/server/testdata/github/`, signed with
+  `internal/server/oauth/github/testdata/`, signed with
   `X-Hub-Signature-256`, and checks mapped issue/PR/push/release
   deliveries project to Events, redelivery is idempotent, unmapped
   payloads (`ping`, `issues.labeled`) are acknowledged only, and a bad

@@ -110,7 +110,7 @@ func repoDir() string {
 func githubWebhookPayload(name string) []byte {
 	root := repoDir()
 	Expect(root).NotTo(BeEmpty(), "find go.mod from tests/specs")
-	body, err := os.ReadFile(filepath.Join(root, "internal", "server", "testdata", "github", name))
+	body, err := os.ReadFile(filepath.Join(root, "internal", "server", "oauth", "github", "testdata", name))
 	Expect(err).NotTo(HaveOccurred(), "official GitHub fixture %s", name)
 	return body
 }
