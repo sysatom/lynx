@@ -1,6 +1,6 @@
 # Lynx
 
-Event hub for homelab and LAN. Stack: Go 1.27.4+, PostgreSQL, Redis.
+Event hub for homelab and LAN. Stack: Go 1.27.5+, PostgreSQL, Redis.
 
 Module: `github.com/sysatom/lynx`.
 
